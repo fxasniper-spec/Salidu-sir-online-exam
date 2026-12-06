@@ -1,0 +1,6 @@
+{
+  "name": "Dasun Kumara Academic & Exam Portal",
+  "description": "ClassPro online MCQ and PDF examination portal optimized for 200+ concurrent students on GitHub Pages and Supabase Free Plan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

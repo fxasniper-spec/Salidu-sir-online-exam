@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 640" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="520" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF9DB"/>
+      <stop offset="100%" stop-color="#E6F6EE"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="120" y1="360" x2="400" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A8F5B"/>
+      <stop offset="100%" stop-color="#0B6B63"/>
+    </linearGradient>
+  </defs>
+  <rect width="520" height="640" rx="28" fill="url(#bgGrad)"/>
+  <circle cx="430" cy="110" r="90" fill="#FFC907" fill-opacity="0.24"/>
+  <circle cx="95" cy="520" r="110" fill="#0A8F5B" fill-opacity="0.12"/>
+  <circle cx="260" cy="235" r="88" fill="#0B1F3F" fill-opacity="0.12"/>
+  <circle cx="260" cy="228" r="76" fill="#0B1F3F"/>
+  <path d="M110 568c0-92 67-154 150-154s150 62 150 154v72H110v-72z" fill="url(#accentGrad)"/>
+  <path d="M214 416l46 58 46-58" stroke="#FFC907" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="174" y="40" width="172" height="36" rx="18" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="260" y="63" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#0B1F3F">INSTRUCTOR PHOTO</text>
+</svg>

@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exam Portal | Online Classes &amp; Assessments</title>
+    <meta
+      name="description"
+      content="Online classes, structured study modules, and timed examination portal."
+    />
+    <meta property="og:title" content="Exam Portal | Online Classes &amp; Assessments" />
+    <meta
+      property="og:description"
+      content="Master Your Exam with Expert Guidance — Online Classes &amp; Exam Portal."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Clean custom favicon -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A8F5B'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-weight='800' font-size='28' fill='%23FFC907'%3EEP%3C/text%3E%3C/svg%3E"
+    />
+
+    <!-- Google Fonts: Montserrat, Poppins & Noto Sans Sinhala -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Separate Front-Page & Landing-Sections Stylesheets -->
+    <link rel="stylesheet" href="./assets/css/frontpage.css" />
+    <link rel="stylesheet" href="./assets/css/sections.css" />
+  </head>
+  <body>
+    <!-- Sticky White Navbar -->
+    <header class="site-header">
+      <div class="container navbar">
+        <!-- Left: Simple Text Brand -->
+        <a href="#home" class="brand" aria-label="Exam Portal Home">
+          <span class="brand-name" data-config="brand-name">Exam Portal</span>
+          <span class="brand-subject" data-config="brand-subject">Online Classes &amp; Exams</span>
+        </a>
+
+        <!-- Center: Navigation Links -->
+        <nav aria-label="Primary Navigation">
+          <ul class="nav-links">
+            <li>
+              <a href="#home" class="nav-link is-active" data-nav="home">Home</a>
+            </li>
+            <li>
+              <a href="#about" class="nav-link" data-nav="about">About</a>
+            </li>
+            <li>
+              <a
+                href="./portal/index.html?section=modules"
+                class="nav-link"
+                data-nav="modules"
+                data-link="modules"
+                data-portal-action="modules"
+              >
+                Class Modules
+              </a>
+            </li>
+            <li>
+              <a
+                href="./portal/index.html?section=exams"
+                class="nav-link"
+                data-nav="exams"
+                data-link="exams"
+                data-portal-action="exams"
+              >
+                Online Exams
+              </a>
+            </li>
+            <li>
+              <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- Far Right: Sign In Button & Mobile Toggle -->
+        <div class="nav-actions">
+          <a
+            href="./portal/index.html"
+            class="btn-signin"
+            data-link="signin"
+            data-portal-action="signin"
+          >
+            Sign In
+          </a>
+          <button
+            type="button"
+            id="hamburger-btn"
+            class="hamburger-btn"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-menu"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Mobile Menu -->
+      <div id="mobile-menu" class="mobile-menu" aria-label="Mobile Navigation">
+        <ul class="mobile-nav-list">
+          <li><a href="#home" class="nav-link is-active" data-nav="home">Home</a></li>
+          <li><a href="#about" class="nav-link" data-nav="about">About</a></li>
+          <li>
+            <a
+              href="./portal/index.html?section=modules"
+              class="nav-link"
+              data-nav="modules"
+              data-link="modules"
+              data-portal-action="modules"
+            >
+              Class Modules
+            </a>
+          </li>
+          <li>
+            <a
+              href="./portal/index.html?section=exams"
+              class="nav-link"
+              data-nav="exams"
+              data-link="exams"
+              data-portal-action="exams"
+            >
+              Online Exams
+            </a>
+          </li>
+          <li><a href="#contact" class="nav-link" data-nav="contact">Contact</a></li>
+        </ul>
+        <a
+          href="./portal/index.html"
+          class="btn-signin"
+          data-link="signin"
+          data-portal-action="signin"
+        >
+          Sign In
+        </a>
+      </div>
+    </header>
+
+    <main id="home">
+      <!-- Poster-Style Hero Section -->
+      <section class="hero" aria-labelledby="hero-heading">
+        <div class="hero-pattern" aria-hidden="true"></div>
+        <div class="hero-left-pill" aria-hidden="true"></div>
+
+        <div class="container hero-container">
+          <!-- Left Side: Text & CTA -->
+          <div class="hero-content">
+            <h1 id="hero-heading" class="hero-title reveal" data-config="hero-title">
+              Exam Portal
+            </h1>
+            <p class="hero-subtitle reveal reveal-delay-1" data-config="hero-subtitle">
+              Master Your Exam with Expert Guidance
+            </p>
+            <a
+              href="#enrol"
+              class="btn-enrol reveal reveal-delay-2"
+              data-link="enrol"
+            >
+              Enrol Now
+            </a>
+
+            <div class="hero-teacher-meta reveal reveal-delay-3">
+              <h2 class="teacher-name" data-config="teacher-name">INSTRUCTOR NAME</h2>
+              <p class="teacher-degree" data-config="teacher-degree">
+                Academic Qualification
+              </p>
+            </div>
+          </div>
+
+          <!-- Right Side: Giant Monogram Letters + Instructor Photo Placeholder -->
+          <div class="hero-visual reveal reveal-delay-2">
+            <div class="hero-monogram" aria-hidden="true">
+              <span class="monogram-letter monogram-b">E</span>
+              <span class="monogram-letter monogram-s">P</span>
+            </div>
+            <div class="teacher-photo-wrap">
+              <img
+                src="./assets/teacher-placeholder.svg"
+                alt="Course instructor portrait placeholder"
+                class="teacher-photo"
+                width="520"
+                height="640"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Overlapping 3 Feature Cards -->
+      <section class="features-section" aria-label="Platform Features">
+        <div class="container">
+          <div class="features-grid">
+            <!-- Card 1: Class Modules -->
+            <a
+              href="./portal/index.html?section=modules"
+              class="feature-card reveal reveal-delay-1"
+              data-link="modules"
+              data-portal-action="modules"
+            >
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="16" rx="4" />
+                  <polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" />
+                </svg>
+              </div>
+              <div class="feature-body">
+                <h3 class="feature-title">Class Modules</h3>
+                <p class="feature-desc">Access recorded and live sessions.</p>
+              </div>
+            </a>
+
+            <!-- Card 2: Online Exams -->
+            <a
+              href="./portal/index.html?section=exams"
+              class="feature-card reveal reveal-delay-2"
+              data-link="exams"
+              data-portal-action="exams"
+            >
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <path d="m9 15 2 2 4-4" />
+                </svg>
+              </div>
+              <div class="feature-body">
+                <h3 class="feature-title">Online Exams</h3>
+                <p class="feature-desc">Timed practice quizzes &amp; papers.</p>
+              </div>
+            </a>
+
+            <!-- Card 3: Student Portal -->
+            <a
+              href="./portal/index.html?section=portal"
+              class="feature-card reveal reveal-delay-3"
+              data-link="portal"
+              data-portal-action="portal"
+            >
+              <div class="feature-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </div>
+              <div class="feature-body">
+                <h3 class="feature-title">Student Portal</h3>
+                <p class="feature-desc">Track marks, attendance, &amp; downloads.</p>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           2. About the Teacher (White)
+           ================================================================ -->
+      <section id="about" class="lp-section lp-section--white" aria-labelledby="about-heading">
+        <div class="container">
+          <div class="about-grid">
+            <div class="about-visual scroll-reveal">
+              <div class="about-backdrop-shape" aria-hidden="true"></div>
+              <span class="about-accent-letter" aria-hidden="true">E</span>
+              <div class="about-accent-pill" aria-hidden="true"></div>
+              <img
+                src="./assets/teacher-placeholder.svg"
+                alt="Course instructor portrait placeholder"
+                class="about-photo"
+                width="520"
+                height="640"
+                loading="lazy"
+                decoding="async"
+              />
+            </div>
+
+            <div class="scroll-reveal">
+              <div class="lp-section-header lp-section-header--left">
+                <p class="lp-kicker">About the Teacher</p>
+                <h2 id="about-heading" class="lp-title lp-title--green">
+                  Meet Your Instructor
+                </h2>
+                <p class="about-degree">Academic Qualification &amp; Teaching Profile</p>
+              </div>
+
+              <p class="about-bio">
+                Customize this biography to highlight your subject expertise, teaching
+                approach, and examination guidance. Every session combines clear conceptual
+                foundations with structured exam-answering strategies so students build
+                lasting confidence.
+              </p>
+
+              <div class="about-highlights">
+                <div class="about-highlight-item">
+                  <span class="about-highlight-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span>Theory Mastery</span>
+                </div>
+                <div class="about-highlight-item">
+                  <span class="about-highlight-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span>Focused Revision</span>
+                </div>
+                <div class="about-highlight-item">
+                  <span class="about-highlight-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span>Model &amp; Past Papers</span>
+                </div>
+                <div class="about-highlight-item">
+                  <span class="about-highlight-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  </span>
+                  <span>Direct Student Support</span>
+                </div>
+              </div>
+
+              <a href="#enrol" class="btn-enrol" data-link="enrol">
+                Join Next Intake
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           3. Class Modules Preview (Soft Cream + Subtle Pattern)
+           ================================================================ -->
+      <section id="modules-preview" class="lp-section lp-section--cream" aria-labelledby="modules-heading">
+        <div class="lp-pattern" aria-hidden="true"></div>
+        <div class="container">
+          <div class="lp-section-header scroll-reveal">
+            <p class="lp-kicker">Class Modules</p>
+            <h2 id="modules-heading" class="lp-title">
+              Structured Lessons for Every Unit
+            </h2>
+            <p class="lp-subtitle">
+              Watch recorded explanations, download concise study notes, and revise each syllabus unit at your own pace.
+            </p>
+          </div>
+
+          <div class="modules-grid">
+            <!-- Module 1 -->
+            <article class="module-card scroll-reveal">
+              <div class="module-thumb" aria-hidden="true">
+                <svg viewBox="0 0 400 225" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="400" height="225" fill="#0B1F3F" />
+                  <circle cx="340" cy="40" r="78" fill="#1E7A55" opacity="0.55" />
+                  <circle cx="70" cy="195" r="64" fill="#FFC907" opacity="0.18" />
+                  <rect x="38" y="42" width="160" height="14" rx="7" fill="#FFC907" />
+                  <rect x="38" y="70" width="220" height="10" rx="5" fill="#FFFFFF" opacity="0.22" />
+                  <rect x="38" y="90" width="175" height="10" rx="5" fill="#FFFFFF" opacity="0.15" />
+                  <rect x="38" y="130" width="90" height="58" rx="10" fill="#0A8F5B" />
+                  <rect x="142" y="118" width="90" height="70" rx="10" fill="#8DC63F" opacity="0.9" />
+                  <rect x="246" y="100" width="90" height="88" rx="10" fill="#FFC907" />
+                </svg>
+              </div>
+              <div class="module-body">
+                <p class="module-unit">Unit 01 · Foundations</p>
+                <h3 class="module-title">Core Principles &amp; Subject Foundations</h3>
+                <p class="module-desc">
+                  Essential foundational theory, structured definitions, key frameworks, and topic-by-topic concept breakdowns.
+                </p>
+                <div class="module-footer">
+                  <span class="module-meta">12 Video Lessons</span>
+                  <a
+                    href="./portal/index.html?section=modules"
+                    class="lp-btn-card"
+                    data-portal-action="modules"
+                    data-section-portal="classModules"
+                  >
+                    View
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Module 2 -->
+            <article class="module-card scroll-reveal">
+              <div class="module-thumb" aria-hidden="true">
+                <svg viewBox="0 0 400 225" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="400" height="225" fill="#1E7A55" />
+                  <circle cx="330" cy="180" r="90" fill="#0B1F3F" opacity="0.35" />
+                  <rect x="155" y="34" width="90" height="36" rx="10" fill="#FFC907" />
+                  <line x1="200" y1="70" x2="200" y2="96" stroke="#FFF9DB" stroke-width="3" />
+                  <line x1="95" y1="96" x2="305" y2="96" stroke="#FFF9DB" stroke-width="3" />
+                  <line x1="95" y1="96" x2="95" y2="118" stroke="#FFF9DB" stroke-width="3" />
+                  <line x1="200" y1="96" x2="200" y2="118" stroke="#FFF9DB" stroke-width="3" />
+                  <line x1="305" y1="96" x2="305" y2="118" stroke="#FFF9DB" stroke-width="3" />
+                  <rect x="52" y="118" width="86" height="44" rx="10" fill="#FFF9DB" />
+                  <rect x="157" y="118" width="86" height="44" rx="10" fill="#8DC63F" />
+                  <rect x="262" y="118" width="86" height="44" rx="10" fill="#FFF9DB" />
+                </svg>
+              </div>
+              <div class="module-body">
+                <p class="module-unit">Unit 02 · Intermediate</p>
+                <h3 class="module-title">Applied Theory &amp; Case Analysis</h3>
+                <p class="module-desc">
+                  In-depth syllabus modules with guided worked examples, structured class tutes, and printable summary sheets.
+                </p>
+                <div class="module-footer">
+                  <span class="module-meta">14 Video Lessons</span>
+                  <a
+                    href="./portal/index.html?section=modules"
+                    class="lp-btn-card"
+                    data-portal-action="modules"
+                    data-section-portal="classModules"
+                  >
+                    View
+                  </a>
+                </div>
+              </div>
+            </article>
+
+            <!-- Module 3 -->
+            <article class="module-card scroll-reveal">
+              <div class="module-thumb" aria-hidden="true">
+                <svg viewBox="0 0 400 225" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="400" height="225" fill="#0B6B63" />
+                  <circle cx="80" cy="50" r="70" fill="#FFC907" opacity="0.16" />
+                  <path d="M44 166 L120 124 L196 140 L276 82 L352 54" fill="none" stroke="#FFC907" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                  <circle cx="120" cy="124" r="8" fill="#FFF9DB" />
+                  <circle cx="196" cy="140" r="8" fill="#FFF9DB" />
+                  <circle cx="276" cy="82" r="8" fill="#FFF9DB" />
+                  <circle cx="352" cy="54" r="10" fill="#FFC907" />
+                  <rect x="44" y="182" width="308" height="8" rx="4" fill="#FFFFFF" opacity="0.2" />
+                </svg>
+              </div>
+              <div class="module-body">
+                <p class="module-unit">Unit 03 · Revision &amp; Papers</p>
+                <h3 class="module-title">Past Paper Discussions &amp; Exam Drills</h3>
+                <p class="module-desc">
+                  Focused examination preparation with marking scheme walkthroughs, timing drills, and worked paper examples.
+                </p>
+                <div class="module-footer">
+                  <span class="module-meta">16 Video Lessons</span>
+                  <a
+                    href="./portal/index.html?section=modules"
+                    class="lp-btn-card"
+                    data-portal-action="modules"
+                    data-section-portal="classModules"
+                  >
+                    View
+                  </a>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="lp-section-cta scroll-reveal">
+            <a
+              href="./portal/index.html?section=modules"
+              class="lp-btn-outline"
+              data-portal-action="modules"
+              data-section-portal="classModules"
+            >
+              See all Class Modules
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           4. Online Exams Preview (White)
+           ================================================================ -->
+      <section id="exams-preview" class="lp-section lp-section--white" aria-labelledby="exams-heading">
+        <div class="container">
+          <div class="lp-section-header scroll-reveal">
+            <p class="lp-kicker">Online Exams</p>
+            <h2 id="exams-heading" class="lp-title lp-title--green">
+              Timed Practice &amp; Assessments
+            </h2>
+            <p class="lp-subtitle">
+              Build speed and accuracy with timed MCQ quizzes, structured paper drills, and instant score analysis inside your portal.
+            </p>
+          </div>
+
+          <div class="exams-grid">
+            <!-- Exam 1 -->
+            <article class="exam-card scroll-reveal">
+              <div class="exam-top">
+                <div class="exam-icon-box" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <path d="m9 15 2 2 4-4" />
+                  </svg>
+                </div>
+                <span class="exam-status exam-status--open">Open Now</span>
+              </div>
+              <h3 class="exam-title">Unit 01 — Weekly MCQ Paper 01</h3>
+              <ul class="exam-specs">
+                <li class="exam-spec">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                  <span>45 Mins</span>
+                </li>
+                <li class="exam-spec">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+                  <span>40 Questions</span>
+                </li>
+              </ul>
+              <div class="exam-footer">
+                <span class="exam-type-label">Timed MCQ</span>
+                <a
+                  href="./portal/index.html?section=exams"
+                  class="lp-btn-card lp-btn-card--navy"
+                  data-portal-action="exams"
+                  data-section-portal="onlineExams"
+                >
+                  Start
+                </a>
+              </div>
+            </article>
+
+            <!-- Exam 2 -->
+            <article class="exam-card scroll-reveal">
+              <div class="exam-top">
+                <div class="exam-icon-box" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <path d="m9 15 2 2 4-4" />
+                  </svg>
+                </div>
+                <span class="exam-status exam-status--practice">Practice Mode</span>
+              </div>
+              <h3 class="exam-title">Unit 02 — Topic Assessment Paper</h3>
+              <ul class="exam-specs">
+                <li class="exam-spec">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                  <span>60 Mins</span>
+                </li>
+                <li class="exam-spec">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+                  <span>50 Questions</span>
+                </li>
+              </ul>
+              <div class="exam-footer">
+                <span class="exam-type-label">Instant Grading</span>
+                <a
+                  href="./portal/index.html?section=exams"
+                  class="lp-btn-card lp-btn-card--navy"
+                  data-portal-action="exams"
+                  data-section-portal="onlineExams"
+                >
+                  Start
+                </a>
+              </div>
+            </article>
+
+            <!-- Exam 3 -->
+            <article class="exam-card scroll-reveal">
+              <div class="exam-top">
+                <div class="exam-icon-box" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <path d="m9 15 2 2 4-4" />
+                  </svg>
+                </div>
+                <span class="exam-status exam-status--scheduled">Structured Paper</span>
+              </div>
+              <h3 class="exam-title">Full Syllabus — Mock Exam Paper</h3>
+              <ul class="exam-specs">
+                <li class="exam-spec">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                  <span>90 Mins</span>
+                </li>
+                <li class="exam-spec">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+                  <span>30 Questions</span>
+                </li>
+              </ul>
+              <div class="exam-footer">
+                <span class="exam-type-label">PDF + Review</span>
+                <a
+                  href="./portal/index.html?section=exams"
+                  class="lp-btn-card lp-btn-card--navy"
+                  data-portal-action="exams"
+                  data-section-portal="onlineExams"
+                >
+                  Start
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <div class="lp-section-cta scroll-reveal">
+            <a
+              href="./portal/index.html?section=exams"
+              class="lp-btn-outline"
+              data-portal-action="exams"
+              data-section-portal="onlineExams"
+            >
+              See all Online Exams
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           5. Why Choose Us (Soft Cream + Subtle Pattern)
+           ================================================================ -->
+      <section id="why-us" class="lp-section lp-section--cream" aria-labelledby="why-heading">
+        <div class="lp-pattern" aria-hidden="true"></div>
+        <div class="container">
+          <div class="lp-section-header scroll-reveal">
+            <p class="lp-kicker">Why Choose Us</p>
+            <h2 id="why-heading" class="lp-title">
+              Built for Consistent Exam Results
+            </h2>
+            <p class="lp-subtitle">
+              Every tool you need to understand concepts deeply, practice regularly, and stay on top of your syllabus.
+            </p>
+          </div>
+
+          <div class="why-grid">
+            <article class="why-card scroll-reveal">
+              <div class="why-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>
+              </div>
+              <h3 class="why-title">Full Syllabus Coverage</h3>
+              <p class="why-desc">
+                Complete topic-by-topic lessons taught clearly from core definitions through to exam essay application.
+              </p>
+            </article>
+
+            <article class="why-card scroll-reveal">
+              <div class="why-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="14" y2="17" /></svg>
+              </div>
+              <h3 class="why-title">Weekly Practice Papers</h3>
+              <p class="why-desc">
+                Regular timed MCQ and structured paper drills designed to sharpen time management under exam conditions.
+              </p>
+            </article>
+
+            <article class="why-card scroll-reveal">
+              <div class="why-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+              </div>
+              <h3 class="why-title">Instant Results &amp; Marks</h3>
+              <p class="why-desc">
+                Receive automated MCQ scores and clear answer explanations immediately after completing each online paper.
+              </p>
+            </article>
+
+            <article class="why-card scroll-reveal">
+              <div class="why-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4" /><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" /></svg>
+              </div>
+              <h3 class="why-title">Recorded Lessons</h3>
+              <p class="why-desc">
+                Missed a live session or revising a difficult unit? Replay organized lesson recordings anytime you need.
+              </p>
+            </article>
+
+            <article class="why-card scroll-reveal">
+              <div class="why-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
+              </div>
+              <h3 class="why-title">Student Progress Tracking</h3>
+              <p class="why-desc">
+                Follow your attendance history, paper marks, and downloaded notes in one clear student portal dashboard.
+              </p>
+            </article>
+
+            <article class="why-card scroll-reveal">
+              <div class="why-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+              </div>
+              <h3 class="why-title">WhatsApp Support</h3>
+              <p class="why-desc">
+                Quick guidance for lesson questions, class schedules, and paper clarifications directly via WhatsApp.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           6. How It Works (White)
+           ================================================================ -->
+      <section id="how-it-works" class="lp-section lp-section--white" aria-labelledby="how-heading">
+        <div class="container">
+          <div class="lp-section-header scroll-reveal">
+            <p class="lp-kicker">How It Works</p>
+            <h2 id="how-heading" class="lp-title lp-title--green">
+              Start Learning in Four Simple Steps
+            </h2>
+            <p class="lp-subtitle">
+              Join classes smoothly and access your class modules and exams from phone or computer.
+            </p>
+          </div>
+
+          <div class="steps-grid">
+            <div class="step-card scroll-reveal">
+              <div class="step-number">1</div>
+              <div>
+                <h3 class="step-title">Register</h3>
+                <p class="step-desc">
+                  Submit your enrolment details or message us on WhatsApp to activate your student account.
+                </p>
+              </div>
+            </div>
+
+            <div class="step-card scroll-reveal">
+              <div class="step-number">2</div>
+              <div>
+                <h3 class="step-title">Join Classes</h3>
+                <p class="step-desc">
+                  Attend live sessions or watch organized module recordings inside the portal.
+                </p>
+              </div>
+            </div>
+
+            <div class="step-card scroll-reveal">
+              <div class="step-number">3</div>
+              <div>
+                <h3 class="step-title">Do Online Exams</h3>
+                <p class="step-desc">
+                  Attempt weekly timed MCQ and structured assessments directly in your browser.
+                </p>
+              </div>
+            </div>
+
+            <div class="step-card scroll-reveal">
+              <div class="step-number">4</div>
+              <div>
+                <h3 class="step-title">Track Your Progress</h3>
+                <p class="step-desc">
+                  Review instant marks, attendance logs, and downloadable study notes to keep improving.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           7. Stats Strip (Deep Green Contrast Section)
+           ================================================================ -->
+      <section id="stats" class="lp-section lp-section--deep-green stats-section" aria-label="Platform Statistics">
+        <div class="container">
+          <div class="stats-grid">
+            <div class="stat-item scroll-reveal">
+              <p id="stat-students" class="stat-value">1,200+</p>
+              <p class="stat-label">Registered Students</p>
+            </div>
+            <div class="stat-item scroll-reveal">
+              <p id="stat-lessons" class="stat-value">85+</p>
+              <p class="stat-label">Recorded Lessons</p>
+            </div>
+            <div class="stat-item scroll-reveal">
+              <p id="stat-exams" class="stat-value">40+</p>
+              <p class="stat-label">Online Exams</p>
+            </div>
+            <div class="stat-item scroll-reveal">
+              <p id="stat-papers" class="stat-value">120+</p>
+              <p class="stat-label">Practice Papers</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           8. Student Results & Testimonials (Soft Cream + Pattern)
+           ================================================================ -->
+      <section id="results" class="lp-section lp-section--cream" aria-labelledby="results-heading">
+        <div class="lp-pattern" aria-hidden="true"></div>
+        <div class="container">
+          <div class="lp-section-header scroll-reveal">
+            <p class="lp-kicker">Student Feedback</p>
+            <h2 id="results-heading" class="lp-title">
+              Results &amp; Student Stories
+            </h2>
+            <p class="lp-subtitle">
+              Real feedback from students preparing with structured lessons and timed online practice.
+            </p>
+          </div>
+
+          <div class="testimonials-track">
+            <!-- Testimonial 1 (Editable placeholder) -->
+            <article class="testimonial-card scroll-reveal">
+              <div class="testimonial-quote-mark" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M9.983 3v7.391c0 5.704-3.731 9.57-8.983 10.609l-.995-2.151c2.432-.917 3.995-3.638 3.995-5.849h-4v-10h9.983zm14.017 0v7.391c0 5.704-3.748 9.571-9 10.609l-.996-2.151c2.433-.917 3.996-3.638 3.996-5.849h-3.983v-10h9.983z" /></svg>
+              </div>
+              <p class="testimonial-quote">
+                &ldquo;Every unit is explained with practical examples that are easy to remember during the exam. The weekly online MCQ quizzes really boosted my speed.&rdquo;
+              </p>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar" aria-hidden="true">S1</div>
+                <div>
+                  <h3 class="testimonial-name">Student Name 1</h3>
+                  <p class="testimonial-meta">Grade A · Sample District</p>
+                </div>
+              </div>
+            </article>
+
+            <!-- Testimonial 2 (Editable placeholder) -->
+            <article class="testimonial-card scroll-reveal">
+              <div class="testimonial-quote-mark" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M9.983 3v7.391c0 5.704-3.731 9.57-8.983 10.609l-.995-2.151c2.432-.917 3.995-3.638 3.995-5.849h-4v-10h9.983zm14.017 0v7.391c0 5.704-3.748 9.571-9 10.609l-.996-2.151c2.433-.917 3.996-3.638 3.996-5.849h-3.983v-10h9.983z" /></svg>
+              </div>
+              <p class="testimonial-quote">
+                &ldquo;Having all recorded modules and past paper discussions organized in one portal made revision stress-free. I could track my marks after every single paper.&rdquo;
+              </p>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar" aria-hidden="true">S2</div>
+                <div>
+                  <h3 class="testimonial-name">Student Name 2</h3>
+                  <p class="testimonial-meta">Grade A · Sample District</p>
+                </div>
+              </div>
+            </article>
+
+            <!-- Testimonial 3 (Editable placeholder) -->
+            <article class="testimonial-card scroll-reveal">
+              <div class="testimonial-quote-mark" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M9.983 3v7.391c0 5.704-3.731 9.57-8.983 10.609l-.995-2.151c2.432-.917 3.995-3.638 3.995-5.849h-4v-10h9.983zm14.017 0v7.391c0 5.704-3.748 9.571-9 10.609l-.996-2.151c2.433-.917 3.996-3.638 3.996-5.849h-3.983v-10h9.983z" /></svg>
+              </div>
+              <p class="testimonial-quote">
+                &ldquo;Whenever I had a question about a structured paper format, WhatsApp support and the module notes helped me fix my mistakes immediately.&rdquo;
+              </p>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar" aria-hidden="true">S3</div>
+                <div>
+                  <h3 class="testimonial-name">Student Name 3</h3>
+                  <p class="testimonial-meta">Grade A · Sample District</p>
+                </div>
+              </div>
+            </article>
+          </div>
+          <p class="swipe-hint">Swipe sideways to read more student stories</p>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           9. FAQ Accordion (White)
+           ================================================================ -->
+      <section id="faq" class="lp-section lp-section--white" aria-labelledby="faq-heading">
+        <div class="container">
+          <div class="lp-section-header scroll-reveal">
+            <p class="lp-kicker">Common Questions</p>
+            <h2 id="faq-heading" class="lp-title lp-title--green">
+              Frequently Asked Questions
+            </h2>
+            <p class="lp-subtitle">
+              Everything you need to know about registering, joining classes, taking online exams, and accessing recordings.
+            </p>
+          </div>
+
+          <div class="faq-list">
+            <div class="faq-item is-open scroll-reveal">
+              <button
+                type="button"
+                class="faq-trigger"
+                aria-expanded="true"
+                aria-controls="faq-panel-1"
+              >
+                <span>How do I register for classes?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                </span>
+              </button>
+              <div id="faq-panel-1" class="faq-panel">
+                <div class="faq-panel-inner">
+                  <p class="faq-answer">
+                    Click the &ldquo;Enrol Now&rdquo; button or message us directly on WhatsApp. Once your details are confirmed, you will receive login credentials for the student portal.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq-item scroll-reveal">
+              <button
+                type="button"
+                class="faq-trigger"
+                aria-expanded="false"
+                aria-controls="faq-panel-2"
+              >
+                <span>How do the online exams work?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                </span>
+              </button>
+              <div id="faq-panel-2" class="faq-panel">
+                <div class="faq-panel-inner">
+                  <p class="faq-answer">
+                    Sign in to the Student Portal and open the Online Exams section. Timed MCQ papers grade automatically upon submission, and structured PDF papers can be completed within the set timer.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq-item scroll-reveal">
+              <button
+                type="button"
+                class="faq-trigger"
+                aria-expanded="false"
+                aria-controls="faq-panel-3"
+              >
+                <span>How can I get missed class recordings?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                </span>
+              </button>
+              <div id="faq-panel-3" class="faq-panel">
+                <div class="faq-panel-inner">
+                  <p class="faq-answer">
+                    Every completed session is uploaded under Class Modules inside your portal, organized by unit and topic so you can rewatch anytime.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq-item scroll-reveal">
+              <button
+                type="button"
+                class="faq-trigger"
+                aria-expanded="false"
+                aria-controls="faq-panel-4"
+              >
+                <span>How do I pay monthly class fees?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                </span>
+              </button>
+              <div id="faq-panel-4" class="faq-panel">
+                <div class="faq-panel-inner">
+                  <p class="faq-answer">
+                    Class fees can be settled via bank transfer or online deposit. Simply upload or send your payment slip via WhatsApp to unlock the new month&rsquo;s modules and exams.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq-item scroll-reveal">
+              <button
+                type="button"
+                class="faq-trigger"
+                aria-expanded="false"
+                aria-controls="faq-panel-5"
+              >
+                <span>Can I use the portal on my mobile phone?</span>
+                <span class="faq-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+                </span>
+              </button>
+              <div id="faq-panel-5" class="faq-panel">
+                <div class="faq-panel-inner">
+                  <p class="faq-answer">
+                    Yes. Both the landing website and the online examination portal work smoothly on mobile phones, tablets, and desktop browsers.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           10. Final Call to Action (Cream + Faint Green B & S Letters)
+           ================================================================ -->
+      <section id="enrol-cta" class="cta-banner" aria-labelledby="cta-heading">
+        <div class="lp-pattern" aria-hidden="true"></div>
+        <div class="cta-bg-letters" aria-hidden="true">
+          <span class="cta-bg-letter">E</span>
+          <span class="cta-bg-letter">P</span>
+        </div>
+
+        <div class="container">
+          <div class="cta-content scroll-reveal">
+            <h2 id="cta-heading" class="cta-heading">Start learning today</h2>
+            <p class="cta-text">
+              Join our online classes for complete unit modules, weekly timed online exams, and personal progress tracking.
+            </p>
+            <div class="cta-actions">
+              <a href="#enrol" class="btn-enrol" data-link="enrol">
+                Enrol Now
+              </a>
+              <a
+                href="https://wa.me/94700000000"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-whatsapp-cta"
+                data-whatsapp-link
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.32-1.66a11.87 11.87 0 0 0 5.74 1.46h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.78h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z" />
+                </svg>
+                <span>WhatsApp Us</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================================================================
+         11. Footer
+         ================================================================ -->
+    <footer id="contact" class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <h2 class="footer-brand-title">Exam Portal</h2>
+            <p class="footer-brand-sub">Academic &amp; Examination Platform</p>
+            <p class="footer-about">
+              Structured class modules, timed online examinations, and personalized student progress tracking.
+            </p>
+            <div class="footer-socials">
+              <a
+                href="https://facebook.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-link"
+                aria-label="Facebook"
+                data-social="facebook"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+                </svg>
+              </a>
+              <a
+                href="https://youtube.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-link"
+                aria-label="YouTube"
+                data-social="youtube"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z" />
+                </svg>
+              </a>
+              <a
+                href="https://wa.me/94700000000"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="social-link"
+                aria-label="WhatsApp"
+                data-whatsapp-link
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.32-1.66a11.87 11.87 0 0 0 5.74 1.46h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.78h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 7c0 5.45-4.44 9.87-9.89 9.87z" />
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="footer-col-title">Quick Links</h3>
+            <ul class="footer-links">
+              <li><a href="#home">Home</a></li>
+              <li><a href="#about">About</a></li>
+              <li>
+                <a
+                  href="./portal/index.html?section=modules"
+                  data-portal-action="modules"
+                  data-section-portal="classModules"
+                >
+                  Class Modules
+                </a>
+              </li>
+              <li>
+                <a
+                  href="./portal/index.html?section=exams"
+                  data-portal-action="exams"
+                  data-section-portal="onlineExams"
+                >
+                  Online Exams
+                </a>
+              </li>
+              <li><a href="#contact">Contact</a></li>
+              <li>
+                <a
+                  href="./portal/index.html"
+                  data-portal-action="signin"
+                  data-section-portal="signIn"
+                >
+                  Sign In
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="footer-col-title">Contact Info</h3>
+            <ul class="footer-contact-list">
+              <li class="footer-contact-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+                <span data-contact="phone">+94 70 000 0000</span>
+              </li>
+              <li class="footer-contact-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
+                <span data-contact="email">contact@example.com</span>
+              </li>
+              <li class="footer-contact-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                <span data-contact="location">Islandwide Online Classes &amp; Study Support</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>&copy; Exam Portal. All rights reserved.</span>
+          <span>Master Your Exam with Expert Guidance</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Floating Back-to-Top & WhatsApp Buttons -->
+    <div class="floating-actions">
+      <button
+        type="button"
+        id="back-to-top-btn"
+        class="back-to-top"
+        aria-label="Back to top"
+        title="Back to top"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15" />
+        </svg>
+      </button>
+      <a
+        href="https://wa.me/94700000000"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="floating-whatsapp"
+        aria-label="Chat on WhatsApp"
+        title="Chat on WhatsApp"
+        data-whatsapp-link
+      >
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.32-1.66a11.87 11.87 0 0 0 5.74 1.46h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.78h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z" />
+        </svg>
+      </a>
+    </div>
+
+    <!-- Lightweight Modal for About / Enrol / Contact & Portal Link Handling -->
+    <div
+      id="info-modal-backdrop"
+      class="info-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="info-modal-title"
+      aria-hidden="true"
+    >
+      <div class="info-modal">
+        <div class="info-modal-header">
+          <h2 id="info-modal-title" class="info-modal-title">Information</h2>
+          <button
+            type="button"
+            id="info-modal-close"
+            class="info-modal-close"
+            aria-label="Close dialog"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div id="info-modal-body" class="info-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Separate Plain JS Controllers -->
+    <script defer src="./assets/js/frontpage.js"></script>
+    <script defer src="./assets/js/sections.js"></script>
+  </body>
+</html>

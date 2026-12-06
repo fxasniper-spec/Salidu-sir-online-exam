@@ -1,0 +1,789 @@
+/* ==========================================================================
+   Exam Portal — Front Page Stylesheet
+   Edit colors, spacing, and typography tokens in :root below.
+   ========================================================================== */
+
+:root {
+  /* Brand & Poster Palette */
+  --cream: #FFF9DB;
+  --cream-2: #FDF6D0;
+  --green: #0A8F5B;
+  --teal: #0B6B63;
+  --lime: #8DC63F;
+  --yellow: #FFC907;
+  --deep-green: #1E7A55;
+  --navy: #0B1F3F;
+  --dark: #1A1A1A;
+
+  /* Derived Surface & UI Tokens */
+  --white: #FFFFFF;
+  --muted: #4B5563;
+  --border-subtle: rgba(11, 31, 63, 0.08);
+  --shadow-nav: 0 2px 14px rgba(11, 31, 63, 0.06);
+  --shadow-card: 0 14px 36px rgba(11, 31, 63, 0.08);
+  --shadow-card-hover: 0 20px 44px rgba(11, 31, 63, 0.13);
+  --shadow-cta: 0 10px 24px rgba(255, 201, 7, 0.36);
+  --shadow-cta-hover: 0 14px 30px rgba(255, 201, 7, 0.48);
+
+  /* Typography */
+  --font-heading: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Layout & Radii */
+  --container-max: 1180px;
+  --radius-tab: 10px;
+  --radius-btn: 999px;
+  --radius-card: 18px;
+  --radius-icon: 12px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Base Reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  color: var(--dark);
+  background-color: var(--white);
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 3px;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ==========================================================================
+   Sticky Navbar
+   ========================================================================== */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: var(--white);
+  box-shadow: var(--shadow-nav);
+}
+
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 76px;
+}
+
+/* Text Brand (no logo box or icon) */
+.brand {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.15;
+}
+
+.brand-name {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  color: var(--dark);
+  white-space: nowrap;
+}
+
+.brand-subject {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--green);
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* Desktop Navigation Links */
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 16px;
+  border-radius: var(--radius-tab);
+  font-size: 0.93rem;
+  font-weight: 500;
+  color: var(--dark);
+  white-space: nowrap;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.nav-link:hover {
+  background-color: rgba(255, 201, 7, 0.18);
+  color: var(--dark);
+}
+
+.nav-link.is-active {
+  background-color: var(--yellow);
+  color: var(--dark);
+  font-weight: 600;
+}
+
+/* Sign In Button & Mobile Hamburger */
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.btn-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 22px;
+  border: 1.75px solid var(--navy);
+  border-radius: var(--radius-tab);
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--navy);
+  background-color: transparent;
+  white-space: nowrap;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+.btn-signin:hover {
+  background-color: var(--navy);
+  color: var(--white);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(11, 31, 63, 0.16);
+}
+
+.hamburger-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background-color: var(--white);
+  color: var(--navy);
+  transition: background-color 160ms ease;
+}
+
+.hamburger-btn:hover {
+  background-color: var(--cream);
+}
+
+/* Mobile Drawer */
+.mobile-menu {
+  display: none;
+  background-color: var(--white);
+  border-top: 1px solid var(--border-subtle);
+  padding: 12px 24px 20px;
+  box-shadow: 0 14px 30px rgba(11, 31, 63, 0.1);
+}
+
+.mobile-menu.is-open {
+  display: block;
+  animation: fadeSlideDown 200ms var(--ease-out) forwards;
+}
+
+.mobile-nav-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobile-nav-list .nav-link {
+  width: 100%;
+  padding: 11px 14px;
+}
+
+.mobile-menu .btn-signin {
+  width: 100%;
+  padding: 11px 20px;
+}
+
+/* ==========================================================================
+   Hero Section (Poster Style)
+   ========================================================================== */
+.hero {
+  position: relative;
+  min-height: 78vh;
+  display: flex;
+  align-items: stretch;
+  background: linear-gradient(135deg, var(--cream) 0%, var(--cream-2) 100%);
+  overflow: hidden;
+  padding-top: 32px;
+}
+
+/* Subtle repeating zig-zag / diamond SVG pattern at ~7% opacity */
+.hero-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%230B6B63' stroke-width='1.15' stroke-opacity='0.07'%3E%3Cpath d='M0 32 L16 16 L32 32 L48 16 L64 32'/%3E%3Cpath d='M0 64 L16 48 L32 64 L48 48 L64 64'/%3E%3Cpath d='M32 0 L48 16 L32 32 L16 16 Z'/%3E%3Cpath d='M32 32 L48 48 L32 64 L16 48 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 64px;
+}
+
+/* Green rounded half-pill sticking out from the left edge, vertically centered */
+.hero-left-pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 152px;
+  background-color: var(--lime);
+  border-radius: 0 999px 999px 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.hero-container {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  align-items: center;
+  gap: 28px;
+  padding-left: 48px;
+}
+
+/* Left Column */
+.hero-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 20px;
+  padding-bottom: 92px;
+}
+
+.hero-title {
+  margin: 0 0 14px;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(2.45rem, 4.6vw, 4rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: var(--green);
+  text-wrap: balance;
+}
+
+.hero-subtitle {
+  margin: 0 0 30px;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: clamp(1.05rem, 1.55vw, 1.3rem);
+  color: var(--dark);
+  max-width: 44ch;
+}
+
+.btn-enrol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 38px;
+  background-color: var(--yellow);
+  color: var(--dark);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
+  border: none;
+  border-radius: var(--radius-btn);
+  box-shadow: var(--shadow-cta);
+  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+
+.btn-enrol:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-cta-hover);
+  background-color: #ffd12b;
+}
+
+.btn-enrol:active {
+  transform: translateY(-1px);
+}
+
+.hero-teacher-meta {
+  margin-top: 44px;
+}
+
+.teacher-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 900;
+  font-size: clamp(1.45rem, 2.5vw, 2.05rem);
+  letter-spacing: 0.03em;
+  color: var(--navy);
+  line-height: 1.15;
+}
+
+.teacher-degree {
+  margin: 5px 0 0;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.94rem;
+  color: var(--teal);
+}
+
+/* Right Column: Giant B & S + Teacher Cutout */
+.hero-visual {
+  position: relative;
+  align-self: end;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-height: 460px;
+  height: 100%;
+}
+
+.hero-monogram {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.monogram-letter {
+  font-family: var(--font-heading);
+  font-weight: 900;
+  font-size: clamp(14rem, 22vw, 22rem);
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  display: inline-block;
+}
+
+.monogram-b {
+  color: var(--yellow);
+  transform: translate(10%, -10%);
+}
+
+.monogram-s {
+  color: var(--deep-green);
+  transform: translate(-10%, 6%);
+}
+
+.teacher-photo-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+
+.teacher-photo {
+  width: auto;
+  height: clamp(390px, 60vh, 560px);
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 16px 32px rgba(11, 31, 63, 0.14));
+}
+
+/* ==========================================================================
+   Feature Cards Section (Overlapping Hero Bottom)
+   ========================================================================== */
+.features-section {
+  position: relative;
+  z-index: 10;
+  margin-top: -54px;
+  padding-bottom: 72px;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.feature-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 26px 24px;
+  background-color: var(--white);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(11, 31, 63, 0.04);
+  text-align: left;
+  transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+
+.feature-card:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.feature-icon {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: var(--radius-icon);
+  background-color: var(--yellow);
+  color: var(--dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 220ms var(--ease-out);
+}
+
+.feature-card:hover .feature-icon {
+  transform: scale(1.06);
+}
+
+.feature-body {
+  min-width: 0;
+}
+
+.feature-title {
+  margin: 0 0 5px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.08rem;
+  color: var(--dark);
+  line-height: 1.25;
+}
+
+.feature-desc {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   Lightweight Modal Drawer (About / Enrol / Contact / Portal Fallback)
+   ========================================================================== */
+.info-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background-color: rgba(11, 31, 63, 0.45);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.info-modal-backdrop.is-open {
+  display: flex;
+  animation: fadeIn 180ms ease forwards;
+}
+
+.info-modal {
+  width: 100%;
+  max-width: 480px;
+  background-color: var(--white);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 60px rgba(11, 31, 63, 0.22);
+  padding: 28px;
+  position: relative;
+  animation: slideUp 220ms var(--ease-out) forwards;
+}
+
+.info-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.info-modal-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.3rem;
+  color: var(--navy);
+}
+
+.info-modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--white);
+  color: var(--dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 160ms ease;
+}
+
+.info-modal-close:hover {
+  background-color: var(--cream);
+}
+
+.info-modal-body {
+  font-size: 0.95rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.info-modal-body p {
+  margin: 0 0 14px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.modal-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid rgba(11, 31, 63, 0.16);
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 0.93rem;
+  color: var(--dark);
+  transition: border-color 160ms ease;
+}
+
+.modal-input:focus {
+  outline: none;
+  border-color: var(--green);
+}
+
+.modal-submit {
+  width: 100%;
+  padding: 12px 20px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background-color: var(--yellow);
+  color: var(--dark);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.96rem;
+  box-shadow: var(--shadow-cta);
+  transition: transform 180ms var(--ease-out), background-color 180ms ease;
+}
+
+.modal-submit:hover {
+  transform: translateY(-2px);
+  background-color: #ffd12b;
+}
+
+.modal-feedback {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background-color: rgba(10, 143, 91, 0.1);
+  color: var(--deep-green);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   Animations (Compositor-Only + Reduced Motion)
+   ========================================================================== */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  animation: slideUp 620ms var(--ease-out) forwards;
+}
+
+.reveal-delay-1 { animation-delay: 80ms; }
+.reveal-delay-2 { animation-delay: 160ms; }
+.reveal-delay-3 { animation-delay: 240ms; }
+.reveal-delay-4 { animation-delay: 320ms; }
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .mobile-menu.is-open,
+  .info-modal-backdrop.is-open,
+  .info-modal {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .btn-enrol,
+  .feature-card,
+  .nav-link,
+  .btn-signin {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Tablet & Mobile)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .nav-links {
+    gap: 2px;
+  }
+
+  .nav-link {
+    padding: 8px 11px;
+    font-size: 0.88rem;
+  }
+
+  .hero-container {
+    padding-left: 36px;
+  }
+
+  .features-grid {
+    gap: 18px;
+  }
+
+  .feature-card {
+    padding: 22px 18px;
+  }
+}
+
+@media (max-width: 860px) {
+  .navbar {
+    min-height: 64px;
+  }
+
+  .nav-links,
+  .nav-actions .btn-signin {
+    display: none;
+  }
+
+  .hamburger-btn {
+    display: inline-flex;
+  }
+
+  .hero {
+    min-height: auto;
+    padding-top: 28px;
+  }
+
+  .hero-left-pill {
+    width: 16px;
+    height: 108px;
+    top: 26%;
+  }
+
+  .hero-container {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding-left: 28px;
+    padding-right: 24px;
+  }
+
+  .hero-content {
+    padding-top: 8px;
+    padding-bottom: 12px;
+  }
+
+  .btn-enrol {
+    width: 100%;
+    padding: 15px 24px;
+  }
+
+  .hero-teacher-meta {
+    margin-top: 28px;
+  }
+
+  .hero-visual {
+    min-height: 340px;
+    margin-top: 6px;
+  }
+
+  .monogram-letter {
+    font-size: clamp(10.5rem, 38vw, 15rem);
+  }
+
+  .teacher-photo {
+    height: clamp(290px, 46vh, 380px);
+  }
+
+  .features-section {
+    margin-top: -28px;
+    padding-bottom: 48px;
+  }
+
+  .features-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
