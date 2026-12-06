@@ -1,0 +1,631 @@
+/* ==========================================================================
+   Shared Design System & Component Tokens (Loaded on Every Page)
+   Warm Cream, Deep Forest Green & Gold Literary Palette
+   ========================================================================== */
+
+:root {
+  /* Core Design System Tokens */
+  --cream: #FBF7EC;
+  --cream-2: #F3EEDC;
+  --paper: #FFFDF7;
+  --green-900: #1F3D2B;
+  --green-700: #2F5A40;
+  --green-500: #5B7355;
+  --green-100: #E4EBDD;
+  --gold: #C9953A;
+  --gold-soft: #F1E2BE;
+  --text: #1F2A24;
+  --muted: #6B7568;
+  --border: rgba(31, 61, 43, 0.12);
+  --shadow-sm: 0 4px 14px rgba(30, 60, 40, 0.08);
+  --shadow-md: 0 12px 30px rgba(30, 60, 40, 0.12);
+  --shadow-lg: 0 20px 50px rgba(30, 60, 40, 0.14);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --font: 'Noto Sans Sinhala', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Noto Serif Sinhala', Georgia, serif;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Compatibility Aliases for Existing Landing & Portal Styles */
+  --deep-green: var(--green-900);
+  --mid-green: var(--green-500);
+  --green: var(--green-700);
+  --teal: var(--green-700);
+  --navy: var(--green-900);
+  --dark: var(--text);
+  --yellow: var(--gold);
+  --gold-deep: #B07F2B;
+  --white: #FFFFFF;
+  --lime: #8DC63F;
+  --shadow: rgba(30, 60, 40, 0.12);
+  --shadow-card: var(--shadow-md);
+  --shadow-card-hover: var(--shadow-lg);
+  --shadow-cta: var(--shadow-sm);
+  --shadow-cta-hover: var(--shadow-md);
+  --font-heading: var(--font);
+  --font-body: var(--font);
+  --radius-card: var(--radius-lg);
+  --radius-btn: var(--radius-pill);
+  --radius-tab: var(--radius-pill);
+  --radius-icon: var(--radius-sm);
+  --border-subtle: var(--border);
+  --ease-out: var(--ease);
+}
+
+/* Base & Page Grid Texture (opacity < 0.04) */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font);
+  font-weight: 400;
+  color: var(--text);
+  background-color: var(--cream);
+  background-image:
+    linear-gradient(rgba(31, 61, 43, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 61, 43, 0.032) 1px, transparent 1px);
+  background-size: 28px 28px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--transition), background-color var(--transition), border-color var(--transition);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green-900);
+  outline-offset: 3px;
+}
+
+::selection {
+  background-color: var(--gold-soft);
+  color: var(--green-900);
+}
+
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ==========================================================================
+   Shared Navbar (Monogram + Name + Active Soft Green Pill + Blur on Scroll)
+   ========================================================================== */
+.theme-navbar {
+  position: sticky;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background-color: rgba(251, 247, 236, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid transparent;
+  transition: background-color var(--transition), box-shadow var(--transition), border-color var(--transition);
+}
+
+.theme-navbar.is-scrolled {
+  background-color: rgba(251, 247, 236, 0.9);
+  border-bottom-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-navbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 74px;
+}
+
+.theme-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.theme-brand-monogram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background-color: var(--green-900);
+  color: var(--gold);
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.theme-brand-name {
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--green-900);
+  white-space: nowrap;
+}
+
+.theme-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.theme-nav-pill:hover {
+  background-color: rgba(91, 115, 85, 0.12);
+  color: var(--green-900);
+}
+
+.theme-nav-pill.is-active {
+  background-color: var(--green-100);
+  color: var(--green-900);
+}
+
+/* ==========================================================================
+   Shared Section Headings (Left Aligned + Gold Tag + Gold Underline Accent)
+   ========================================================================== */
+.theme-section {
+  position: relative;
+  padding: 84px 0;
+  overflow: hidden;
+}
+
+.theme-section--cream {
+  background-color: var(--cream);
+  background-image:
+    linear-gradient(rgba(31, 61, 43, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 61, 43, 0.028) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.theme-section--paper {
+  background-color: var(--paper);
+}
+
+.theme-section-header {
+  max-width: 680px;
+  margin: 0 0 44px;
+  text-align: left;
+}
+
+.theme-kicker {
+  display: block;
+  margin: 0 0 8px;
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.theme-title {
+  position: relative;
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: clamp(1.8rem, 3.2vw, 2.55rem);
+  line-height: 1.2;
+  color: var(--green-900);
+  text-wrap: balance;
+}
+
+.theme-title--serif {
+  font-family: var(--font-serif);
+}
+
+.theme-title::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 56px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background-color: var(--gold);
+}
+
+.theme-subtitle {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+/* ==========================================================================
+   Shared Cards (+ Optional Notebook Spiral Rings for 1-2 Featured Cards)
+   ========================================================================== */
+.theme-card {
+  position: relative;
+  background-color: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 28px;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
+}
+
+.theme-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+
+.theme-card--spiral {
+  padding-left: 52px;
+}
+
+.theme-card--spiral::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 26px;
+  bottom: 26px;
+  width: 14px;
+  background-image: radial-gradient(circle at center, #DFD7C4 5px, transparent 5.5px);
+  background-size: 14px 26px;
+  background-repeat: repeat-y;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Shared Buttons
+   ========================================================================== */
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 14px 32px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  border: 1.75px solid transparent;
+  white-space: nowrap;
+  transition: transform var(--transition), box-shadow var(--transition), background-color var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.theme-btn--primary {
+  background-color: var(--green-900);
+  border-color: var(--green-900);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-btn--primary:hover {
+  background-color: var(--green-700);
+  border-color: var(--green-700);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.theme-btn--secondary {
+  background-color: transparent;
+  border-color: var(--green-900);
+  color: var(--green-900);
+}
+
+.theme-btn--secondary:hover {
+  background-color: rgba(31, 61, 43, 0.06);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-btn--accent {
+  background-color: var(--gold);
+  border-color: var(--gold);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-btn--accent:hover {
+  background-color: #D6A144;
+  border-color: #D6A144;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.theme-btn:disabled,
+.theme-btn.is-disabled {
+  background-color: var(--cream-2);
+  border-color: var(--border);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Shared Inputs, Selects, Textareas & Labels
+   ========================================================================== */
+.theme-label {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font);
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.theme-input,
+.theme-select,
+.theme-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 14px 16px;
+  background-color: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-family: var(--font);
+  font-size: 0.95rem;
+  color: var(--text);
+  transition: border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
+}
+
+.theme-input::placeholder,
+.theme-textarea::placeholder {
+  color: var(--muted);
+}
+
+.theme-input:focus,
+.theme-select:focus,
+.theme-textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(201, 149, 58, 0.25);
+}
+
+/* ==========================================================================
+   Shared Tables
+   ========================================================================== */
+.theme-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.92rem;
+}
+
+.theme-table thead th {
+  background-color: var(--green-100);
+  color: var(--green-900);
+  font-weight: 800;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.theme-table tbody td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+
+.theme-table tbody tr:nth-child(even) {
+  background-color: var(--cream);
+}
+
+.theme-table tbody tr:hover {
+  background-color: rgba(241, 226, 190, 0.45);
+}
+
+/* ==========================================================================
+   Shared Badges / Chips
+   ========================================================================== */
+.theme-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background-color: var(--gold-soft);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.theme-badge--success {
+  background-color: var(--green-100);
+  color: var(--green-700);
+}
+
+.theme-badge--warning {
+  background-color: var(--gold-soft);
+  color: var(--text);
+}
+
+.theme-badge--danger {
+  background-color: #F8E1DE;
+  color: #A33;
+}
+
+/* ==========================================================================
+   Shared Modals & Toasts
+   ========================================================================== */
+.theme-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background-color: rgba(31, 61, 43, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.theme-modal {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  background-color: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 28px;
+}
+
+.theme-modal-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--cream);
+  color: var(--green-900);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  background-color: var(--paper);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--gold);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.theme-toast--success {
+  border-left-color: var(--green-700);
+}
+
+.theme-toast--danger {
+  border-left-color: #A33;
+}
+
+/* ==========================================================================
+   Shared Section Decorative Corner Motifs & Faint Sinhala Watermark Letters
+   ========================================================================== */
+.section-deco {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  opacity: 0.55;
+}
+
+.section-deco-letter {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(9rem, 16vw, 15rem);
+  line-height: 0.9;
+  color: var(--green-900);
+  opacity: 0.065;
+}
+
+/* ==========================================================================
+   Shared Footer
+   ========================================================================== */
+.theme-footer {
+  background-color: var(--green-900);
+  color: var(--cream);
+  padding: 68px 0 28px;
+}
+
+.theme-footer a:hover {
+  color: var(--gold);
+}
+
+/* ==========================================================================
+   Scroll Reveal & Reduced Motion
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 1240px) {
+  .section-deco-letter {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 0 16px;
+  }
+
+  .theme-section {
+    padding: 48px 0;
+  }
+
+  .theme-section-header {
+    margin-bottom: 28px;
+  }
+}

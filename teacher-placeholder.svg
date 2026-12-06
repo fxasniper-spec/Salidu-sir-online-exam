@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 640" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="520" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBF7EC"/>
+      <stop offset="100%" stop-color="#E4EBDD"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="120" y1="360" x2="400" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1F3D2B"/>
+      <stop offset="100%" stop-color="#2F5A40"/>
+    </linearGradient>
+  </defs>
+  <rect width="520" height="640" rx="28" fill="url(#bgGrad)"/>
+  <circle cx="430" cy="110" r="90" fill="#C9953A" fill-opacity="0.20"/>
+  <circle cx="95" cy="520" r="110" fill="#5B7355" fill-opacity="0.14"/>
+  <circle cx="260" cy="235" r="88" fill="#1F3D2B" fill-opacity="0.12"/>
+  <circle cx="260" cy="228" r="76" fill="#1F3D2B"/>
+  <path d="M110 568c0-92 67-154 150-154s150 62 150 154v72H110v-72z" fill="url(#accentGrad)"/>
+  <path d="M214 416l46 58 46-58" stroke="#C9953A" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="150" y="38" width="220" height="38" rx="19" fill="#FFFDF7" stroke="#C9953A" stroke-width="2"/>
+  <text x="260" y="62" text-anchor="middle" font-family="'Noto Sans Sinhala', Arial, sans-serif" font-size="14" font-weight="700" fill="#1F3D2B">ගුරුවරයාගේ ඡායාරූපය</text>
+</svg>
