@@ -398,8 +398,45 @@ async function startServer(): Promise<void> {
           if (m && /^\d{4}$/.test(s)) return `${m[1]} A/L`;
           return s.slice(0, 60);
         };
-        const normNic = (raw: unknown): string =>
-          String(raw == null ? '' : raw).trim().replace(/\s+/g, '').toUpperCase().slice(0, 32);
+        const isValidCalendarDate = (y: number, m: number, d: number): boolean => {
+          const maxYear = new Date().getFullYear();
+          if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+          if (y < 1940 || y > maxYear || m < 1 || m > 12 || d < 1) return false;
+          const dt = new Date(Date.UTC(y, m - 1, d));
+          return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+        };
+        const normBirthday = (raw: unknown): string => {
+          const s = String(raw == null ? '' : raw).trim();
+          if (!s) return '';
+          let y = 0;
+          let m = 0;
+          let d = 0;
+          const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+          if (iso) {
+            y = Number.parseInt(iso[1], 10);
+            m = Number.parseInt(iso[2], 10);
+            d = Number.parseInt(iso[3], 10);
+          } else {
+            const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+            if (dmy) {
+              d = Number.parseInt(dmy[1], 10);
+              m = Number.parseInt(dmy[2], 10);
+              y = Number.parseInt(dmy[3], 10);
+            } else if (/^\d{8}$/.test(s)) {
+              if (s.startsWith('19') || s.startsWith('20')) {
+                y = Number.parseInt(s.slice(0, 4), 10);
+                m = Number.parseInt(s.slice(4, 6), 10);
+                d = Number.parseInt(s.slice(6, 8), 10);
+              } else {
+                d = Number.parseInt(s.slice(0, 2), 10);
+                m = Number.parseInt(s.slice(2, 4), 10);
+                y = Number.parseInt(s.slice(4, 8), 10);
+              }
+            }
+          }
+          if (!isValidCalendarDate(y, m, d)) return '';
+          return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        };
         const cleanStr = (raw: unknown, maxLen: number): string =>
           String(raw == null ? '' : raw).trim().slice(0, maxLen);
         const extractMissingCol = (message: string): string | null => {
@@ -414,14 +451,13 @@ async function startServer(): Promise<void> {
         const defaultInstitute = cleanStr(body.default_institute, 120);
 
         const existingIds = new Set<string>();
-        const existingNamePhones = new Set<string>();
-        const existingNics = new Set<string>();
+        const existingNameBirthdays = new Set<string>();
         let seqMax = 0;
         const yearPrefix = `STU-${new Date().getFullYear()}-`;
 
-        let existingRes = await supabaseAdmin.from('students').select('id, name, phone, nic');
-        if (existingRes.error && /nic|column.*does not exist/i.test(existingRes.error.message || '')) {
-          existingRes = (await supabaseAdmin.from('students').select('id, name, phone')) as typeof existingRes;
+        let existingRes = await supabaseAdmin.from('students').select('id, name, birthday');
+        if (existingRes.error && /birthday|column.*does not exist/i.test(existingRes.error.message || '')) {
+          existingRes = (await supabaseAdmin.from('students').select('id, name')) as typeof existingRes;
         }
         if (existingRes.error) {
           const errMsg = existingRes.error.message || 'Unknown error';
@@ -434,10 +470,10 @@ async function startServer(): Promise<void> {
         for (const row of existingRes.data || []) {
           const sid = String(row.id || '').toUpperCase();
           if (sid) existingIds.add(sid);
-          const np = String(row.name || '').trim().toLowerCase() + '|' + String(row.phone || '').replace(/\s+/g, '');
-          if (row.name && row.phone) existingNamePhones.add(np);
-          const enic = normNic((row as { nic?: unknown }).nic);
-          if (enic) existingNics.add(enic);
+          const bday = normBirthday((row as { birthday?: unknown }).birthday);
+          if (row.name && bday) {
+            existingNameBirthdays.add(`${String(row.name).trim().toLowerCase()}|${bday}`);
+          }
           if (sid.startsWith(yearPrefix)) {
             const tail = Number.parseInt(sid.slice(yearPrefix.length), 10);
             if (Number.isFinite(tail) && tail > seqMax) seqMax = tail;
@@ -476,8 +512,7 @@ async function startServer(): Promise<void> {
 
         const prepared: Array<{
           full_name: string;
-          nic: string;
-          phone: string;
+          birthday: string;
           contact_email: string;
           batch: string;
           exam_year_id: string | null;
@@ -493,8 +528,9 @@ async function startServer(): Promise<void> {
 
         for (const rawItem of body.students as Array<Record<string, unknown>>) {
           const fullName = cleanStr(rawItem?.full_name, 120);
-          const nic = normNic(rawItem?.nic);
-          const phone = cleanStr(rawItem?.phone, 30);
+          const birthday = normBirthday(
+            rawItem?.birthday ?? rawItem?.dob ?? rawItem?.birth_date ?? rawItem?.date_of_birth
+          );
           const contactEmail = cleanStr(rawItem?.email, 160).toLowerCase();
           const rawCode = String(rawItem?.student_code ?? rawItem?.student_id ?? '')
             .trim()
@@ -510,6 +546,10 @@ async function startServer(): Promise<void> {
             failed.push({ student_code: rawCode || '—', full_name: '(blank)', reason: 'Missing full_name.' });
             continue;
           }
+          if (!birthday) {
+            failed.push({ student_code: rawCode || '—', full_name: fullName, reason: 'Missing or invalid birthday (use YYYY-MM-DD).' });
+            continue;
+          }
           if (rawPassword && rawPassword.length < 6) {
             failed.push({ student_code: rawCode || '—', full_name: fullName, reason: 'Password must be at least 6 characters.' });
             continue;
@@ -523,19 +563,13 @@ async function startServer(): Promise<void> {
             skipped.push({ student_code: studentCode, full_name: fullName, reason: 'Student ID already exists.' });
             continue;
           }
-          if (nic && existingNics.has(nic)) {
-            skipped.push({ student_code: studentCode, full_name: fullName, reason: `NIC ${nic} already exists.` });
-            continue;
-          }
-          const normPhone = phone.replace(/\s+/g, '');
-          const npKey = `${fullName.toLowerCase()}|${normPhone}`;
-          if (normPhone && existingNamePhones.has(npKey)) {
-            skipped.push({ student_code: studentCode, full_name: fullName, reason: 'Duplicate name and phone number.' });
+          const nbKey = `${fullName.toLowerCase()}|${birthday}`;
+          if (existingNameBirthdays.has(nbKey)) {
+            skipped.push({ student_code: studentCode, full_name: fullName, reason: 'Duplicate Full Name and Birthday.' });
             continue;
           }
           existingIds.add(studentCode);
-          if (nic) existingNics.add(nic);
-          if (normPhone) existingNamePhones.add(npKey);
+          existingNameBirthdays.add(nbKey);
 
           const batchSource =
             typeof rawItem?.exam_year === 'string' && rawItem.exam_year.trim()
@@ -544,13 +578,11 @@ async function startServer(): Promise<void> {
                 ? rawItem.batch
                 : '';
           const resolved = resolveYear(batchSource, rawItem?.exam_year_id);
-          const effectivePassword =
-            rawPassword || (nic.length >= 6 ? nic.slice(-6) : String(crypto.randomInt(100000, 1000000)));
+          const effectivePassword = rawPassword || birthday;
 
           prepared.push({
             full_name: fullName,
-            nic,
-            phone,
+            birthday,
             contact_email: contactEmail,
             batch: resolved.batch,
             exam_year_id: resolved.examYearId,
@@ -567,13 +599,12 @@ async function startServer(): Promise<void> {
           full_name: string;
           student_code: string;
           username_or_email: string;
+          birthday: string;
           password: string;
-          nic: string;
           batch: string;
           exam_year_id: string | null;
           institute: string;
           district: string;
-          phone: string;
           email: string;
           status: string;
         }> = [];
@@ -591,6 +622,7 @@ async function startServer(): Promise<void> {
                 user_metadata: {
                   student_code: item.student_code,
                   full_name: item.full_name,
+                  birthday: item.birthday,
                   batch: item.batch,
                   institute: item.institute || undefined,
                 },
@@ -610,10 +642,8 @@ async function startServer(): Promise<void> {
                 id: item.student_code,
                 auth_id: createdAuthId,
                 name: item.full_name,
+                birthday: item.birthday,
                 email: item.contact_email || null,
-                phone: item.phone || null,
-                whatsapp: item.phone || null,
-                nic: item.nic || null,
                 batch: item.batch,
                 status: item.status,
               };
@@ -622,12 +652,21 @@ async function startServer(): Promise<void> {
               if (item.district) insertPayload.district = item.district;
 
               let insRes = await supabaseAdmin.from('students').insert(insertPayload);
-              const optionalCols = new Set(['nic', 'institute', 'district', 'whatsapp']);
-              for (let attempt = 0; attempt < 4 && insRes.error; attempt++) {
-                const missingCol = extractMissingCol(insRes.error.message || '');
-                if (!missingCol || !optionalCols.has(missingCol)) break;
-                delete insertPayload[missingCol];
-                insRes = await supabaseAdmin.from('students').insert(insertPayload);
+              const optionalCols = new Set(['birthday', 'institute', 'district', 'exam_year_id']);
+              for (let attempt = 0; attempt < 5 && insRes.error; attempt++) {
+                const errMessage = insRes.error.message || '';
+                const missingCol = extractMissingCol(errMessage);
+                if (missingCol && optionalCols.has(missingCol)) {
+                  delete insertPayload[missingCol];
+                  insRes = await supabaseAdmin.from('students').insert(insertPayload);
+                  continue;
+                }
+                if (/null value in column "phone"/i.test(errMessage)) {
+                  insertPayload.phone = '';
+                  insRes = await supabaseAdmin.from('students').insert(insertPayload);
+                  continue;
+                }
+                break;
               }
               if (insRes.error) {
                 await supabaseAdmin.auth.admin.deleteUser(createdAuthId).catch(() => {});
@@ -642,13 +681,12 @@ async function startServer(): Promise<void> {
                 full_name: item.full_name,
                 student_code: item.student_code,
                 username_or_email: item.auth_email,
+                birthday: item.birthday,
                 password: item.password,
-                nic: item.nic,
                 batch: item.batch,
                 exam_year_id: item.exam_year_id,
                 institute: item.institute,
                 district: item.district,
-                phone: item.phone,
                 email: item.contact_email,
                 status: item.status,
               });

@@ -1,6 +1,7 @@
 -- ============================================================================
 -- Student & Class Management Upgrade Migration (Idempotent)
--- Adds NIC support and indexes for fast 2-level (Exam Year + Institute) filtering.
+-- Adds privacy-friendly Birthday login support, nullable phone/NIC, and
+-- indexes for fast 2-level (Exam Year + Institute) filtering.
 -- Run this in Supabase SQL Editor.
 -- ============================================================================
 
@@ -11,22 +12,37 @@ ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS phone text;
 
 ALTER TABLE IF EXISTS public.students
+  ADD COLUMN IF NOT EXISTS birthday text;
+
+ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS address text;
 
 ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS exam_year_id uuid REFERENCES public.exam_years(id) ON DELETE RESTRICT;
 
-ALTER TABLE public.students
+ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS nic text;
 
-ALTER TABLE public.students
+ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS institute text;
 
-ALTER TABLE public.students
+ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS district text;
 
-ALTER TABLE public.students
+ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS whatsapp text;
+
+DO $$
+BEGIN
+  ALTER TABLE IF EXISTS public.students ALTER COLUMN phone DROP NOT NULL;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER TABLE IF EXISTS public.students ALTER COLUMN nic DROP NOT NULL;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_students_auth_id
   ON public.students (auth_id);
@@ -34,6 +50,10 @@ CREATE INDEX IF NOT EXISTS idx_students_auth_id
 CREATE INDEX IF NOT EXISTS idx_students_institute
   ON public.students (institute)
   WHERE institute IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_students_birthday
+  ON public.students (birthday)
+  WHERE birthday IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_students_nic
   ON public.students (nic)

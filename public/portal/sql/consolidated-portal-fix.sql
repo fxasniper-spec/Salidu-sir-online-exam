@@ -82,16 +82,30 @@ $$;
 -- 2a. public.students columns
 ALTER TABLE IF EXISTS public.students
   ADD COLUMN IF NOT EXISTS exam_year_id uuid REFERENCES public.exam_years(id) ON DELETE RESTRICT,
+  ADD COLUMN IF NOT EXISTS birthday text,
   ADD COLUMN IF NOT EXISTS nic text,
   ADD COLUMN IF NOT EXISTS whatsapp text,
   ADD COLUMN IF NOT EXISTS address text,
   ADD COLUMN IF NOT EXISTS institute text,
   ADD COLUMN IF NOT EXISTS district text;
 
+DO $$
+BEGIN
+  ALTER TABLE IF EXISTS public.students ALTER COLUMN phone DROP NOT NULL;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
+DO $$
+BEGIN
+  ALTER TABLE IF EXISTS public.students ALTER COLUMN nic DROP NOT NULL;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_students_auth_id ON public.students (auth_id);
 CREATE INDEX IF NOT EXISTS idx_students_exam_year_status ON public.students (exam_year_id, status);
 CREATE INDEX IF NOT EXISTS idx_students_institute ON public.students (institute) WHERE institute IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_students_district ON public.students (district) WHERE district IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_students_birthday ON public.students (birthday) WHERE birthday IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_students_nic ON public.students (nic) WHERE nic IS NOT NULL;
 
 REVOKE ALL ON TABLE public.students FROM PUBLIC, anon;
