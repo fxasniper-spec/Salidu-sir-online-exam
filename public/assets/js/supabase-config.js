@@ -1,12 +1,13 @@
 /**
  * Supabase Client Configuration (Public Browser Credentials)
- * Replace these values if you switch Supabase projects.
+ * Centralized in /assets/js/site-config.js (window.SITE_CONFIG.supabase).
  */
 (function () {
   'use strict';
 
+  var siteSupabase = (window.SITE_CONFIG && window.SITE_CONFIG.supabase) || {};
   window.SUPABASE_CONFIG = {
-    url: 'https://lcwfstjcjlqdbdldduvp.supabase.co',
-    publishableKey: 'sb_publishable_Z4p8qkj78XwTLPmuLsRL4A_zToITsqE'
+    url: siteSupabase.url || '',
+    publishableKey: siteSupabase.publishableKey || ''
   };
 })();

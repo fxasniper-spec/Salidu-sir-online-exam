@@ -11,13 +11,13 @@ import { createClient } from '@supabase/supabase-js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = 3000;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
-const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://lcwfstjcjlqdbdldduvp.supabase.co').replace(/\/+$/, '');
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://ambzljoujgrubdzydyhs.supabase.co').replace(/\/+$/, '');
 const SUPABASE_PUBLISHABLE_KEY =
   process.env.SUPABASE_ANON_KEY ||
   process.env.SUPABASE_PUBLISHABLE_KEY ||
-  'sb_publishable_Z4p8qkj78XwTLPmuLsRL4A_zToITsqE';
+  'sb_publishable_OpNR3OJm2-tl1zu1J8ZzuQ_PXWrXvQz';
 
 interface R2Config {
   accessKeyId: string;

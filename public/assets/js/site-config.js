@@ -7,6 +7,10 @@
   'use strict';
 
   var SITE_CONFIG = {
+    supabase: {
+      url: 'https://ambzljoujgrubdzydyhs.supabase.co',
+      publishableKey: 'sb_publishable_OpNR3OJm2-tl1zu1J8ZzuQ_PXWrXvQz'
+    },
     teacherName: 'සලිදු මදුක්‍රිශාන්',
     teacherNameEn: 'Salidu Madukrishan',
     brandName: 'සලිදු මදුක්‍රිශාන් | මාර්ගගත විභාග ද්වාරය',

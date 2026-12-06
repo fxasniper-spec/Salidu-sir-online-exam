@@ -29,7 +29,7 @@ An online examination and class management portal supporting timed MCQ exams, PD
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
    - `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
 3. **Configure Browser Supabase Keys:**
-   Update `window.SUPABASE_CONFIG` in `/public/assets/js/supabase-config.js` with your Supabase project's `url` and `publishableKey`.
+   Update `window.SITE_CONFIG.supabase` in `/public/assets/js/site-config.js` with your Supabase project's `url` and `publishableKey`.
 4. **Provision Supabase Database Schema & RPCs:**
    Run `/public/portal/sql/consolidated-portal-fix.sql` in the Supabase SQL Editor, and add your Admin user UUID to the `admins` table.
 5. **Customize Teacher / Institute Branding:**

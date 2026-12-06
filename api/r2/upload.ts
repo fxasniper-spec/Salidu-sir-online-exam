@@ -3,11 +3,11 @@ import path from 'node:path';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
-const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://lcwfstjcjlqdbdldduvp.supabase.co').replace(/\/+$/, '');
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://ambzljoujgrubdzydyhs.supabase.co').replace(/\/+$/, '');
 const SUPABASE_PUBLISHABLE_KEY =
   process.env.SUPABASE_ANON_KEY ||
   process.env.SUPABASE_PUBLISHABLE_KEY ||
-  'sb_publishable_Z4p8qkj78XwTLPmuLsRL4A_zToITsqE';
+  'sb_publishable_OpNR3OJm2-tl1zu1J8ZzuQ_PXWrXvQz';
 
 interface R2Config {
   accessKeyId: string;

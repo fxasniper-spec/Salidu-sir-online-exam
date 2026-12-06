@@ -12,7 +12,7 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@0.460.0"></script>
   <!-- Google Fonts: Noto Sans Sinhala, Noto Serif Sinhala, Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -6292,9 +6292,9 @@
 (function () {
   'use strict';
 
-  var SB_CFG = window.SUPABASE_CONFIG || {};
-  var SB_URL = SB_CFG.url || 'https://lcwfstjcjlqdbdldduvp.supabase.co';
-  var SB_KEY = SB_CFG.publishableKey || 'sb_publishable_Z4p8qkj78XwTLPmuLsRL4A_zToITsqE';
+  var SB_CFG = (window.SITE_CONFIG && window.SITE_CONFIG.supabase) || window.SUPABASE_CONFIG || {};
+  var SB_URL = SB_CFG.url || '';
+  var SB_KEY = SB_CFG.publishableKey || '';
   var DEFAULT_SETTINGS = {
     instituteName: (window.SITE_CONFIG && window.SITE_CONFIG.brandShort) || 'සලිදු මදුක්‍රිශාන්',
     academicYear: '2027\u20132028 A/L',
@@ -6322,6 +6322,14 @@
       document.getElementById('app').innerHTML =
         '<div style="padding:40px;font-family:sans-serif;max-width:520px;margin:auto">' +
         '<h2>Could not connect</h2><p>The cloud library did not load. Please check your internet connection and refresh the page.</p></div>';
+    });
+    return;
+  }
+  if (!SB_URL || !SB_KEY) {
+    document.addEventListener('DOMContentLoaded', function () {
+      document.getElementById('app').innerHTML =
+        '<div style="padding:40px;font-family:sans-serif;max-width:520px;margin:auto">' +
+        '<h2>Supabase is not configured</h2><p>Please set the Supabase URL and publishable key in <code>/assets/js/site-config.js</code>.</p></div>';
     });
     return;
   }

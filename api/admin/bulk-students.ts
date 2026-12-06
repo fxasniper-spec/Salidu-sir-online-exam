@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://lcwfstjcjlqdbdldduvp.supabase.co').replace(/\/+$/, '');
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://ambzljoujgrubdzydyhs.supabase.co').replace(/\/+$/, '');
 const SUPABASE_PUBLISHABLE_KEY =
   process.env.SUPABASE_ANON_KEY ||
   process.env.SUPABASE_PUBLISHABLE_KEY ||
-  'sb_publishable_Z4p8qkj78XwTLPmuLsRL4A_zToITsqE';
+  'sb_publishable_OpNR3OJm2-tl1zu1J8ZzuQ_PXWrXvQz';
 
 const MAX_BATCH_SIZE = 500;
 const AUTH_CONCURRENCY = 8;
