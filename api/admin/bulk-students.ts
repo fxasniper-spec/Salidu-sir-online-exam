@@ -54,6 +54,24 @@ function getServiceRoleKey(): string {
       'Missing SUPABASE_SERVICE_ROLE_KEY environment variable. Add it in Vercel Project Settings -> Environment Variables.'
     );
   }
+  if (key.startsWith('sb_publishable_')) {
+    throw new Error(
+      'SUPABASE_SERVICE_ROLE_KEY is set to a publishable (anon) key. Replace it with your Supabase service_role / sb_secret_ key.'
+    );
+  }
+  const parts = key.split('.');
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as { role?: string };
+      if (payload?.role && payload.role !== 'service_role') {
+        throw new Error(
+          `SUPABASE_SERVICE_ROLE_KEY has JWT role "${payload.role}" instead of "service_role". Update it in Vercel Environment Variables.`
+        );
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('SUPABASE_SERVICE_ROLE_KEY')) throw e;
+    }
+  }
   return key;
 }
 
@@ -213,8 +231,12 @@ export async function POST(request: Request): Promise<Response> {
       existingRowsRes = (await supabaseAdmin.from('students').select('id, name, phone')) as typeof existingRowsRes;
     }
     if (existingRowsRes.error) {
+      const errMsg = existingRowsRes.error.message || 'Unknown error';
+      const permHint = /permission denied/i.test(errMsg)
+        ? ' Verify SUPABASE_SERVICE_ROLE_KEY is a valid service_role key and run public/portal/sql/student-management-upgrade.sql in Supabase SQL Editor.'
+        : '';
       return Response.json(
-        { error: `Could not read existing students: ${existingRowsRes.error.message}` },
+        { error: `Could not read existing students: ${errMsg}.${permHint}` },
         { status: 500 }
       );
     }

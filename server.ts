@@ -342,6 +342,26 @@ async function startServer(): Promise<void> {
           });
           return;
         }
+        if (serviceRoleKey.startsWith('sb_publishable_')) {
+          res.status(500).json({
+            error: 'SUPABASE_SERVICE_ROLE_KEY is set to a publishable (anon) key. Replace it with your Supabase service_role / sb_secret_ key.',
+          });
+          return;
+        }
+        const srParts = serviceRoleKey.split('.');
+        if (srParts.length === 3) {
+          try {
+            const srPayload = JSON.parse(Buffer.from(srParts[1], 'base64url').toString('utf8')) as { role?: string };
+            if (srPayload?.role && srPayload.role !== 'service_role') {
+              res.status(500).json({
+                error: `SUPABASE_SERVICE_ROLE_KEY has JWT role "${srPayload.role}" instead of "service_role".`,
+              });
+              return;
+            }
+          } catch {
+            // Non-JSON payload; allow Supabase client to handle
+          }
+        }
 
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
           students?: unknown;
@@ -404,7 +424,11 @@ async function startServer(): Promise<void> {
           existingRes = (await supabaseAdmin.from('students').select('id, name, phone')) as typeof existingRes;
         }
         if (existingRes.error) {
-          res.status(500).json({ error: `Could not read existing students: ${existingRes.error.message}` });
+          const errMsg = existingRes.error.message || 'Unknown error';
+          const permHint = /permission denied/i.test(errMsg)
+            ? ' Verify SUPABASE_SERVICE_ROLE_KEY is a valid service_role key and run public/portal/sql/student-management-upgrade.sql in Supabase SQL Editor.'
+            : '';
+          res.status(500).json({ error: `Could not read existing students: ${errMsg}.${permHint}` });
           return;
         }
         for (const row of existingRes.data || []) {

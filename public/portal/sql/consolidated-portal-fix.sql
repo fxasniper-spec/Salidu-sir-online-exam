@@ -92,6 +92,28 @@ CREATE INDEX IF NOT EXISTS idx_students_auth_id ON public.students (auth_id);
 CREATE INDEX IF NOT EXISTS idx_students_exam_year_status ON public.students (exam_year_id, status);
 CREATE INDEX IF NOT EXISTS idx_students_institute ON public.students (institute) WHERE institute IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_students_district ON public.students (district) WHERE district IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_students_nic ON public.students (nic) WHERE nic IS NOT NULL;
+
+REVOKE ALL ON TABLE public.students FROM PUBLIC, anon;
+GRANT ALL ON TABLE public.students TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.students TO authenticated;
+
+ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS students_admin_all ON public.students;
+CREATE POLICY students_admin_all
+  ON public.students
+  FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS students_student_select_own ON public.students;
+CREATE POLICY students_student_select_own
+  ON public.students
+  FOR SELECT
+  TO authenticated
+  USING (auth_id = auth.uid());
 
 -- 2b. public.published_exam_history (ensure table & exam_year column)
 CREATE TABLE IF NOT EXISTS public.published_exam_history (
