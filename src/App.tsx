@@ -11,7 +11,7 @@ export default function App() {
   return (
     <main className="w-screen h-screen overflow-hidden bg-white">
       <iframe
-        title="Exam Portal"
+        title="සලිදු මදුක්‍රිශාන් | මාර්ගගත විභාග ද්වාරය"
         src={portalSrc}
         className="w-full h-full border-0 block"
       />

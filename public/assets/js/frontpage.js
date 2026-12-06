@@ -1,23 +1,22 @@
 /**
- * Exam Portal — Front Page Configuration & Interactions
- * Easily update teacher info, button links, and portal endpoints below.
+ * සලිදු මදුක්‍රිශාන් — මුල් පිටු සැකසුම් සහ අන්තර්ක්‍රියා
  */
 (function () {
   'use strict';
 
+  var shared = window.SITE_CONFIG || {};
   var SITE_CONFIG = {
-    teacherName: 'Exam Portal',
-    teacherNameUpper: 'INSTRUCTOR NAME',
-    qualification: 'Academic Qualification',
-    subject: 'Online Classes & Exams',
-    subtitle: 'Master Your Exam with Expert Guidance',
-    // Update these links to point to your live routes, portal tabs, or WhatsApp registration link
+    teacherName: shared.teacherName || 'සලිදු මදුක්‍රිශාන්',
+    teacherNameUpper: shared.teacherName || 'සලිදු මදුක්‍රිශාන්',
+    qualification: shared.courseTitle || 'උසස් පෙළ සිංහල සිද්ධාන්ත',
+    subject: shared.courseTitle || 'උසස් පෙළ සිංහල සිද්ධාන්ත',
+    subtitle: shared.tagline || 'පරපුරක් එතෙර කළ විශ්වාසය',
     links: {
       signIn: './portal/index.html',
       classModules: './portal/index.html?section=modules',
       onlineExams: './portal/index.html?section=exams',
       studentPortal: './portal/index.html?section=portal',
-      enrol: '#enrol' // Set to e.g. 'https://wa.me/947XXXXXXXX' or '#enrol' for the built-in form
+      enrol: '#enrol'
     }
   };
 
@@ -32,11 +31,6 @@
     };
 
     setText('[data-config="brand-name"]', SITE_CONFIG.teacherName);
-    setText('[data-config="brand-subject"]', SITE_CONFIG.subject);
-    setText('[data-config="hero-title"]', SITE_CONFIG.teacherName);
-    setText('[data-config="hero-subtitle"]', SITE_CONFIG.subtitle);
-    setText('[data-config="teacher-name"]', SITE_CONFIG.teacherNameUpper);
-    setText('[data-config="teacher-degree"]', SITE_CONFIG.qualification);
 
     document.querySelectorAll('[data-link="signin"]').forEach(function (el) {
       el.setAttribute('href', SITE_CONFIG.links.signIn);
@@ -54,6 +48,15 @@
       el.setAttribute('href', SITE_CONFIG.links.enrol);
     });
   }
+
+  // Sticky Navbar Scroll Blur State
+  var siteHeader = document.getElementById('site-header');
+  function updateNavbarScroll() {
+    if (!siteHeader) return;
+    siteHeader.classList.toggle('is-scrolled', window.scrollY > 12);
+  }
+  updateNavbarScroll();
+  window.addEventListener('scroll', updateNavbarScroll, { passive: true });
 
   // Mobile Hamburger Menu
   var hamburgerBtn = document.getElementById('hamburger-btn');
@@ -134,12 +137,12 @@
       var name = nameInput.value.trim();
       var phone = phoneInput.value.trim();
       if (name.length < 2 || phone.length < 7) {
-        feedback.textContent = 'Please enter your full name and a valid contact number.';
+        feedback.textContent = 'කරුණාකර ඔබගේ සම්පූර්ණ නම සහ නිවැරදි දුරකථන අංකය ඇතුළත් කරන්න.';
         feedback.style.display = 'block';
         return;
       }
 
-      feedback.textContent = 'Thank you, ' + name + '. Your registration request has been recorded.';
+      feedback.textContent = 'ස්තූතියි, ' + name + '. ඔබගේ ලියාපදිංචි ඉල්ලීම සටහන් කරගන්නා ලදී.';
       feedback.style.display = 'block';
       form.reset();
     });
@@ -162,7 +165,7 @@
     openModal(
       fallbackTitle,
       '<p>' + fallbackDescription + '</p>' +
-      '<p>When connected to your live portal directory (<code>' + baseUrl + '</code>), clicking this opens your existing student login, exams, and Supabase portal directly.</p>'
+      '<p>ශිෂ්‍ය ද්වාරය (<code>' + baseUrl + '</code>) සම්බන්ධ වූ විට පිවිසුම, මාර්ගගත විභාග සහ පන්ති මොඩියුල සෘජුවම විවෘත වේ.</p>'
     );
   }
 
@@ -175,26 +178,26 @@
       if (action === 'signin') {
         navigateToPortal(
           SITE_CONFIG.links.signIn,
-          'Student Sign In',
-          'Access your student account, recorded lessons, and exam dashboard.'
+          'ශිෂ්‍ය ද්වාරයට පිවිසීම',
+          'ඔබගේ ශිෂ්‍ය ගිණුම, පටිගත කළ පාඩම් සහ මාර්ගගත විභාග වෙත පිවිසෙන්න.'
         );
       } else if (action === 'modules') {
         navigateToPortal(
           SITE_CONFIG.links.classModules,
-          'Class Modules',
-          'Access structured lesson recordings, live sessions, and study notes.'
+          'පන්ති මොඩියුල',
+          'සිංහල සිද්ධාන්ත පටිගත කළ පාඩම්, සජීවී පන්ති සහ සටහන් වෙත පිවිසෙන්න.'
         );
       } else if (action === 'exams') {
         navigateToPortal(
           SITE_CONFIG.links.onlineExams,
-          'Online Exams',
-          'Attempt timed MCQ quizzes and structured assessment papers.'
+          'මාර්ගගත විභාග',
+          'කාල සීමාවට යටත් බහුවරණ හා ව්‍යුහගත ප්‍රශ්න පත්‍ර සඳහා පෙනී සිටින්න.'
         );
       } else if (action === 'portal') {
         navigateToPortal(
           SITE_CONFIG.links.studentPortal,
-          'Student Portal',
-          'View your exam marks, attendance records, and downloadable study materials.'
+          'ශිෂ්‍ය ද්වාරය',
+          'ඔබේ විභාග ලකුණු, පැමිණීම සහ බාගත කළ හැකි සටහන් බලන්න.'
         );
       }
     });
@@ -207,12 +210,12 @@
       if (!href || href.charAt(0) === '#') {
         e.preventDefault();
         openModal(
-          'Enrol in Classes',
-          '<p>Register for upcoming classes with <strong>' + SITE_CONFIG.teacherName + '</strong> (' + SITE_CONFIG.qualification + ').</p>' +
+          'පන්ති සඳහා සම්බන්ධ වන්න',
+          '<p><strong>' + SITE_CONFIG.teacherName + '</strong> — ' + SITE_CONFIG.qualification + ' පන්ති සඳහා ලියාපදිංචි වීමට ඔබගේ විස්තර ඇතුළත් කරන්න (විමසීම්: ' + (shared.phone || '071 9548 350') + ').</p>' +
           '<form id="quick-enrol-form" class="modal-form">' +
-          '<input id="enrol-student-name" class="modal-input" type="text" placeholder="Student Full Name" required />' +
-          '<input id="enrol-student-phone" class="modal-input" type="tel" placeholder="WhatsApp / Contact Number" required />' +
-          '<button type="submit" class="modal-submit">Submit Enrolment Request</button>' +
+          '<input id="enrol-student-name" class="modal-input" type="text" placeholder="ශිෂ්‍යයාගේ සම්පූර්ණ නම" required />' +
+          '<input id="enrol-student-phone" class="modal-input" type="tel" placeholder="WhatsApp / දුරකථන අංකය" required />' +
+          '<button type="submit" class="modal-submit">ලියාපදිංචි වන්න</button>' +
           '<div id="enrol-feedback" class="modal-feedback" style="display:none;"></div>' +
           '</form>'
         );
@@ -230,9 +233,9 @@
       }
       e.preventDefault();
       openModal(
-        'About ' + SITE_CONFIG.teacherName,
-        '<p><strong>' + SITE_CONFIG.teacherName + '</strong> (' + SITE_CONFIG.qualification + ') delivers structured lessons designed to build conceptual clarity and strong exam technique.</p>' +
-        '<p>Students receive guided module lessons, timed online practice papers, and continuous performance tracking through the portal.</p>'
+        SITE_CONFIG.teacherName + ' පිළිබඳව',
+        '<p><strong>' + SITE_CONFIG.teacherName + '</strong> (' + SITE_CONFIG.qualification + ') — විෂය නිර්දේශය පැහැදිලිව හා ක්‍රමවත්ව ආවරණය කරමින් සිසුන් ඉහළ ප්‍රතිඵල කරා මෙහෙයවයි.</p>' +
+        '<p>පන්ති මොඩියුල, කාල සීමා මාර්ගගත ප්‍රශ්න පත්‍ර සහ අඛණ්ඩ ප්‍රගති නිරීක්ෂණය ශිෂ්‍ය ද්වාරය තුළින් ලබාගත හැකිය.</p>'
       );
     });
   });
@@ -247,12 +250,12 @@
       }
       e.preventDefault();
       openModal(
-        'Contact & Inquiries',
-        '<p>Have a question about class schedules, modules, or online exam access? Send a quick message below.</p>' +
+        'සම්බන්ධ වන්න සහ විමසීම්',
+        '<p>පන්ති කාලසටහන්, මොඩියුල හෝ මාර්ගගත විභාග පිළිබඳ විමසීමට පහත තොරතුරු යොමු කරන්න.</p>' +
         '<form id="quick-enrol-form" class="modal-form">' +
-        '<input id="enrol-student-name" class="modal-input" type="text" placeholder="Your Name" required />' +
-        '<input id="enrol-student-phone" class="modal-input" type="tel" placeholder="Phone or WhatsApp Number" required />' +
-        '<button type="submit" class="modal-submit">Request Callback</button>' +
+        '<input id="enrol-student-name" class="modal-input" type="text" placeholder="ඔබේ නම" required />' +
+        '<input id="enrol-student-phone" class="modal-input" type="tel" placeholder="දුරකථන හෝ WhatsApp අංකය" required />' +
+        '<button type="submit" class="modal-submit">ඇමතුමක් ඉල්ලන්න</button>' +
         '<div id="enrol-feedback" class="modal-feedback" style="display:none;"></div>' +
         '</form>'
       );

@@ -248,7 +248,7 @@ export function createMockSupabaseServer({ enforceSingleIpAuthLimit = false } = 
     if (path === '/rest/v1/rpc/get_student_bootstrap') {
       const data = await db.run(4, () => ({
         student: { id: sid, name: `Test Student ${sid}`, batch: '2026 A/L', status: 'Active' },
-        settings: { instituteName: 'Exam Portal', academicYear: '2026' },
+        settings: { instituteName: 'සලිදු මදුක්‍රිශාන් | මාර්ගගත විභාග ද්වාරය', academicYear: '2026' },
         exam_years: [{ id: 'EY-2026', year: 2026, label: '2026 A/L', is_active: true }],
         papers: store.papers.map((p) => ({ ...p, question_count: 40, total_marks: 100 })),
         results: []
@@ -404,7 +404,7 @@ export function createMockSupabaseServer({ enforceSingleIpAuthLimit = false } = 
       return sendJson(res, 200, data);
     }
     if (path === '/rest/v1/settings') {
-      const data = await db.run(3, () => [{ id: 1, data: { instituteName: 'Exam Portal' } }]);
+      const data = await db.run(3, () => [{ id: 1, data: { instituteName: 'සලිදු මදුක්‍රිශාන් | මාර්ගගත විභාග ද්වාරය' } }]);
       return sendJson(res, 200, data);
     }
     if (path === '/rest/v1/exam_years') {

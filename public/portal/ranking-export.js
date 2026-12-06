@@ -1,8 +1,8 @@
 /* =====================================================================
-   EXAM PORTAL — RANKING PDF & PNG EXPORTER
+   SALIDU MADUKRISHAN — RANKING PDF & PNG EXPORTER
    - Hero-matched A4 Portrait PDF + Single Long 1080px WhatsApp PNG
    - Optional transparent cutout teacher portrait standing over
-     configurable monogram watermarks
+     configurable monogram watermark
    - Stepped 3-column podium with tie-safe badges, avatars, crown/medals
    - Balanced multi-page pagination, pastel institute chips + legend,
      institute rank column, progress bars, and last-page QR code
@@ -10,41 +10,44 @@
 (function () {
   'use strict';
 
+  var siteCfg = window.SITE_CONFIG || {};
+  var themeCfg = siteCfg.theme || {};
+
   /**
    * REUSABLE DESIGN TEMPLATE CONFIG
-   * Customize colors, texts, teacher photo, logo, QR URL, and columns here.
+   * Inherits brand defaults from window.SITE_CONFIG (public/assets/js/site-config.js).
    */
   window.RANKING_TEMPLATE_CONFIG = {
-    subjectHeading: 'Exam Portal',
-    teacherName: 'INSTRUCTOR NAME',
-    teacherQualification: 'Academic Qualification',
-    teacherPhotoUrl: '',
-    fallbackPhotoUrl: '',
+    subjectHeading: siteCfg.subject || 'උසස් පෙළ සිංහල',
+    teacherName: siteCfg.teacherName || 'සලිදු මදුක්‍රිශාන්',
+    teacherQualification: siteCfg.tagline || 'පරපුරක් එතෙර කළ විශ්වාසය',
+    teacherPhotoUrl: siteCfg.heroCutoutPhoto || '/assets/aistudio/WhatsApp_Image_2026-12-06_at_11.15.39_AM_bcab8cde.jpeg',
+    fallbackPhotoUrl: siteCfg.portalPhoto || '/assets/aistudio/WhatsApp_Image_2026-12-06_at_11.15.26_AM_620c924f.jpeg',
     logoUrl: '', // Optional small emblem URL
-    monogramLeft: 'E',
-    monogramRight: 'P',
-    websiteUrl: 'examportal.example.com',
+    monogramLeft: siteCfg.monogramLeft || 'ස',
+    monogramRight: siteCfg.monogramRight != null ? siteCfg.monogramRight : '',
+    websiteUrl: siteCfg.websiteUrl || '',
     resultsUrl: '',
-    whatsappNumber: '+94 70 000 0000',
-    congratsText: 'Congratulations to all participants!',
+    whatsappNumber: siteCfg.phoneIntl || '+94 71 954 8350',
+    congratsText: 'සියලුම සිසුන්ට උණුසුම් සුබපැතුම්!',
     colors: {
-      creamBg: '#FFF8D6',
-      creamSoft: '#FFFDF2',
-      creamBorder: '#EDE0A6',
-      yellow: '#FFC800',
-      yellowDeep: '#E5B000',
-      green: '#12875A',
-      greenSoft: '#E6F6EE',
-      navy: '#0B1F4B',
-      muted: '#4B5563',
+      creamBg: themeCfg.cream || '#FBF7EC',
+      creamSoft: themeCfg.paper || '#FFFDF7',
+      creamBorder: themeCfg.green100 || '#E4EBDD',
+      yellow: themeCfg.gold || '#C9953A',
+      yellowDeep: '#B5842E',
+      green: themeCfg.green700 || '#2F5A40',
+      greenSoft: themeCfg.green100 || '#E4EBDD',
+      navy: themeCfg.green900 || '#1F3D2B',
+      muted: themeCfg.muted || '#6B7568',
       cardBg: '#FFFFFF'
     },
     institutePalette: [
-      { bg: '#E6F6EE', text: '#0E6B47', border: '#B4E3CD' },
-      { bg: '#E8EEFF', text: '#294099', border: '#C2D1FD' },
-      { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
-      { bg: '#FCE7F3', text: '#9D174D', border: '#FBCFE8' },
+      { bg: '#E4EBDD', text: '#1F3D2B', border: '#C7D6BC' },
+      { bg: '#F1E2BE', text: '#7C5314', border: '#DFC58A' },
+      { bg: '#F3EEDC', text: '#2F5A40', border: '#D7D1B8' },
       { bg: '#E0F2FE', text: '#075985', border: '#BAE6FD' },
+      { bg: '#FCE7F3', text: '#9D174D', border: '#FBCFE8' },
       { bg: '#F3E8FF', text: '#6B21A8', border: '#E9D5FF' }
     ],
     rowsFirstPageWithPodium: 14, // Max table rows on page 1 (auto-balanced across pages)
@@ -116,7 +119,7 @@
   function diamondPatternDataUri() {
     var svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 38 38">' +
-      '<path d="M19 0 L38 19 L19 38 L0 19 Z" fill="none" stroke="#E5D895" stroke-width="0.8" stroke-opacity="0.34"/>' +
+      '<path d="M19 0 L38 19 L19 38 L0 19 Z" fill="none" stroke="#D5DFCB" stroke-width="0.8" stroke-opacity="0.36"/>' +
       '</svg>';
     return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
   }
@@ -279,7 +282,7 @@
         for (var r = 0; r < count; r++) {
           for (var c = 0; c < count; c++) {
             if (qr.isDark(r, c)) {
-              cells += '<rect x="' + c + '" y="' + r + '" width="1" height="1" fill="' + (fgColor || '#0B1F4B') + '"/>';
+              cells += '<rect x="' + c + '" y="' + r + '" width="1" height="1" fill="' + (fgColor || '#1F3D2B') + '"/>';
             }
           }
         }
@@ -308,7 +311,7 @@
     return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;flex-shrink:0;"><circle cx="12" cy="14" r="6" fill="' + col + '" fill-opacity="0.22"/><path d="M9 3h6l-1.5 6h-3L9 3z"/></svg>';
   }
   function svgWhatsApp() {
-    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="#12875A" style="display:inline-block;flex-shrink:0;vertical-align:middle;"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.76 14.12c-.24.68-1.39 1.29-1.93 1.37-.5.07-1.13.1-1.83-.12-.42-.13-.96-.31-1.65-.61-2.91-1.25-4.81-4.18-4.96-4.38-.15-.2-1.19-1.58-1.19-3.02 0-1.44.75-2.15 1.02-2.44.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.77 1.27 1.66 2.06 1.14 1.01 2.1 1.33 2.4 1.48.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>';
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="#2F5A40" style="display:inline-block;flex-shrink:0;vertical-align:middle;"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.76 14.12c-.24.68-1.39 1.29-1.93 1.37-.5.07-1.13.1-1.83-.12-.42-.13-.96-.31-1.65-.61-2.91-1.25-4.81-4.18-4.96-4.38-.15-.2-1.19-1.58-1.19-3.02 0-1.44.75-2.15 1.02-2.44.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.59.83 2.02.9 2.17.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.29.77 1.27 1.66 2.06 1.14 1.01 2.1 1.33 2.4 1.48.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.71.81 2 .95.29.15.49.22.56.34.07.12.07.7-.17 1.38z"/></svg>';
   }
 
   /* ---------- Consistent Pastel Institute Colors + Institute Ranks ---------- */
@@ -377,46 +380,48 @@
 
     return (
       '<div style="position:relative;min-height:' + h + 'px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;' +
-      'padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid rgba(18,135,90,0.16);z-index:2;">' +
+      'padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid rgba(47,90,64,0.18);z-index:2;">' +
         '<div style="flex:1;min-width:0;max-width:' + (isPng ? '64%' : '62%') + ';padding-top:4px;position:relative;z-index:3;">' +
           '<div style="display:flex;align-items:center;gap:10px;margin-bottom:11px;">' +
             (cfg.logoUrl ? '<img src="' + esc(cfg.logoUrl) + '" alt="" style="height:36px;width:36px;object-fit:contain;border-radius:8px;" />' : '') +
-            '<div style="font-family:Montserrat,sans-serif;font-weight:900;font-size:' + subjSize + 'px;line-height:1.04;color:' + c.green + ';letter-spacing:-0.025em;">' +
+            '<div style="font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:' + subjSize + 'px;line-height:1.08;color:' + c.green + ';letter-spacing:-0.02em;">' +
               esc(cfg.subjectHeading) +
             '</div>' +
           '</div>' +
           '<div style="margin-bottom:12px;">' +
-            '<span style="display:inline-block;background:' + c.yellow + ';color:' + c.navy + ';padding:8px 18px;border-radius:999px;' +
+            '<span style="display:inline-block;background:' + c.navy + ';color:#FBF7EC;padding:8px 18px;border-radius:999px;' +
             'font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:' + pillSize + 'px;line-height:1.25;' +
-            'box-shadow:0 6px 16px rgba(255,200,0,0.36);">' +
+            'box-shadow:0 6px 16px rgba(31,61,43,0.18);">' +
               esc(meta.title) +
             '</span>' +
           '</div>' +
-          '<div style="font-family:Montserrat,sans-serif;font-weight:900;font-size:' + nameSize + 'px;color:' + c.navy + ';letter-spacing:0.02em;line-height:1.15;">' +
+          '<div style="font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:' + nameSize + 'px;color:' + c.navy + ';letter-spacing:0.01em;line-height:1.2;">' +
             esc(cfg.teacherName) +
           '</div>' +
-          '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:' + (isPng ? '13.5px' : '12px') + ';color:' + c.green + ';margin-top:2px;margin-bottom:11px;">' +
+          '<div style="font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;font-weight:600;font-size:' + (isPng ? '13.5px' : '12px') + ';color:' + c.green + ';margin-top:2px;margin-bottom:11px;">' +
             esc(cfg.teacherQualification) +
           '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
-            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(11,31,75,0.05);">' +
+            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(31,61,43,0.06);">' +
               svgCalendar(c.green) + '<span>Date: ' + esc(meta.dateLabel) + '</span>' +
             '</span>' +
-            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(11,31,75,0.05);">' +
+            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(31,61,43,0.06);">' +
               svgUsers(c.green) + '<span>Total Students: <strong style="color:' + c.green + ';">' + esc(meta.totalStudents) + '</strong></span>' +
             '</span>' +
             (meta.filterLabel
-              ? '<span style="background:' + c.greenSoft + ';border:1px solid #B4E3CD;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.green + ';">' + esc(meta.filterLabel) + '</span>'
+              ? '<span style="background:' + c.greenSoft + ';border:1px solid #C7D6BC;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';">' + esc(meta.filterLabel) + '</span>'
               : '') +
           '</div>' +
         '</div>' +
 
-        /* Right Hero Visual: Configurable solid monogram letters + Bottom-anchored Teacher Cutout */
+        /* Right Hero Visual: Configurable monogram letter + Bottom-anchored Teacher Cutout */
         '<div style="width:' + (isPng ? '310px' : '256px') + ';height:' + h + 'px;flex-shrink:0;position:relative;overflow:visible;">' +
-          '<div style="position:absolute;left:-8px;top:6px;font-family:Montserrat,sans-serif;font-weight:900;font-size:' + letterBSize + 'px;line-height:0.86;color:' + c.yellow + ';opacity:0.94;z-index:1;user-select:none;">' + esc(cfg.monogramLeft || 'E') + '</div>' +
-          '<div style="position:absolute;right:0px;top:24px;font-family:Montserrat,sans-serif;font-weight:900;font-size:' + letterSSize + 'px;line-height:0.86;color:' + c.green + ';opacity:0.92;z-index:1;user-select:none;">' + esc(cfg.monogramRight || 'P') + '</div>' +
+          '<div style="position:absolute;left:-4px;top:6px;font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:' + letterBSize + 'px;line-height:0.86;color:' + c.yellow + ';opacity:0.28;z-index:1;user-select:none;">' + esc(cfg.monogramLeft || 'ස') + '</div>' +
+          (cfg.monogramRight
+            ? '<div style="position:absolute;right:0px;top:24px;font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:' + letterSSize + 'px;line-height:0.86;color:' + c.green + ';opacity:0.22;z-index:1;user-select:none;">' + esc(cfg.monogramRight) + '</div>'
+            : '') +
           (teacherImgUrl
-            ? '<img src="' + esc(teacherImgUrl) + '" alt="' + esc(cfg.teacherName || 'Instructor') + '" style="position:absolute;bottom:-14px;right:' + (isPng ? '22px' : '16px') + ';height:' + photoH + 'px;width:auto;max-width:' + (isPng ? '250px' : '215px') + ';object-fit:contain;z-index:2;filter:drop-shadow(0 10px 16px rgba(11,31,75,0.22));" />'
+            ? '<img src="' + esc(teacherImgUrl) + '" alt="' + esc(cfg.teacherName || 'සලිදු මදුක්‍රිශාන්') + '" style="position:absolute;bottom:-14px;right:' + (isPng ? '22px' : '16px') + ';height:' + photoH + 'px;width:auto;max-width:' + (isPng ? '250px' : '215px') + ';object-fit:contain;z-index:2;filter:drop-shadow(0 10px 16px rgba(31,61,43,0.22));" />'
             : '') +
         '</div>' +
       '</div>'
@@ -439,13 +444,13 @@
 
         var grad, borderCol, badgeBg, badgeText, avatarBg, avatarText, iconHtml;
         if (r === 1) {
-          grad = 'linear-gradient(180deg, #FFF3B8 0%, #FFFFFF 68%)';
-          borderCol = '#FFC800';
-          badgeBg = '#FFC800';
-          badgeText = '#0B1F4B';
-          avatarBg = '#FFC800';
-          avatarText = '#0B1F4B';
-          iconHtml = svgCrown('#0B1F4B');
+          grad = 'linear-gradient(180deg, #F3EEDC 0%, #FFFFFF 68%)';
+          borderCol = '#C9953A';
+          badgeBg = '#1F3D2B';
+          badgeText = '#FBF7EC';
+          avatarBg = '#C9953A';
+          avatarText = '#FFFFFF';
+          iconHtml = svgCrown('#C9953A');
         } else if (r === 2) {
           grad = 'linear-gradient(180deg, #E8EEF5 0%, #FFFFFF 68%)';
           borderCol = '#CBD5E1';
@@ -550,7 +555,9 @@
           var rk = Number(row.rank || 0);
           var isTop10 = rk > 0 && rk <= 10;
           var circleSz = isTop10 ? (isPng ? 32 : 28) : (isPng ? 29 : 25);
-          var ringCss = isTop10 ? ('border:2px solid ' + c.green + ';') : ('border:1px solid ' + c.yellowDeep + ';');
+          var ringCss = isTop10 ? ('border:2px solid ' + c.yellow + ';') : ('border:1px solid ' + c.yellow + ';');
+          var circleBg = isTop10 ? c.navy : '#F3EEDC';
+          var circleTxt = isTop10 ? '#FBF7EC' : c.navy;
 
           var instName = String(row.institute || 'Unassigned').trim();
           var chipStyle = (instMeta.instColorMap && instMeta.instColorMap[instName]) || { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
@@ -564,11 +571,11 @@
           var pctStr = row.percentage != null ? Number(row.percentage).toFixed(1).replace(/\.0$/, '') + '%' : '—';
 
           return (
-            '<tr style="background:' + bg + ';' + (isLast ? '' : 'border-bottom:1px solid #F1E7BF;') + '">' +
+            '<tr style="background:' + bg + ';' + (isLast ? '' : 'border-bottom:1px solid #E4EBDD;') + '">' +
               '<td style="padding:' + padCell + ';text-align:center;vertical-align:middle;">' +
-                '<div style="width:' + circleSz + 'px;height:' + circleSz + 'px;margin:0 auto;border-radius:999px;background:' + c.yellow + ';' + ringCss +
+                '<div style="width:' + circleSz + 'px;height:' + circleSz + 'px;margin:0 auto;border-radius:999px;background:' + circleBg + ';' + ringCss +
                 'display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
-                  '<span style="font-family:Montserrat,sans-serif;font-weight:800;font-size:' + (isTop10 ? '11.5px' : '10.8px') + ';line-height:1;color:' + c.navy + ';display:block;margin:0;padding:0;">' + rk + '</span>' +
+                  '<span style="font-family:Montserrat,sans-serif;font-weight:800;font-size:' + (isTop10 ? '11.5px' : '10.8px') + ';line-height:1;color:' + circleTxt + ';display:block;margin:0;padding:0;">' + rk + '</span>' +
                 '</div>' +
               '</td>' +
               '<td style="padding:' + padCell + ';vertical-align:middle;">' +
@@ -659,14 +666,15 @@
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;' +
       'padding-top:8px;border-top:1.5px solid ' + c.creamBorder + ';font-size:' + (isPng ? '11.5px' : '10.2px') + ';font-weight:600;color:' + c.navy + ';">' +
         '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
-          '<span style="color:' + c.green + ';font-weight:800;">' + esc(cfg.websiteUrl) + '</span>' +
-          '<span style="color:#CBD5E1;">|</span>' +
+          (cfg.websiteUrl
+            ? '<span style="color:' + c.green + ';font-weight:800;">' + esc(cfg.websiteUrl) + '</span><span style="color:#CBD5E1;">|</span>'
+            : '') +
           '<span style="display:inline-flex;align-items:center;gap:5px;">' + svgWhatsApp() + ' <strong>' + esc(cfg.whatsappNumber) + '</strong></span>' +
         '</div>' +
         '<div style="display:inline-flex;align-items:center;gap:10px;">' +
           '<span style="color:' + c.muted + ';">Generated on ' + esc(meta.generatedOn) + '</span>' +
           (!isPng
-            ? '<span style="background:' + c.yellow + ';color:' + c.navy + ';padding:3px 10px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:10px;">Page ' + (pageIdx + 1) + ' of ' + totalPages + '</span>'
+            ? '<span style="background:' + c.navy + ';color:#FBF7EC;padding:3px 10px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:10px;">Page ' + (pageIdx + 1) + ' of ' + totalPages + '</span>'
             : '') +
         '</div>' +
       '</div>';
@@ -739,9 +747,11 @@
       'padding:22px 32px ' + bottomReserve + 'px 32px;display:flex;flex-direction:column;';
 
     var bgWatermark = !isFirst
-      ? '<div style="position:absolute;right:24px;bottom:56px;pointer-events:none;user-select:none;z-index:0;line-height:0.85;opacity:0.12;">' +
-          '<span style="font-family:Montserrat,sans-serif;font-weight:900;font-size:250px;color:' + c.yellow + ';">' + esc(cfg.monogramLeft || 'E') + '</span>' +
-          '<span style="font-family:Montserrat,sans-serif;font-weight:900;font-size:240px;color:' + c.green + ';margin-left:-14px;">' + esc(cfg.monogramRight || 'P') + '</span>' +
+      ? '<div style="position:absolute;right:24px;bottom:56px;pointer-events:none;user-select:none;z-index:0;line-height:0.85;opacity:0.10;">' +
+          '<span style="font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:250px;color:' + c.yellow + ';">' + esc(cfg.monogramLeft || 'ස') + '</span>' +
+          (cfg.monogramRight
+            ? '<span style="font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:240px;color:' + c.green + ';margin-left:-14px;">' + esc(cfg.monogramRight) + '</span>'
+            : '') +
         '</div>'
       : '';
 
@@ -749,14 +759,14 @@
       ? buildHeroHeaderHtml(meta, teacherImgUrl, cfg, false)
       : '<div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-bottom:9px;margin-bottom:10px;border-bottom:2px solid ' + c.yellow + ';">' +
           '<div>' +
-            '<div style="font-family:Montserrat,sans-serif;font-weight:900;font-size:17px;color:' + c.green + ';">' +
+            '<div style="font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:17px;color:' + c.green + ';">' +
               esc(cfg.subjectHeading) + ' <span style="color:' + c.navy + ';">· ' + esc(cfg.teacherName) + '</span>' +
             '</div>' +
             '<div style="font-family:\'Noto Sans Sinhala\',sans-serif;font-weight:700;font-size:11.5px;color:' + c.navy + ';margin-top:2px;">' +
               esc(meta.title) + (meta.filterLabel ? ' — ' + esc(meta.filterLabel) : '') +
             '</div>' +
           '</div>' +
-          '<span style="background:' + c.yellow + ';color:' + c.navy + ';padding:4px 12px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:10.5px;">' +
+          '<span style="background:' + c.navy + ';color:#FBF7EC;padding:4px 12px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:10.5px;">' +
             esc(meta.totalStudents) + ' Students' +
           '</span>' +
         '</div>';

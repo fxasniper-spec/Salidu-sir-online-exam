@@ -1,6 +1,6 @@
 {
-  "name": "Dasun Kumara Academic & Exam Portal",
-  "description": "ClassPro online MCQ and PDF examination portal optimized for 200+ concurrent students on GitHub Pages and Supabase Free Plan.",
+  "name": "සලිදු මදුක්‍රිශාන් | උසස් පෙළ සිංහල මාර්ගගත විභාග ද්වාරය",
+  "description": "සලිදු මදුක්‍රිශාන් උසස් පෙළ සිංහල මාර්ගගත පන්ති, බහුවරණ සහ PDF විභාග ද්වාරය.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

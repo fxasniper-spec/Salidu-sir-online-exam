@@ -1,5 +1,5 @@
 -- ============================================================================
--- Dasun Kumara / CLASSPRO — SUPABASE FREE PLAN CAPACITY & SECURITY MIGRATION
+-- SALIDU MADUKRISHAN | SINHALA PORTAL — SUPABASE FREE PLAN CAPACITY & SECURITY MIGRATION
 -- Target: 200+ concurrent students on Supabase Free Plan (Nano 512MB RAM)
 -- Safe & Non-Destructive: Additive only (IF NOT EXISTS / CREATE OR REPLACE).
 -- Does NOT drop tables, delete student data, or weaken RLS.

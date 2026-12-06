@@ -1,5 +1,5 @@
 /**
- * Controlled Load Testing Runner — ClassPro Exam Portal
+ * Controlled Load Testing Runner — Online Assessment Portal
  *
  * Tests 50, 100, 200, 300, and 500 concurrent virtual students across all 7 scenarios:
  *  1. Simultaneous login
@@ -363,7 +363,7 @@ async function main() {
   let baseUrl = process.env.SUPABASE_URL || '';
   let anonKey = process.env.SUPABASE_ANON_KEY || 'mock-anon-key';
   let credentials = Array.from({ length: 500 }, (_, i) => ({
-    email: `stu-${1001 + i}@students.classpro.local`,
+    email: `stu-${1001 + i}@students.portal.local`,
     password: 'test-password'
   }));
   let sim = null;
@@ -380,7 +380,7 @@ async function main() {
     baseUrl = `http://127.0.0.1:${addr.port}`;
   }
 
-  console.log(`\n=== ClassPro Load Test Suite (${TARGET_MODE}) ===`);
+  console.log(`\n=== Portal Load Test Suite (${TARGET_MODE}) ===`);
   console.log(`Target: ${baseUrl}\n`);
 
   const resetFn = () => (sim ? sim.resetMetrics() : null);

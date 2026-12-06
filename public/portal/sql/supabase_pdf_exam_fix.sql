@@ -1,5 +1,5 @@
 -- ============================================================================
--- Dasun Kumara / CLASSPRO — PDF EXAM SUBMISSION & ATTEMPTS FIX
+-- SALIDU MADUKRISHAN | SINHALA PORTAL — PDF EXAM SUBMISSION & ATTEMPTS FIX
 -- Fixes:
 --   1. relation "public.pdf_exam_attempts" does not exist
 --   2. POST /rest/v1/rpc/pdfx_submit_exam_safe 404 (Not Found)

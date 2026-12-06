@@ -1,5 +1,5 @@
 /* =====================================================================
-   CLASSPRO - PDF MCQ EXAM  |  ADMIN SIDE (Optimized for Supabase Free Plan)
+   SALIDU MADUKRISHAN - PDF MCQ EXAM  |  ADMIN SIDE (Optimized for Supabase Free Plan)
    Preserves all features from pdf-exam-admin.js while adding:
    - Optional External CDN PDF URL (bypasses 5 GB/mo Supabase Storage egress)
    - Targeted answer-key quick-fill DOM updates (no full page re-renders)
@@ -98,10 +98,10 @@
     return ['live', 'bg-emerald-50 text-emerald-700'];
   }
   var CARD = 'bg-white rounded-2xl border border-slate-200/80 shadow-sm';
-  var INP = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-blue-600 bg-white';
+  var INP = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1F3D2B] bg-white';
   var LAB = 'block text-xs font-bold uppercase text-slate-600 mb-1';
   function btn(label, fn, cls) { return '<button type="button" onclick="' + fn + '" class="px-3.5 py-2 rounded-xl text-xs font-bold ' + (cls || 'border border-slate-300 text-slate-700 hover:bg-slate-50') + '">' + label + '</button>'; }
-  var BLUE = 'bg-blue-600 hover:bg-blue-700 text-white', RED = 'border border-rose-200 text-rose-600 hover:bg-rose-50';
+  var BLUE = 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC]', RED = 'border border-rose-200 text-rose-600 hover:bg-rose-50';
 
   async function fetchPdfExams(client) {
     var cols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'created_at'];
@@ -218,7 +218,7 @@
         '<div class="flex flex-wrap gap-1.5 mt-2.5 text-xs font-semibold">' +
         chip(e.duration_min + ' ' + L('min')) + chip(e.question_count + ' ' + L('qs') + ' \u00d7 ' + +e.marks_per_question) + chip('A\u2013' + LET[e.option_count - 1]) +
         (+e.negative_marks > 0 ? chip('\u2212' + +e.negative_marks + ' ' + L('neg')) : '') + chip(L('code') + ': <span class="font-mono">' + esc(e.exam_code) + '</span>') +
-        (e.external_pdf_url ? '<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700">CDN PDF</span>' : '') +
+        (e.external_pdf_url ? '<span class="px-2.5 py-1 rounded-lg bg-[#E4EBDD] text-[#1F3D2B]">CDN PDF</span>' : '') +
         '<span class="px-2.5 py-1 rounded-lg ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '">' + L('keyp') + ' ' + o.keys_set + '/' + e.question_count + '</span>' +
         chip(o.submitted + ' ' + L('submitted')) + '</div>' +
         '<div class="flex flex-wrap gap-2 mt-4">' +
@@ -323,7 +323,7 @@
       targetPickerHtml =
         '<div class="flex items-center justify-between mb-1.5">' +
           '<label class="' + LAB + ' mb-0">' + L('f_targets') + '</label>' +
-          '<div class="flex items-center gap-2 text-[11px] font-bold text-[#0A8F5B]">' +
+          '<div class="flex items-center gap-2 text-[11px] font-bold text-[#2F5A40]">' +
             '<button type="button" onclick="window.__classproExamTargets.selectAll(\'px-targets\', true)" class="hover:underline">All</button>' +
             '<span class="text-slate-300">|</span>' +
             '<button type="button" onclick="window.__classproExamTargets.selectAll(\'px-targets\', false)" class="hover:underline text-slate-500">Clear</button>' +
@@ -353,7 +353,7 @@
       f(L('f_neg'), num('negative_marks', 'neg', '0', 'min="0" step="0.25"')) +
       '<div>' + targetPickerHtml + '</div>' +
       f(L('f_pdf'), '<input id="px-file" type="file" accept="application/pdf,.pdf" ' + dis + ' class="' + INP + '" />' + (e ? '<p class="text-[11px] text-slate-500 mt-1">' + L('f_pdf_keep') + '</p>' : '')) +
-      f(L('f_cdn'), '<input id="px-cdn" type="url" maxlength="500" placeholder="https://cdn.example.com/papers/exam.pdf" value="' + v('external_pdf_url', '') + '" class="' + INP + '" />' +
+      f(L('f_cdn'), '<input id="px-cdn" type="url" maxlength="500" placeholder="https://cdn.yoursite.lk/papers/exam.pdf" value="' + v('external_pdf_url', '') + '" class="' + INP + '" />' +
         '<p class="text-[11px] text-slate-500 mt-1">' + L('f_cdn_h') + '</p>') +
       (lk ? '<p class="text-xs font-semibold text-amber-700 bg-amber-50 rounded-xl p-3">' + L('locked') + '</p>' : '') +
       '<div id="px-modal-err" role="alert" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"></div>' +
@@ -712,7 +712,7 @@
     (r.data || []).forEach(function (k) { S.draft[k.q_no] = k.correct; S.saved[k.q_no] = true; });
     S.view = 'key'; refreshAdminRoute(); window.scrollTo(0, 0);
   }
-  function optCls(sel) { return 'h-11 w-11 rounded-xl border-2 font-extrabold text-sm ' + (sel ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-300 text-slate-700 hover:border-blue-400'); }
+  function optCls(sel) { return 'h-11 w-11 rounded-xl border-2 font-extrabold text-sm ' + (sel ? 'bg-[#1F3D2B] border-[#1F3D2B] text-[#FBF7EC]' : 'border-slate-300 text-slate-700 hover:border-[#2F5A40]'); }
   function rowHtml(e, q) {
     var h = '<span class="w-9 shrink-0 text-sm font-extrabold text-slate-500">' + q + '</span><div class="flex flex-wrap gap-1.5">';
     for (var o = 1; o <= e.option_count; o++) h += '<button type="button" onclick="pdfx.pick(' + q + ',' + o + ')" class="' + optCls(S.draft[q] === o) + '">' + LET[o - 1] + '</button>';
@@ -795,7 +795,7 @@
   function link(e) { return location.origin + location.pathname + '?exam=' + encodeURIComponent(e.exam_code); }
   function pub(id) {
     var e = byId(id), o = ovOf(id), sel = function (v) { return e.review_mode === v ? ' selected' : ''; };
-    var share = e.is_published ? '<div class="rounded-xl bg-blue-50 border border-blue-100 p-3 space-y-2">' +
+    var share = e.is_published ? '<div class="rounded-xl bg-[#FBF7EC] border border-[#E4EBDD] p-3 space-y-2">' +
       '<div><div class="' + LAB + '">' + L('link') + '</div><div class="flex gap-2"><input readonly id="px-link" value="' + esc(link(e)) + '" class="' + INP + ' text-xs" />' + btn(L('copy'), "pdfx.copy('px-link')") + '</div></div>' +
       '<div><div class="' + LAB + '">' + L('code') + '</div><div class="flex gap-2"><input readonly id="px-codev" value="' + esc(e.exam_code) + '" class="' + INP + ' font-mono tracking-widest text-lg font-extrabold" />' + btn(L('copy'), "pdfx.copy('px-codev')") + '</div></div></div>' : '';
     openCustomModal('<div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-3.5">' +

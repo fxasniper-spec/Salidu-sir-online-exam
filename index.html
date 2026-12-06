@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="si">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Exam Portal | Online Classes &amp; Assessments</title>
+    <title>සලිදු මදුක්‍රිශාන් | උසස් පෙළ සිංහල සිද්ධාන්ත</title>
     <meta
       name="description"
-      content="Online classes, structured study modules, and timed examination portal."
+      content="දිස්ත්‍රික්කයම එක ම තැනක ප්‍රතිඵල අහස අපි — උසස් පෙළ සිංහල සිද්ධාන්ත (සලිදු මදුක්‍රිශාන්)."
     />
-    <meta property="og:title" content="Exam Portal | Online Classes &amp; Assessments" />
+    <meta property="og:title" content="සලිදු මදුක්‍රිශාන් | උසස් පෙළ සිංහල සිද්ධාන්ත" />
     <meta
       property="og:description"
-      content="Master Your Exam with Expert Guidance — Online Classes &amp; Exam Portal."
+      content="පරපුරක් එතෙර කළ විශ්වාසය — උසස් පෙළ සිංහල සිද්ධාන්ත මාර්ගගත පන්ති හා විභාග ද්වාරය."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -20,39 +20,40 @@
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A8F5B'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Arial,sans-serif' font-weight='800' font-size='28' fill='%23FFC907'%3EEP%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F3D2B'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Noto Sans Sinhala,Arial,sans-serif' font-weight='800' font-size='28' fill='%23C9953A'%3E%E0%B7%83%3C/text%3E%3C/svg%3E"
     />
 
-    <!-- Google Fonts: Montserrat, Poppins & Noto Sans Sinhala -->
+    <!-- Google Fonts: Noto Sans Sinhala (400, 600, 800) & Noto Serif Sinhala (for subtle hero watermark) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800;900&family=Noto+Sans+Sinhala:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;800&family=Noto+Serif+Sinhala:wght@700&display=swap"
       rel="stylesheet"
     />
 
-    <!-- Separate Front-Page & Landing-Sections Stylesheets -->
+    <!-- Shared Design System & Section Stylesheets -->
+    <link rel="stylesheet" href="./assets/css/theme.css" />
     <link rel="stylesheet" href="./assets/css/frontpage.css" />
     <link rel="stylesheet" href="./assets/css/sections.css" />
   </head>
   <body>
-    <!-- Sticky White Navbar -->
-    <header class="site-header">
+    <!-- Sticky Transparent-to-Cream Blur Navbar -->
+    <header class="site-header" id="site-header">
       <div class="container navbar">
-        <!-- Left: Simple Text Brand -->
-        <a href="#home" class="brand" aria-label="Exam Portal Home">
-          <span class="brand-name" data-config="brand-name">Exam Portal</span>
-          <span class="brand-subject" data-config="brand-subject">Online Classes &amp; Exams</span>
+        <!-- Left: Monogram + Brand Wordmark -->
+        <a href="#home" class="brand" aria-label="සලිදු මදුක්‍රිශාන් මුල් පිටුව">
+          <span class="brand-monogram" aria-hidden="true">ස</span>
+          <span class="brand-name" data-config="brand-name">සලිදු මදුක්‍රිශාන්</span>
         </a>
 
         <!-- Center: Navigation Links -->
         <nav aria-label="Primary Navigation">
           <ul class="nav-links">
             <li>
-              <a href="#home" class="nav-link is-active" data-nav="home">Home</a>
+              <a href="#home" class="nav-link is-active" data-nav="home">මුල් පිටුව</a>
             </li>
             <li>
-              <a href="#about" class="nav-link" data-nav="about">About</a>
+              <a href="#about" class="nav-link" data-nav="about">ගුරුවරයා</a>
             </li>
             <li>
               <a
@@ -62,7 +63,7 @@
                 data-link="modules"
                 data-portal-action="modules"
               >
-                Class Modules
+                පන්ති මොඩියුල
               </a>
             </li>
             <li>
@@ -73,11 +74,11 @@
                 data-link="exams"
                 data-portal-action="exams"
               >
-                Online Exams
+                මාර්ගගත විභාග
               </a>
             </li>
             <li>
-              <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
+              <a href="#contact" class="nav-link" data-nav="contact">සම්බන්ධ වන්න</a>
             </li>
           </ul>
         </nav>
@@ -90,13 +91,13 @@
             data-link="signin"
             data-portal-action="signin"
           >
-            Sign In
+            පිවිසෙන්න
           </a>
           <button
             type="button"
             id="hamburger-btn"
             class="hamburger-btn"
-            aria-label="Toggle navigation menu"
+            aria-label="සංචාලන මෙනුව විවෘත කරන්න"
             aria-expanded="false"
             aria-controls="mobile-menu"
           >
@@ -112,8 +113,8 @@
       <!-- Collapsible Mobile Menu -->
       <div id="mobile-menu" class="mobile-menu" aria-label="Mobile Navigation">
         <ul class="mobile-nav-list">
-          <li><a href="#home" class="nav-link is-active" data-nav="home">Home</a></li>
-          <li><a href="#about" class="nav-link" data-nav="about">About</a></li>
+          <li><a href="#home" class="nav-link is-active" data-nav="home">මුල් පිටුව</a></li>
+          <li><a href="#about" class="nav-link" data-nav="about">ගුරුවරයා</a></li>
           <li>
             <a
               href="./portal/index.html?section=modules"
@@ -122,7 +123,7 @@
               data-link="modules"
               data-portal-action="modules"
             >
-              Class Modules
+              පන්ති මොඩියුල
             </a>
           </li>
           <li>
@@ -133,10 +134,10 @@
               data-link="exams"
               data-portal-action="exams"
             >
-              Online Exams
+              මාර්ගගත විභාග
             </a>
           </li>
-          <li><a href="#contact" class="nav-link" data-nav="contact">Contact</a></li>
+          <li><a href="#contact" class="nav-link" data-nav="contact">සම්බන්ධ වන්න</a></li>
         </ul>
         <a
           href="./portal/index.html"
@@ -144,65 +145,244 @@
           data-link="signin"
           data-portal-action="signin"
         >
-          Sign In
+          පිවිසෙන්න
         </a>
       </div>
     </header>
 
     <main id="home">
-      <!-- Poster-Style Hero Section -->
+      <!-- Clean 2-Column Sinhala A/L Hero Section -->
       <section class="hero" aria-labelledby="hero-heading">
-        <div class="hero-pattern" aria-hidden="true"></div>
-        <div class="hero-left-pill" aria-hidden="true"></div>
+        <!-- Subtle Left Mid-Green Organic Shape & Thin Gold Framing Curve -->
+        <svg class="hero-bg-curve" viewBox="0 0 1440 820" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            d="M0 0 L340 0 C250 130, 145 215, 118 395 C92 565, 130 705, 0 820 Z"
+            fill="#5B7355"
+            opacity="0.22"
+          />
+          <path
+            d="M362 0 C268 136, 162 222, 134 402 C108 568, 144 708, 18 820"
+            fill="none"
+            stroke="#C9953A"
+            stroke-width="1.8"
+            opacity="0.65"
+          />
+        </svg>
 
-        <div class="container hero-container">
-          <!-- Left Side: Text & CTA -->
-          <div class="hero-content">
-            <h1 id="hero-heading" class="hero-title reveal" data-config="hero-title">
-              Exam Portal
-            </h1>
-            <p class="hero-subtitle reveal reveal-delay-1" data-config="hero-subtitle">
-              Master Your Exam with Expert Guidance
-            </p>
-            <a
-              href="#enrol"
-              class="btn-enrol reveal reveal-delay-2"
-              data-link="enrol"
-            >
-              Enrol Now
-            </a>
+        <div class="hero-container">
+          <!-- Left Column: Inward Spiral Notebook Card -->
+          <div class="hero-card-col">
+            <div class="hero-notebook hero-fade hero-fade-1">
+              <div class="notebook-spiral" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+              </div>
 
-            <div class="hero-teacher-meta reveal reveal-delay-3">
-              <h2 class="teacher-name" data-config="teacher-name">INSTRUCTOR NAME</h2>
-              <p class="teacher-degree" data-config="teacher-degree">
-                Academic Qualification
-              </p>
+              <div class="notebook-inner">
+                <!-- Level 1: Small Gold Tagline -->
+                <p class="hero-tag hero-fade hero-fade-1">උසස් පෙළ සිංහල</p>
+
+                <!-- Level 2: Main Deep-Green Headline -->
+                <h1 id="hero-heading" class="hero-headline hero-fade hero-fade-2">
+                  දිස්ත්‍රික්කයම එක ම තැනක ප්‍රතිඵල අහස අපි
+                </h1>
+
+                <!-- Level 3: Gold Accent Highlight + Teacher Signature -->
+                <p class="hero-subline hero-fade hero-fade-3">
+                  <span class="hero-accent-word">සිද්ධාන්ත</span>
+                  <span class="hero-subline-sep" aria-hidden="true">·</span>
+                  <span>සලිදු මදුක්‍රිශාන් — පරපුරක් එතෙර කළ විශ්වාසය</span>
+                </p>
+
+                <!-- Primary & Secondary Pill CTAs -->
+                <div class="hero-actions hero-fade hero-fade-4">
+                  <a href="#enrol" class="hero-btn-primary" data-link="enrol">
+                    සම්බන්ධ වන්න
+                  </a>
+                  <a href="#modules-preview" class="hero-btn-outline">
+                    පන්ති බලන්න
+                  </a>
+                </div>
+
+                <!-- Compact Contact & Institute Badges -->
+                <div class="hero-card-footer hero-fade hero-fade-4">
+                  <a href="tel:0719548350" class="hero-phone-link" aria-label="දුරකථන අංකය 071 9548 350">
+                    <span class="hero-phone-icon" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                    </span>
+                    <span>071 9548 350</span>
+                  </a>
+
+                  <div class="hero-badges" aria-label="ආයතන">
+                    <div class="institute-badge institute-badge--gurumandala">
+                      <img
+                        src="./assets/aistudio/Gurumadala_ab939d4f.jpg"
+                        alt="ගුරුමණ්ඩල"
+                        class="badge-gurumandala-img"
+                        width="112"
+                        height="44"
+                      />
+                    </div>
+                    <div class="institute-badge institute-badge--znergy" aria-label="Znergy">
+                      <svg viewBox="0 0 180 68" class="badge-znergy-svg" role="img" aria-label="Znergy">
+                        <circle cx="52" cy="20" r="5" fill="#1E62A5" />
+                        <path d="M31 24 H68 L35 52 H69" fill="none" stroke="#E08B1B" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M40 48 C42 36, 48 28, 57 25 C53 33, 52 40, 56 49" fill="none" stroke="#1E62A5" stroke-width="5.2" stroke-linecap="round" />
+                        <text x="64" y="42" font-family="Noto Sans Sinhala, sans-serif" font-weight="800" font-size="25" fill="#E08B1B" letter-spacing="-0.5">nergy</text>
+                        <text x="90" y="56" text-anchor="middle" font-family="Noto Sans Sinhala, sans-serif" font-weight="600" font-size="9" fill="#1E293B">සිසු දිවියේ නව මාවත</text>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Right Side: Giant Monogram Letters + Instructor Photo Placeholder -->
-          <div class="hero-visual reveal reveal-delay-2">
-            <div class="hero-monogram" aria-hidden="true">
-              <span class="monogram-letter monogram-b">E</span>
-              <span class="monogram-letter monogram-s">P</span>
+          <!-- Right Column: Large Teacher Cutout Breaking Out Above Soft Notebook Paper -->
+          <div class="hero-photo-col">
+            <div class="hero-photo-stage">
+              <!-- Soft Tilted Notebook-Paper Background Layer + Faint Sinhala Letters Behind Cutout -->
+              <div class="hero-paper-backdrop" aria-hidden="true">
+                <div class="hero-paper-holes">
+                  <span></span><span></span><span></span><span></span>
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <div class="hero-paper-letters">
+                  <span class="faint-letter faint-letter-1">අ</span>
+                  <span class="faint-letter faint-letter-2">ආ</span>
+                  <span class="faint-letter faint-letter-3">ඇ</span>
+                  <span class="faint-letter faint-letter-4">ඉ</span>
+                  <span class="faint-letter faint-letter-5">උ</span>
+                </div>
+              </div>
+
+              <!-- 3 Line-Art Doodles (Star Burst, Lightbulb, Open Book) + Gold Ola Leaf Manuscript -->
+              <div class="hero-doodles" aria-hidden="true">
+                <!-- 1. Star Burst -->
+                <svg class="doodle doodle-starburst" viewBox="0 0 56 56" fill="none" stroke="#C9953A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M28 6 L32 21 L47 16 L36 27 L49 36 L33 35 L28 50 L23 35 L7 36 L20 27 L9 16 L24 21 Z" />
+                </svg>
+
+                <!-- 2. Lightbulb -->
+                <svg class="doodle doodle-lightbulb" viewBox="0 0 56 64" fill="none" stroke="#5B7355" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M28 14 C19 14 13 21 13 29 C13 35 17 39 20 43 L22 50 L34 50 L36 43 C39 39 43 35 43 29 C43 21 37 14 28 14 Z" />
+                  <line x1="23" y1="54" x2="33" y2="54" />
+                  <line x1="25" y1="58" x2="31" y2="58" />
+                  <line x1="28" y1="5" x2="28" y2="9" />
+                  <line x1="11" y1="15" x2="14" y2="18" />
+                  <line x1="45" y1="15" x2="42" y2="18" />
+                </svg>
+
+                <!-- 3. Open Book -->
+                <svg class="doodle doodle-book" viewBox="0 0 64 52" fill="none" stroke="#1F3D2B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M32 13 C25 9, 14 9, 8 13 L8 42 C14 38, 25 38, 32 42 C39 38, 50 38, 56 42 L56 13 C50 9, 39 9, 32 13 Z" />
+                  <line x1="32" y1="13" x2="32" y2="42" />
+                  <path d="M14 21 C19 19, 24 20, 27 22 M14 28 C19 26, 24 27, 27 29" />
+                  <path d="M50 21 C45 19, 40 20, 37 22 M50 28 C45 26, 40 27, 37 29" />
+                </svg>
+
+                <!-- Gold Line-Art Ola Leaf (පුස්කොළ පොත) Manuscript -->
+                <svg class="doodle-ola-leaf" viewBox="0 0 120 56" fill="none" stroke="#C9953A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <!-- Lower stacked leaf -->
+                  <path d="M14 34 Q60 30 106 34 Q112 39 106 44 Q60 40 14 44 Q8 39 14 34 Z" />
+                  <!-- Main top palm leaf -->
+                  <path d="M12 22 Q60 18 108 22 Q114 28 108 33 Q60 29 12 33 Q6 28 12 22 Z" fill="rgba(251, 247, 236, 0.72)" />
+                  <!-- Binding holes & cord -->
+                  <circle cx="36" cy="27" r="2.2" />
+                  <circle cx="84" cy="27" r="2.2" />
+                  <path d="M36 25 C34 15, 42 12, 46 21" />
+                  <path d="M84 25 C86 15, 78 12, 74 21" />
+                  <!-- Faint script lines -->
+                  <line x1="44" y1="25" x2="76" y2="25" stroke-opacity="0.7" />
+                  <line x1="46" y1="29" x2="74" y2="29" stroke-opacity="0.7" />
+                </svg>
+              </div>
+
+              <!-- Speech Bubble Above/Beside Teacher -->
+              <div class="hero-speech-bubble" aria-hidden="true">
+                භාෂාව දැනගත්තොත් ප්‍රතිඵලය අනිවාර්යයි
+              </div>
+
+              <!-- 6 Floating Sinhala Topic Chips (Clear of Face & Card) -->
+              <div class="hero-topic-chips" aria-hidden="true">
+                <span class="hero-chip hero-chip-1">
+                  <svg class="hero-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.5-.6L13 4.9 11.1 3 3.6 10.5 3 13z" /></svg>
+                  ව්‍යාකරණ
+                </span>
+                <span class="hero-chip hero-chip-2">
+                  <svg class="hero-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l1.6 3.5 3.8.5-2.8 2.6.7 3.8L8 10.8l-3.3 1.8.7-3.8L2.6 6.2l3.8-.5L8 2.2z" /></svg>
+                  කාව්‍ය
+                </span>
+                <span class="hero-chip hero-chip-3">
+                  <svg class="hero-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4c-2-1.2-4.2-1.2-5.5 0v8.5c1.3-1.2 3.5-1.2 5.5 0 2-1.2 4.2-1.2 5.5 0V4c-1.3-1.2-3.5-1.2-5.5 0z" /></svg>
+                  නවකතා
+                </span>
+                <span class="hero-chip hero-chip-4">
+                  <svg class="hero-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5" /><path d="M6 6.5h.01M10 6.5h.01M6 9.8c.6.8 3.4.8 4 0" /></svg>
+                  නාට්‍ය
+                </span>
+                <span class="hero-chip hero-chip-5">
+                  <svg class="hero-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h8v10H4zM6 6h4M6 8.5h4M6 11h2.5" /></svg>
+                  රචනා
+                </span>
+                <span class="hero-chip hero-chip-6">
+                  <svg class="hero-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5l5 2.5-5 2.5-5-2.5 5-2.5zM3 8.5l5 2.5 5-2.5M3 11.5l5 2.5 5-2.5" /></svg>
+                  සිද්ධාන්ත
+                </span>
+              </div>
+
+              <!-- Silhouette Clip-Path Matching Teacher White Sticker Border -->
+              <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+                <defs>
+                  <clipPath id="teacher-sticker-clip" clipPathUnits="objectBoundingBox">
+                    <path d="M0.742,0.106 C0.700,0.108 0.668,0.142 0.667,0.195 C0.667,0.240 0.680,0.288 0.686,0.326 C0.642,0.352 0.615,0.388 0.608,0.455 C0.602,0.525 0.600,0.615 0.604,0.685 C0.612,0.725 0.620,0.752 0.618,0.785 C0.615,0.855 0.618,0.935 0.616,1 L0.985,1 C0.972,0.925 0.950,0.835 0.942,0.752 C0.945,0.655 0.936,0.530 0.916,0.410 C0.900,0.365 0.865,0.340 0.822,0.320 C0.816,0.265 0.816,0.190 0.794,0.138 C0.778,0.114 0.760,0.105 0.742,0.106 Z" />
+                  </clipPath>
+                </defs>
+              </svg>
+
+              <!-- Teacher Sticker Cutout Anchored to Bottom with Drop Shadow -->
+              <div class="hero-cutout-shadow">
+                <img
+                  src="./assets/aistudio/WhatsApp_Image_2026-12-06_at_11.15.39_AM_bcab8cde.jpeg"
+                  alt="සලිදු මදුක්‍රිශාන් ගුරුතුමා"
+                  class="hero-teacher-cutout"
+                  width="1200"
+                  height="896"
+                  decoding="async"
+                  fetchpriority="high"
+                  onerror="this.onerror=null;this.classList.add('is-fallback');this.src='./assets/aistudio/WhatsApp_Image_2026-12-06_at_11.15.26_AM_620c924f.jpeg';"
+                />
+              </div>
+              <div class="hero-photo-bottom-fade" aria-hidden="true"></div>
             </div>
-            <div class="teacher-photo-wrap">
-              <img
-                src="./assets/teacher-placeholder.svg"
-                alt="Course instructor portrait placeholder"
-                class="teacher-photo"
-                width="520"
-                height="640"
-                decoding="async"
-                fetchpriority="high"
-              />
+          </div>
+        </div>
+      </section>
+
+      <!-- Slim Stats Strip Overlapping Hero Bottom Edge -->
+      <section class="hero-stats-strip" aria-label="ප්‍රධාන දත්ත">
+        <div class="container">
+          <div class="hero-stats-card">
+            <div class="hero-stat-item">
+              <span class="hero-stat-value">1200+</span>
+              <span class="hero-stat-label">සිසුන්</span>
+            </div>
+            <div class="hero-stat-item">
+              <span class="hero-stat-value">15+</span>
+              <span class="hero-stat-label">වසර අත්දැකීම්</span>
+            </div>
+            <div class="hero-stat-item">
+              <span class="hero-stat-value">90%</span>
+              <span class="hero-stat-label">A ප්‍රතිඵල</span>
             </div>
           </div>
         </div>
       </section>
 
       <!-- Overlapping 3 Feature Cards -->
-      <section class="features-section" aria-label="Platform Features">
+      <section class="features-section" aria-label="ප්‍රධාන සේවාවන්">
         <div class="container">
           <div class="features-grid">
             <!-- Card 1: Class Modules -->
@@ -219,8 +399,8 @@
                 </svg>
               </div>
               <div class="feature-body">
-                <h3 class="feature-title">Class Modules</h3>
-                <p class="feature-desc">Access recorded and live sessions.</p>
+                <h3 class="feature-title">පන්ති මොඩියුල</h3>
+                <p class="feature-desc">පටිගත කළ සහ සජීවී පාඩම් මාලා වෙත පිවිසෙන්න.</p>
               </div>
             </a>
 
@@ -239,8 +419,8 @@
                 </svg>
               </div>
               <div class="feature-body">
-                <h3 class="feature-title">Online Exams</h3>
-                <p class="feature-desc">Timed practice quizzes &amp; papers.</p>
+                <h3 class="feature-title">මාර්ගගත විභාග</h3>
+                <p class="feature-desc">කාල සීමාවකට යටත් පුහුණු ප්‍රශ්න පත්‍ර හා ඇගයීම්.</p>
               </div>
             </a>
 
@@ -258,8 +438,8 @@
                 </svg>
               </div>
               <div class="feature-body">
-                <h3 class="feature-title">Student Portal</h3>
-                <p class="feature-desc">Track marks, attendance, &amp; downloads.</p>
+                <h3 class="feature-title">ශිෂ්‍ය ද්වාරය</h3>
+                <p class="feature-desc">ලකුණු, පැමිණීම සහ සටහන් එකම තැනකින් බලන්න.</p>
               </div>
             </a>
           </div>
@@ -274,33 +454,50 @@
           <div class="about-grid">
             <div class="about-visual scroll-reveal">
               <div class="about-backdrop-shape" aria-hidden="true"></div>
-              <span class="about-accent-letter" aria-hidden="true">E</span>
-              <div class="about-accent-pill" aria-hidden="true"></div>
-              <img
-                src="./assets/teacher-placeholder.svg"
-                alt="Course instructor portrait placeholder"
-                class="about-photo"
-                width="520"
-                height="640"
-                loading="lazy"
-                decoding="async"
-              />
+              <span class="about-accent-letter" aria-hidden="true">සි</span>
+              <div class="about-photo-wrap">
+                <img
+                  src="./assets/aistudio/WhatsApp_Image_2026-12-06_at_11.15.39_AM_bcab8cde.jpeg"
+                  alt="සලිදු මදුක්‍රිශාන් ගුරුතුමා"
+                  class="about-photo"
+                  width="1200"
+                  height="896"
+                  loading="lazy"
+                  decoding="async"
+                  onerror="this.onerror=null;this.classList.add('is-fallback');this.src='./assets/aistudio/WhatsApp_Image_2026-12-06_at_11.15.26_AM_620c924f.jpeg';"
+                />
+              </div>
+              <div class="about-accent-pill">
+                <span class="about-badge-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="6" />
+                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                  </svg>
+                </span>
+                <span class="about-badge-value">15+ වසර</span>
+              </div>
+              <div class="about-floating-chip" aria-hidden="true">
+                <svg class="about-chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 2.2l1.6 3.5 3.8.5-2.8 2.6.7 3.8L8 10.8l-3.3 1.8.7-3.8L2.6 6.2l3.8-.5L8 2.2z" />
+                </svg>
+                <span>ප්‍රතිඵල 90%</span>
+              </div>
             </div>
 
             <div class="scroll-reveal">
               <div class="lp-section-header lp-section-header--left">
-                <p class="lp-kicker">About the Teacher</p>
+                <p class="lp-kicker">ගුරුවරයා පිළිබඳව</p>
                 <h2 id="about-heading" class="lp-title lp-title--green">
-                  Meet Your Instructor
+                  සලිදු මදුක්‍රිශාන්
                 </h2>
-                <p class="about-degree">Academic Qualification &amp; Teaching Profile</p>
+                <p class="about-degree">උසස් පෙළ සිංහල සිද්ධාන්ත — පරපුරක් එතෙර කළ විශ්වාසය</p>
               </div>
 
               <p class="about-bio">
-                Customize this biography to highlight your subject expertise, teaching
-                approach, and examination guidance. Every session combines clear conceptual
-                foundations with structured exam-answering strategies so students build
-                lasting confidence.
+                උසස් පෙළ සිංහල විෂය නිර්දේශය සරල, ක්‍රමවත් සහ රසවත් ලෙස උගන්වමින්
+                සෑම සිසුවෙකුටම විභාගයේ ඉහළම ප්‍රතිඵලයක් කරා ළඟා වීමට මඟ පෙන්වයි.
+                සෑම පාඩමක්ම ශක්තිමත් සිද්ධාන්ත පදනමක් සහ විභාග රටාවට ගැළපෙන පිළිතුරු
+                ලිවීමේ ක්‍රමවේදයන් සමඟ සැලසුම් කර ඇත.
               </p>
 
               <div class="about-highlights">
@@ -308,30 +505,30 @@
                   <span class="about-highlight-icon" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                   </span>
-                  <span>Theory Mastery</span>
+                  <span>සිද්ධාන්ත ප්‍රවීණත්වය</span>
                 </div>
                 <div class="about-highlight-item">
                   <span class="about-highlight-icon" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                   </span>
-                  <span>Focused Revision</span>
+                  <span>ඉලක්කගත පුනරීක්ෂණ</span>
                 </div>
                 <div class="about-highlight-item">
                   <span class="about-highlight-icon" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                   </span>
-                  <span>Model &amp; Past Papers</span>
+                  <span>ආදර්ශ හා පසුගිය ප්‍රශ්න පත්‍ර</span>
                 </div>
                 <div class="about-highlight-item">
                   <span class="about-highlight-icon" aria-hidden="true">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                   </span>
-                  <span>Direct Student Support</span>
+                  <span>සෘජු ශිෂ්‍ය සහාය</span>
                 </div>
               </div>
 
               <a href="#enrol" class="btn-enrol" data-link="enrol">
-                Join Next Intake
+                ඊළඟ කණ්ඩායමට එක්වන්න
               </a>
             </div>
           </div>
@@ -343,14 +540,21 @@
            ================================================================ -->
       <section id="modules-preview" class="lp-section lp-section--cream" aria-labelledby="modules-heading">
         <div class="lp-pattern" aria-hidden="true"></div>
+        <span class="section-deco-letter section-deco-letter--bl" aria-hidden="true">අ</span>
+        <svg class="section-deco section-deco--tr" width="58" height="48" viewBox="0 0 64 52" fill="none" stroke="#C9953A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M32 13 C25 9, 14 9, 8 13 L8 42 C14 38, 25 38, 32 42 C39 38, 50 38, 56 42 L56 13 C50 9, 39 9, 32 13 Z" />
+          <line x1="32" y1="13" x2="32" y2="42" />
+          <path d="M14 21 C19 19, 24 20, 27 22 M14 28 C19 26, 24 27, 27 29" />
+          <path d="M50 21 C45 19, 40 20, 37 22 M50 28 C45 26, 40 27, 37 29" />
+        </svg>
         <div class="container">
           <div class="lp-section-header scroll-reveal">
-            <p class="lp-kicker">Class Modules</p>
+            <p class="lp-kicker">පන්ති මොඩියුල</p>
             <h2 id="modules-heading" class="lp-title">
-              Structured Lessons for Every Unit
+              සෑම විෂය ඒකකයක්ම ක්‍රමවත්ව ඉගෙන ගන්න
             </h2>
             <p class="lp-subtitle">
-              Watch recorded explanations, download concise study notes, and revise each syllabus unit at your own pace.
+              පටිගත කළ පැහැදිලි කිරීම් නරඹමින්, කෙටි සටහන් බාගත කරමින් ඔබේ වේගයෙන් පුනරීක්ෂණය කරන්න.
             </p>
           </div>
 
@@ -359,32 +563,32 @@
             <article class="module-card scroll-reveal">
               <div class="module-thumb" aria-hidden="true">
                 <svg viewBox="0 0 400 225" xmlns="http://www.w3.org/2000/svg">
-                  <rect width="400" height="225" fill="#0B1F3F" />
-                  <circle cx="340" cy="40" r="78" fill="#1E7A55" opacity="0.55" />
-                  <circle cx="70" cy="195" r="64" fill="#FFC907" opacity="0.18" />
-                  <rect x="38" y="42" width="160" height="14" rx="7" fill="#FFC907" />
-                  <rect x="38" y="70" width="220" height="10" rx="5" fill="#FFFFFF" opacity="0.22" />
-                  <rect x="38" y="90" width="175" height="10" rx="5" fill="#FFFFFF" opacity="0.15" />
-                  <rect x="38" y="130" width="90" height="58" rx="10" fill="#0A8F5B" />
-                  <rect x="142" y="118" width="90" height="70" rx="10" fill="#8DC63F" opacity="0.9" />
-                  <rect x="246" y="100" width="90" height="88" rx="10" fill="#FFC907" />
+                  <rect width="400" height="225" fill="#1F3D2B" />
+                  <circle cx="340" cy="40" r="78" fill="#2F5A40" opacity="0.7" />
+                  <circle cx="70" cy="195" r="64" fill="#C9953A" opacity="0.18" />
+                  <rect x="38" y="42" width="160" height="14" rx="7" fill="#C9953A" />
+                  <rect x="38" y="70" width="220" height="10" rx="5" fill="#FBF7EC" opacity="0.22" />
+                  <rect x="38" y="90" width="175" height="10" rx="5" fill="#FBF7EC" opacity="0.15" />
+                  <rect x="38" y="130" width="90" height="58" rx="10" fill="#2F5A40" />
+                  <rect x="142" y="118" width="90" height="70" rx="10" fill="#5B7355" opacity="0.9" />
+                  <rect x="246" y="100" width="90" height="88" rx="10" fill="#C9953A" />
                 </svg>
               </div>
               <div class="module-body">
-                <p class="module-unit">Unit 01 · Foundations</p>
-                <h3 class="module-title">Core Principles &amp; Subject Foundations</h3>
+                <p class="module-unit">ඒකකය 01 · ව්‍යාකරණ</p>
+                <h3 class="module-title">සිංහල ව්‍යාකරණ හා භාෂා රීති</h3>
                 <p class="module-desc">
-                  Essential foundational theory, structured definitions, key frameworks, and topic-by-topic concept breakdowns.
+                  අක්ෂර වින්‍යාසය, සන්ධි, සමාස, ප්‍රත්‍ය සහ වාක්‍ය රීති නිවැරදි උදාහරණ සහිතව මූලික පදනමේ සිට ඉගැන්වේ.
                 </p>
                 <div class="module-footer">
-                  <span class="module-meta">12 Video Lessons</span>
+                  <span class="module-meta">වීඩියෝ පාඩම් 12</span>
                   <a
                     href="./portal/index.html?section=modules"
                     class="lp-btn-card"
                     data-portal-action="modules"
                     data-section-portal="classModules"
                   >
-                    View
+                    බලන්න
                   </a>
                 </div>
               </div>
@@ -394,34 +598,34 @@
             <article class="module-card scroll-reveal">
               <div class="module-thumb" aria-hidden="true">
                 <svg viewBox="0 0 400 225" xmlns="http://www.w3.org/2000/svg">
-                  <rect width="400" height="225" fill="#1E7A55" />
-                  <circle cx="330" cy="180" r="90" fill="#0B1F3F" opacity="0.35" />
-                  <rect x="155" y="34" width="90" height="36" rx="10" fill="#FFC907" />
-                  <line x1="200" y1="70" x2="200" y2="96" stroke="#FFF9DB" stroke-width="3" />
-                  <line x1="95" y1="96" x2="305" y2="96" stroke="#FFF9DB" stroke-width="3" />
-                  <line x1="95" y1="96" x2="95" y2="118" stroke="#FFF9DB" stroke-width="3" />
-                  <line x1="200" y1="96" x2="200" y2="118" stroke="#FFF9DB" stroke-width="3" />
-                  <line x1="305" y1="96" x2="305" y2="118" stroke="#FFF9DB" stroke-width="3" />
-                  <rect x="52" y="118" width="86" height="44" rx="10" fill="#FFF9DB" />
-                  <rect x="157" y="118" width="86" height="44" rx="10" fill="#8DC63F" />
-                  <rect x="262" y="118" width="86" height="44" rx="10" fill="#FFF9DB" />
+                  <rect width="400" height="225" fill="#2F5A40" />
+                  <circle cx="330" cy="180" r="90" fill="#1F3D2B" opacity="0.45" />
+                  <rect x="155" y="34" width="90" height="36" rx="10" fill="#C9953A" />
+                  <line x1="200" y1="70" x2="200" y2="96" stroke="#FBF7EC" stroke-width="3" />
+                  <line x1="95" y1="96" x2="305" y2="96" stroke="#FBF7EC" stroke-width="3" />
+                  <line x1="95" y1="96" x2="95" y2="118" stroke="#FBF7EC" stroke-width="3" />
+                  <line x1="200" y1="96" x2="200" y2="118" stroke="#FBF7EC" stroke-width="3" />
+                  <line x1="305" y1="96" x2="305" y2="118" stroke="#FBF7EC" stroke-width="3" />
+                  <rect x="52" y="118" width="86" height="44" rx="10" fill="#FBF7EC" />
+                  <rect x="157" y="118" width="86" height="44" rx="10" fill="#E4EBDD" />
+                  <rect x="262" y="118" width="86" height="44" rx="10" fill="#F1E2BE" />
                 </svg>
               </div>
               <div class="module-body">
-                <p class="module-unit">Unit 02 · Intermediate</p>
-                <h3 class="module-title">Applied Theory &amp; Case Analysis</h3>
+                <p class="module-unit">ඒකකය 02 · සාහිත්‍යය</p>
+                <h3 class="module-title">කාව්‍ය, නවකතා හා නාට්‍ය විචාර</h3>
                 <p class="module-desc">
-                  In-depth syllabus modules with guided worked examples, structured class tutes, and printable summary sheets.
+                  නිර්දිෂ්ට ගද්‍ය, පද්‍ය, නවකතා සහ නාට්‍ය කෘතිවල ගැඹුරු රසාස්වාදය සහ විභාග විචාර පිළිතුරු රටාවන්.
                 </p>
                 <div class="module-footer">
-                  <span class="module-meta">14 Video Lessons</span>
+                  <span class="module-meta">වීඩියෝ පාඩම් 14</span>
                   <a
                     href="./portal/index.html?section=modules"
                     class="lp-btn-card"
                     data-portal-action="modules"
                     data-section-portal="classModules"
                   >
-                    View
+                    බලන්න
                   </a>
                 </div>
               </div>
@@ -431,31 +635,31 @@
             <article class="module-card scroll-reveal">
               <div class="module-thumb" aria-hidden="true">
                 <svg viewBox="0 0 400 225" xmlns="http://www.w3.org/2000/svg">
-                  <rect width="400" height="225" fill="#0B6B63" />
-                  <circle cx="80" cy="50" r="70" fill="#FFC907" opacity="0.16" />
-                  <path d="M44 166 L120 124 L196 140 L276 82 L352 54" fill="none" stroke="#FFC907" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
-                  <circle cx="120" cy="124" r="8" fill="#FFF9DB" />
-                  <circle cx="196" cy="140" r="8" fill="#FFF9DB" />
-                  <circle cx="276" cy="82" r="8" fill="#FFF9DB" />
-                  <circle cx="352" cy="54" r="10" fill="#FFC907" />
-                  <rect x="44" y="182" width="308" height="8" rx="4" fill="#FFFFFF" opacity="0.2" />
+                  <rect width="400" height="225" fill="#1F3D2B" />
+                  <circle cx="80" cy="50" r="70" fill="#C9953A" opacity="0.16" />
+                  <path d="M44 166 L120 124 L196 140 L276 82 L352 54" fill="none" stroke="#C9953A" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+                  <circle cx="120" cy="124" r="8" fill="#FBF7EC" />
+                  <circle cx="196" cy="140" r="8" fill="#FBF7EC" />
+                  <circle cx="276" cy="82" r="8" fill="#FBF7EC" />
+                  <circle cx="352" cy="54" r="10" fill="#C9953A" />
+                  <rect x="44" y="182" width="308" height="8" rx="4" fill="#FBF7EC" opacity="0.2" />
                 </svg>
               </div>
               <div class="module-body">
-                <p class="module-unit">Unit 03 · Revision &amp; Papers</p>
-                <h3 class="module-title">Past Paper Discussions &amp; Exam Drills</h3>
+                <p class="module-unit">ඒකකය 03 · පුනරීක්ෂණ</p>
+                <h3 class="module-title">පසුගිය ප්‍රශ්න පත්‍ර හා රචනා පුහුණුව</h3>
                 <p class="module-desc">
-                  Focused examination preparation with marking scheme walkthroughs, timing drills, and worked paper examples.
+                  ලකුණු දීමේ පටිපාටියට අනුකූලව රචනා, සාරාංශකරණය සහ පසුගිය විභාග ප්‍රශ්න පත්‍ර පියවරෙන් පියවර සාකච්ඡාව.
                 </p>
                 <div class="module-footer">
-                  <span class="module-meta">16 Video Lessons</span>
+                  <span class="module-meta">වීඩියෝ පාඩම් 16</span>
                   <a
                     href="./portal/index.html?section=modules"
                     class="lp-btn-card"
                     data-portal-action="modules"
                     data-section-portal="classModules"
                   >
-                    View
+                    බලන්න
                   </a>
                 </div>
               </div>
@@ -469,7 +673,7 @@
               data-portal-action="modules"
               data-section-portal="classModules"
             >
-              See all Class Modules
+              සියලුම පන්ති මොඩියුල බලන්න
             </a>
           </div>
         </div>
@@ -479,14 +683,18 @@
            4. Online Exams Preview (White)
            ================================================================ -->
       <section id="exams-preview" class="lp-section lp-section--white" aria-labelledby="exams-heading">
+        <span class="section-deco-letter section-deco-letter--br" aria-hidden="true">ආ</span>
+        <svg class="section-deco section-deco--tr" width="52" height="52" viewBox="0 0 56 56" fill="none" stroke="#C9953A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M28 6 L32 21 L47 16 L36 27 L49 36 L33 35 L28 50 L23 35 L7 36 L20 27 L9 16 L24 21 Z" />
+        </svg>
         <div class="container">
           <div class="lp-section-header scroll-reveal">
-            <p class="lp-kicker">Online Exams</p>
+            <p class="lp-kicker">මාර්ගගත විභාග</p>
             <h2 id="exams-heading" class="lp-title lp-title--green">
-              Timed Practice &amp; Assessments
+              කාල සීමා පුහුණුව හා ඇගයීම්
             </h2>
             <p class="lp-subtitle">
-              Build speed and accuracy with timed MCQ quizzes, structured paper drills, and instant score analysis inside your portal.
+              සතිපතා බහුවරණ ප්‍රශ්න පත්‍ර, ව්‍යුහගත පුහුණු පත්‍ර සහ ක්ෂණික ලකුණු විශ්ලේෂණය සමඟ විභාග වේගය හා නිවැරදි බව දියුණු කරගන්න.
             </p>
           </div>
 
@@ -501,28 +709,28 @@
                     <path d="m9 15 2 2 4-4" />
                   </svg>
                 </div>
-                <span class="exam-status exam-status--open">Open Now</span>
+                <span class="exam-status exam-status--open">දැන් විවෘතයි</span>
               </div>
-              <h3 class="exam-title">Unit 01 — Weekly MCQ Paper 01</h3>
+              <h3 class="exam-title">ඒකකය 01 — සතිපතා බහුවරණ පත්‍රය 01</h3>
               <ul class="exam-specs">
                 <li class="exam-spec">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-                  <span>45 Mins</span>
+                  <span>මිනිත්තු 45</span>
                 </li>
                 <li class="exam-spec">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                  <span>40 Questions</span>
+                  <span>ප්‍රශ්න 40</span>
                 </li>
               </ul>
               <div class="exam-footer">
-                <span class="exam-type-label">Timed MCQ</span>
+                <span class="exam-type-label">කාල සීමා බහුවරණ</span>
                 <a
                   href="./portal/index.html?section=exams"
                   class="lp-btn-card lp-btn-card--navy"
                   data-portal-action="exams"
                   data-section-portal="onlineExams"
                 >
-                  Start
+                  අරඹන්න
                 </a>
               </div>
             </article>
@@ -537,28 +745,28 @@
                     <path d="m9 15 2 2 4-4" />
                   </svg>
                 </div>
-                <span class="exam-status exam-status--practice">Practice Mode</span>
+                <span class="exam-status exam-status--practice">පුහුණු මාදිලිය</span>
               </div>
-              <h3 class="exam-title">Unit 02 — Topic Assessment Paper</h3>
+              <h3 class="exam-title">ඒකකය 02 — විෂය ඒකක ඇගයීම් පත්‍රය</h3>
               <ul class="exam-specs">
                 <li class="exam-spec">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-                  <span>60 Mins</span>
+                  <span>මිනිත්තු 60</span>
                 </li>
                 <li class="exam-spec">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                  <span>50 Questions</span>
+                  <span>ප්‍රශ්න 50</span>
                 </li>
               </ul>
               <div class="exam-footer">
-                <span class="exam-type-label">Instant Grading</span>
+                <span class="exam-type-label">ක්ෂණික ලකුණු</span>
                 <a
                   href="./portal/index.html?section=exams"
                   class="lp-btn-card lp-btn-card--navy"
                   data-portal-action="exams"
                   data-section-portal="onlineExams"
                 >
-                  Start
+                  අරඹන්න
                 </a>
               </div>
             </article>
@@ -573,28 +781,28 @@
                     <path d="m9 15 2 2 4-4" />
                   </svg>
                 </div>
-                <span class="exam-status exam-status--scheduled">Structured Paper</span>
+                <span class="exam-status exam-status--scheduled">ආදර්ශ පත්‍රය</span>
               </div>
-              <h3 class="exam-title">Full Syllabus — Mock Exam Paper</h3>
+              <h3 class="exam-title">සම්පූර්ණ විෂය නිර්දේශ ආදර්ශ පත්‍රය</h3>
               <ul class="exam-specs">
                 <li class="exam-spec">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
-                  <span>90 Mins</span>
+                  <span>මිනිත්තු 90</span>
                 </li>
                 <li class="exam-spec">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
-                  <span>30 Questions</span>
+                  <span>ප්‍රශ්න 30</span>
                 </li>
               </ul>
               <div class="exam-footer">
-                <span class="exam-type-label">PDF + Review</span>
+                <span class="exam-type-label">PDF + විවරණ</span>
                 <a
                   href="./portal/index.html?section=exams"
                   class="lp-btn-card lp-btn-card--navy"
                   data-portal-action="exams"
                   data-section-portal="onlineExams"
                 >
-                  Start
+                  අරඹන්න
                 </a>
               </div>
             </article>
@@ -607,7 +815,7 @@
               data-portal-action="exams"
               data-section-portal="onlineExams"
             >
-              See all Online Exams
+              සියලුම මාර්ගගත විභාග බලන්න
             </a>
           </div>
         </div>
@@ -618,14 +826,20 @@
            ================================================================ -->
       <section id="why-us" class="lp-section lp-section--cream" aria-labelledby="why-heading">
         <div class="lp-pattern" aria-hidden="true"></div>
+        <svg class="section-deco section-deco--tr" width="46" height="54" viewBox="0 0 56 64" fill="none" stroke="#5B7355" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M28 14 C19 14 13 21 13 29 C13 35 17 39 20 43 L22 50 L34 50 L36 43 C39 39 43 35 43 29 C43 21 37 14 28 14 Z" />
+          <line x1="23" y1="54" x2="33" y2="54" />
+          <line x1="25" y1="58" x2="31" y2="58" />
+          <line x1="28" y1="5" x2="28" y2="9" />
+        </svg>
         <div class="container">
           <div class="lp-section-header scroll-reveal">
-            <p class="lp-kicker">Why Choose Us</p>
+            <p class="lp-kicker">අපගේ විශේෂත්වය</p>
             <h2 id="why-heading" class="lp-title">
-              Built for Consistent Exam Results
+              ස්ථාවර විභාග ප්‍රතිඵල උදෙසාම නිමැවුණු වැඩපිළිවෙළ
             </h2>
             <p class="lp-subtitle">
-              Every tool you need to understand concepts deeply, practice regularly, and stay on top of your syllabus.
+              සිංහල සිද්ධාන්ත ගැඹුරින් අවබෝධ කරගැනීමටත්, නිතිපතා පුහුණු වීමටත් අවශ්‍ය සියලු පහසුකම් එකම තැනකින්.
             </p>
           </div>
 
@@ -634,9 +848,9 @@
               <div class="why-icon" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></svg>
               </div>
-              <h3 class="why-title">Full Syllabus Coverage</h3>
+              <h3 class="why-title">සම්පූර්ණ විෂය නිර්දේශ ආවරණය</h3>
               <p class="why-desc">
-                Complete topic-by-topic lessons taught clearly from core definitions through to exam essay application.
+                ව්‍යාකරණ මූලධර්මවල සිට රචනා හා සාහිත්‍ය විචාර දක්වා සෑම පාඩමක්ම පැහැදිලිව ආවරණය කෙරේ.
               </p>
             </article>
 
@@ -644,9 +858,9 @@
               <div class="why-icon" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="14" y2="17" /></svg>
               </div>
-              <h3 class="why-title">Weekly Practice Papers</h3>
+              <h3 class="why-title">සතිපතා පුහුණු ප්‍රශ්න පත්‍ර</h3>
               <p class="why-desc">
-                Regular timed MCQ and structured paper drills designed to sharpen time management under exam conditions.
+                විභාග කාල කළමනාකරණය දියුණු කරන නියමිත කාල සීමාවට අදාළ බහුවරණ හා ව්‍යුහගත ප්‍රශ්න පත්‍ර.
               </p>
             </article>
 
@@ -654,9 +868,9 @@
               <div class="why-icon" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
               </div>
-              <h3 class="why-title">Instant Results &amp; Marks</h3>
+              <h3 class="why-title">ක්ෂණික ප්‍රතිඵල හා විවරණ</h3>
               <p class="why-desc">
-                Receive automated MCQ scores and clear answer explanations immediately after completing each online paper.
+                මාර්ගගත ප්‍රශ්න පත්‍ර අවසන් කළ වහාම ස්වයංක්‍රීයව ලකුණු සහ නිවැරදි පිළිතුරු විවරණ ලබාගන්න.
               </p>
             </article>
 
@@ -664,9 +878,9 @@
               <div class="why-icon" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="4" /><polygon points="10 8.5 16 12 10 15.5 10 8.5" fill="currentColor" stroke="none" /></svg>
               </div>
-              <h3 class="why-title">Recorded Lessons</h3>
+              <h3 class="why-title">පටිගත කළ පාඩම් මාලා</h3>
               <p class="why-desc">
-                Missed a live session or revising a difficult unit? Replay organized lesson recordings anytime you need.
+                මඟහැරුණු සජීවී පන්ති හෝ අපහසු ඒකක ඕනෑම වේලාවක නැවත නරඹා සම්පූර්ණ කරගත හැකිය.
               </p>
             </article>
 
@@ -674,9 +888,9 @@
               <div class="why-icon" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
               </div>
-              <h3 class="why-title">Student Progress Tracking</h3>
+              <h3 class="why-title">ප්‍රගති නිරීක්ෂණය</h3>
               <p class="why-desc">
-                Follow your attendance history, paper marks, and downloaded notes in one clear student portal dashboard.
+                ඔබේ පැමිණීම, විභාග ලකුණු සහ දිස්ත්‍රික් ශ්‍රේණිගත කිරීම් ශිෂ්‍ය ද්වාරය තුළින් පැහැදිලිව බලාගන්න.
               </p>
             </article>
 
@@ -684,9 +898,9 @@
               <div class="why-icon" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
               </div>
-              <h3 class="why-title">WhatsApp Support</h3>
+              <h3 class="why-title">WhatsApp මඟපෙන්වීම</h3>
               <p class="why-desc">
-                Quick guidance for lesson questions, class schedules, and paper clarifications directly via WhatsApp.
+                පාඩම් ගැටලු, පන්ති කාලසටහන් සහ ප්‍රශ්න පත්‍ර පිළිබඳ ඉක්මන් සහාය WhatsApp හරහා ලබාගන්න.
               </p>
             </article>
           </div>
@@ -699,12 +913,12 @@
       <section id="how-it-works" class="lp-section lp-section--white" aria-labelledby="how-heading">
         <div class="container">
           <div class="lp-section-header scroll-reveal">
-            <p class="lp-kicker">How It Works</p>
+            <p class="lp-kicker">ක්‍රියාකරන ආකාරය</p>
             <h2 id="how-heading" class="lp-title lp-title--green">
-              Start Learning in Four Simple Steps
+              සරල පියවර හතරකින් ඉගෙනුම අරඹන්න
             </h2>
             <p class="lp-subtitle">
-              Join classes smoothly and access your class modules and exams from phone or computer.
+              දුරකථනයෙන් හෝ පරිගණකයෙන් පහසුවෙන් සම්බන්ධ වී ඔබේ පන්ති මොඩියුල හා විභාග වෙත පිවිසෙන්න.
             </p>
           </div>
 
@@ -712,9 +926,9 @@
             <div class="step-card scroll-reveal">
               <div class="step-number">1</div>
               <div>
-                <h3 class="step-title">Register</h3>
+                <h3 class="step-title">ලියාපදිංචි වන්න</h3>
                 <p class="step-desc">
-                  Submit your enrolment details or message us on WhatsApp to activate your student account.
+                  ලියාපදිංචි තොරතුරු යොමු කර හෝ WhatsApp පණිවිඩයක් එවා ඔබේ ශිෂ්‍ය ගිණුම සක්‍රිය කරගන්න.
                 </p>
               </div>
             </div>
@@ -722,9 +936,9 @@
             <div class="step-card scroll-reveal">
               <div class="step-number">2</div>
               <div>
-                <h3 class="step-title">Join Classes</h3>
+                <h3 class="step-title">පන්තිවලට එක්වන්න</h3>
                 <p class="step-desc">
-                  Attend live sessions or watch organized module recordings inside the portal.
+                  සජීවී පන්තිවලට සහභාගී වන්න; නැතහොත් ශිෂ්‍ය ද්වාරයේ පටිගත කළ පාඩම් නරඹන්න.
                 </p>
               </div>
             </div>
@@ -732,9 +946,9 @@
             <div class="step-card scroll-reveal">
               <div class="step-number">3</div>
               <div>
-                <h3 class="step-title">Do Online Exams</h3>
+                <h3 class="step-title">මාර්ගගත විභාග ලියන්න</h3>
                 <p class="step-desc">
-                  Attempt weekly timed MCQ and structured assessments directly in your browser.
+                  සතිපතා කාල සීමාවට යටත් බහුවරණ හා ව්‍යුහගත ප්‍රශ්න පත්‍ර සඳහා මාර්ගගතව පෙනී සිටින්න.
                 </p>
               </div>
             </div>
@@ -742,9 +956,9 @@
             <div class="step-card scroll-reveal">
               <div class="step-number">4</div>
               <div>
-                <h3 class="step-title">Track Your Progress</h3>
+                <h3 class="step-title">ප්‍රගතිය නිරීක්ෂණය කරන්න</h3>
                 <p class="step-desc">
-                  Review instant marks, attendance logs, and downloadable study notes to keep improving.
+                  ක්ෂණික ලකුණු, පැමිණීමේ වාර්තා සහ බාගත කළ හැකි සටහන් සමඟ ඔබේ දියුණුව පරීක්ෂා කරන්න.
                 </p>
               </div>
             </div>
@@ -755,34 +969,41 @@
       <!-- ================================================================
            7. Stats Strip (Deep Green Contrast Section)
            ================================================================ -->
-      <section id="stats" class="lp-section lp-section--deep-green stats-section" aria-label="Platform Statistics">
+      <section id="stats" class="lp-section lp-section--deep-green stats-section" aria-label="පන්ති සංඛ්‍යාලේඛන">
         <div class="container">
           <div class="stats-grid">
             <div class="stat-item scroll-reveal">
               <p id="stat-students" class="stat-value">1,200+</p>
-              <p class="stat-label">Registered Students</p>
+              <p class="stat-label">ලියාපදිංචි සිසුන්</p>
             </div>
             <div class="stat-item scroll-reveal">
               <p id="stat-lessons" class="stat-value">85+</p>
-              <p class="stat-label">Recorded Lessons</p>
+              <p class="stat-label">පටිගත කළ පාඩම්</p>
             </div>
             <div class="stat-item scroll-reveal">
               <p id="stat-exams" class="stat-value">40+</p>
-              <p class="stat-label">Online Exams</p>
+              <p class="stat-label">මාර්ගගත විභාග</p>
             </div>
             <div class="stat-item scroll-reveal">
               <p id="stat-papers" class="stat-value">120+</p>
-              <p class="stat-label">Practice Papers</p>
+              <p class="stat-label">පුහුණු ප්‍රශ්න පත්‍ර</p>
             </div>
           </div>
         </div>
       </section>
 
       <!-- ================================================================
-           8. Student Results & Testimonials (Soft Cream + Pattern)
+           8. Student Results & Testimonials (Hidden until real student stories are supplied)
            ================================================================ -->
-      <section id="results" class="lp-section lp-section--cream" aria-labelledby="results-heading">
+      <section id="results" class="lp-section lp-section--cream" aria-labelledby="results-heading" hidden style="display:none">
         <div class="lp-pattern" aria-hidden="true"></div>
+        <span class="section-deco-letter section-deco-letter--bl" aria-hidden="true">ඇ</span>
+        <svg class="section-deco section-deco--br" width="104" height="50" viewBox="0 0 120 56" fill="none" stroke="#C9953A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 34 Q60 30 106 34 Q112 39 106 44 Q60 40 14 44 Q8 39 14 34 Z" />
+          <path d="M12 22 Q60 18 108 22 Q114 28 108 33 Q60 29 12 33 Q6 28 12 22 Z" fill="rgba(251, 247, 236, 0.65)" />
+          <circle cx="36" cy="27" r="2.2" />
+          <circle cx="84" cy="27" r="2.2" />
+        </svg>
         <div class="container">
           <div class="lp-section-header scroll-reveal">
             <p class="lp-kicker">Student Feedback</p>
@@ -856,12 +1077,12 @@
       <section id="faq" class="lp-section lp-section--white" aria-labelledby="faq-heading">
         <div class="container">
           <div class="lp-section-header scroll-reveal">
-            <p class="lp-kicker">Common Questions</p>
+            <p class="lp-kicker">නිතර අසන ප්‍රශ්න</p>
             <h2 id="faq-heading" class="lp-title lp-title--green">
-              Frequently Asked Questions
+              සිසුන් නිතර විමසන ගැටලු සහ පිළිතුරු
             </h2>
             <p class="lp-subtitle">
-              Everything you need to know about registering, joining classes, taking online exams, and accessing recordings.
+              ලියාපදිංචි වීම, පන්තිවලට සම්බන්ධ වීම, මාර්ගගත විභාග සහ පටිගත කළ පාඩම් පිළිබඳ ඔබ දැනගත යුතු සියලු විස්තර.
             </p>
           </div>
 
@@ -873,7 +1094,7 @@
                 aria-expanded="true"
                 aria-controls="faq-panel-1"
               >
-                <span>How do I register for classes?</span>
+                <span>පන්ති සඳහා ලියාපදිංචි වන්නේ කෙසේද?</span>
                 <span class="faq-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </span>
@@ -881,7 +1102,7 @@
               <div id="faq-panel-1" class="faq-panel">
                 <div class="faq-panel-inner">
                   <p class="faq-answer">
-                    Click the &ldquo;Enrol Now&rdquo; button or message us directly on WhatsApp. Once your details are confirmed, you will receive login credentials for the student portal.
+                    &ldquo;සම්බන්ධ වන්න&rdquo; බොත්තම ඔස්සේ හෝ 071 9548 350 WhatsApp අංකයට පණිවිඩයක් යොමු කර ලියාපදිංචි විය හැකිය. තොරතුරු තහවුරු කිරීමෙන් පසු ශිෂ්‍ය ද්වාරයේ පිවිසුම් විස්තර ඔබට ලැබේ.
                   </p>
                 </div>
               </div>
@@ -894,7 +1115,7 @@
                 aria-expanded="false"
                 aria-controls="faq-panel-2"
               >
-                <span>How do the online exams work?</span>
+                <span>මාර්ගගත විභාග ක්‍රියාත්මක වන්නේ කෙසේද?</span>
                 <span class="faq-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </span>
@@ -902,7 +1123,7 @@
               <div id="faq-panel-2" class="faq-panel">
                 <div class="faq-panel-inner">
                   <p class="faq-answer">
-                    Sign in to the Student Portal and open the Online Exams section. Timed MCQ papers grade automatically upon submission, and structured PDF papers can be completed within the set timer.
+                    ශිෂ්‍ය ද්වාරයට පිවිස &ldquo;මාර්ගගත විභාග&rdquo; අංශය තෝරන්න. කාල සීමාවට යටත් බහුවරණ ප්‍රශ්න පත්‍ර ස්වයංක්‍රීයව ලකුණු ගණනය කෙරෙන අතර, PDF ප්‍රශ්න පත්‍රද නියමිත කාලය තුළ සම්පූර්ණ කළ හැකිය.
                   </p>
                 </div>
               </div>
@@ -915,7 +1136,7 @@
                 aria-expanded="false"
                 aria-controls="faq-panel-3"
               >
-                <span>How can I get missed class recordings?</span>
+                <span>මඟහැරුණු පන්තිවල පටිගත කිරීම් ලබාගත හැකිද?</span>
                 <span class="faq-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </span>
@@ -923,7 +1144,7 @@
               <div id="faq-panel-3" class="faq-panel">
                 <div class="faq-panel-inner">
                   <p class="faq-answer">
-                    Every completed session is uploaded under Class Modules inside your portal, organized by unit and topic so you can rewatch anytime.
+                    ඔව්. පැවැත්වෙන සෑම පන්තියකම පටිගත කිරීම ඒකක හා මාතෘකා අනුව පෙළගස්වා ඔබේ ශිෂ්‍ය ද්වාරයේ &ldquo;පන්ති මොඩියුල&rdquo; යටතේ එක් කෙරේ.
                   </p>
                 </div>
               </div>
@@ -936,7 +1157,7 @@
                 aria-expanded="false"
                 aria-controls="faq-panel-4"
               >
-                <span>How do I pay monthly class fees?</span>
+                <span>මාසික පන්ති ගාස්තු ගෙවන්නේ කෙසේද?</span>
                 <span class="faq-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </span>
@@ -944,7 +1165,7 @@
               <div id="faq-panel-4" class="faq-panel">
                 <div class="faq-panel-inner">
                   <p class="faq-answer">
-                    Class fees can be settled via bank transfer or online deposit. Simply upload or send your payment slip via WhatsApp to unlock the new month&rsquo;s modules and exams.
+                    බැංකු තැන්පතු හෝ මාර්ගගත මුදල් හුවමාරු මගින් ගෙවීම් සිදු කළ හැකිය. රිසිට්පත ශිෂ්‍ය ද්වාරයට උඩුගත කිරීමෙන් හෝ WhatsApp හරහා යොමු කිරීමෙන් නව මාසයේ පාඩම් හා විභාග විවෘත කෙරේ.
                   </p>
                 </div>
               </div>
@@ -957,7 +1178,7 @@
                 aria-expanded="false"
                 aria-controls="faq-panel-5"
               >
-                <span>Can I use the portal on my mobile phone?</span>
+                <span>ජංගම දුරකථනයෙන් ශිෂ්‍ය ද්වාරය භාවිත කළ හැකිද?</span>
                 <span class="faq-icon" aria-hidden="true">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </span>
@@ -965,7 +1186,7 @@
               <div id="faq-panel-5" class="faq-panel">
                 <div class="faq-panel-inner">
                   <p class="faq-answer">
-                    Yes. Both the landing website and the online examination portal work smoothly on mobile phones, tablets, and desktop browsers.
+                    ඔව්. මුල් පිටුව මෙන්ම මාර්ගගත විභාග ද්වාරයද ජංගම දුරකථන, ටැබ්ලට් සහ පරිගණක සඳහා සුමටව ක්‍රියාත්මක වේ.
                   </p>
                 </div>
               </div>
@@ -975,27 +1196,27 @@
       </section>
 
       <!-- ================================================================
-           10. Final Call to Action (Cream + Faint Green B & S Letters)
+           10. Final Call to Action (Cream + Faint Green Sinhala Letters)
            ================================================================ -->
       <section id="enrol-cta" class="cta-banner" aria-labelledby="cta-heading">
         <div class="lp-pattern" aria-hidden="true"></div>
         <div class="cta-bg-letters" aria-hidden="true">
-          <span class="cta-bg-letter">E</span>
-          <span class="cta-bg-letter">P</span>
+          <span class="cta-bg-letter">අ</span>
+          <span class="cta-bg-letter">ආ</span>
         </div>
 
         <div class="container">
           <div class="cta-content scroll-reveal">
-            <h2 id="cta-heading" class="cta-heading">Start learning today</h2>
+            <h2 id="cta-heading" class="cta-heading">අදම ඉගෙනුම අරඹන්න</h2>
             <p class="cta-text">
-              Join our online classes for complete unit modules, weekly timed online exams, and personal progress tracking.
+              සම්පූර්ණ විෂය මොඩියුල, සතිපතා කාල සීමා මාර්ගගත විභාග සහ පෞද්ගලික ප්‍රගති නිරීක්ෂණය සමඟ අපගේ පන්තිවලට එක්වන්න.
             </p>
             <div class="cta-actions">
               <a href="#enrol" class="btn-enrol" data-link="enrol">
-                Enrol Now
+                සම්බන්ධ වන්න
               </a>
               <a
-                href="https://wa.me/94700000000"
+                href="https://wa.me/94719548350"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn-whatsapp-cta"
@@ -1004,7 +1225,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.6 5.95L0 24l6.32-1.66a11.87 11.87 0 0 0 5.74 1.46h.01c6.55 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.42zM12.07 21.78h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.25c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.9 7c0 5.45-4.44 9.87-9.89 9.87zm5.42-7.4c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z" />
                 </svg>
-                <span>WhatsApp Us</span>
+                <span>WhatsApp පණිවිඩයක් යවන්න</span>
               </a>
             </div>
           </div>
@@ -1019,38 +1240,42 @@
       <div class="container">
         <div class="footer-grid">
           <div>
-            <h2 class="footer-brand-title">Exam Portal</h2>
-            <p class="footer-brand-sub">Academic &amp; Examination Platform</p>
+            <h2 class="footer-brand-title">සලිදු මදුක්‍රිශාන්</h2>
+            <p class="footer-brand-sub">උසස් පෙළ සිංහල සිද්ධාන්ත</p>
             <p class="footer-about">
-              Structured class modules, timed online examinations, and personalized student progress tracking.
+              දිස්ත්‍රික්කයම එක ම තැනක ප්‍රතිඵල අහස අපි — පරපුරක් එතෙර කළ විශ්වාසය.
             </p>
             <div class="footer-socials">
               <a
-                href="https://facebook.com/"
+                href=""
                 target="_blank"
                 rel="noopener noreferrer"
                 class="social-link"
                 aria-label="Facebook"
                 data-social="facebook"
+                hidden
+                style="display:none"
               >
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
                 </svg>
               </a>
               <a
-                href="https://youtube.com/"
+                href=""
                 target="_blank"
                 rel="noopener noreferrer"
                 class="social-link"
                 aria-label="YouTube"
                 data-social="youtube"
+                hidden
+                style="display:none"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z" />
                 </svg>
               </a>
               <a
-                href="https://wa.me/94700000000"
+                href="https://wa.me/94719548350"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="social-link"
@@ -1065,17 +1290,17 @@
           </div>
 
           <div>
-            <h3 class="footer-col-title">Quick Links</h3>
+            <h3 class="footer-col-title">ඉක්මන් සබැඳි</h3>
             <ul class="footer-links">
-              <li><a href="#home">Home</a></li>
-              <li><a href="#about">About</a></li>
+              <li><a href="#home">මුල් පිටුව</a></li>
+              <li><a href="#about">ගුරුවරයා</a></li>
               <li>
                 <a
                   href="./portal/index.html?section=modules"
                   data-portal-action="modules"
                   data-section-portal="classModules"
                 >
-                  Class Modules
+                  පන්ති මොඩියුල
                 </a>
               </li>
               <li>
@@ -1084,44 +1309,44 @@
                   data-portal-action="exams"
                   data-section-portal="onlineExams"
                 >
-                  Online Exams
+                  මාර්ගගත විභාග
                 </a>
               </li>
-              <li><a href="#contact">Contact</a></li>
+              <li><a href="#contact">සම්බන්ධ වන්න</a></li>
               <li>
                 <a
                   href="./portal/index.html"
                   data-portal-action="signin"
                   data-section-portal="signIn"
                 >
-                  Sign In
+                  පිවිසෙන්න
                 </a>
               </li>
             </ul>
           </div>
 
           <div>
-            <h3 class="footer-col-title">Contact Info</h3>
+            <h3 class="footer-col-title">සම්බන්ධ වීමේ තොරතුරු</h3>
             <ul class="footer-contact-list">
               <li class="footer-contact-item">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
-                <span data-contact="phone">+94 70 000 0000</span>
+                <span data-contact="phone">071 9548 350</span>
               </li>
-              <li class="footer-contact-item">
+              <li class="footer-contact-item" hidden style="display:none">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" /></svg>
-                <span data-contact="email">contact@example.com</span>
+                <span data-contact="email"></span>
               </li>
               <li class="footer-contact-item">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
-                <span data-contact="location">Islandwide Online Classes &amp; Study Support</span>
+                <span data-contact="location">ගුරුමණ්ඩල · Znergy · දිවයින පුරා මාර්ගගත පන්ති</span>
               </li>
             </ul>
           </div>
         </div>
 
         <div class="footer-bottom">
-          <span>&copy; Exam Portal. All rights reserved.</span>
-          <span>Master Your Exam with Expert Guidance</span>
+          <span>&copy; සලිදු මදුක්‍රිශාන්. සියලුම හිමිකම් ඇවිරිණි.</span>
+          <span>පරපුරක් එතෙර කළ විශ්වාසය</span>
         </div>
       </div>
     </footer>
@@ -1132,20 +1357,20 @@
         type="button"
         id="back-to-top-btn"
         class="back-to-top"
-        aria-label="Back to top"
-        title="Back to top"
+        aria-label="ඉහළට යන්න"
+        title="ඉහළට යන්න"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="18 15 12 9 6 15" />
         </svg>
       </button>
       <a
-        href="https://wa.me/94700000000"
+        href="https://wa.me/94719548350"
         target="_blank"
         rel="noopener noreferrer"
         class="floating-whatsapp"
-        aria-label="Chat on WhatsApp"
-        title="Chat on WhatsApp"
+        aria-label="WhatsApp මගින් සම්බන්ධ වන්න"
+        title="WhatsApp මගින් සම්බන්ධ වන්න"
         data-whatsapp-link
       >
         <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1165,12 +1390,12 @@
     >
       <div class="info-modal">
         <div class="info-modal-header">
-          <h2 id="info-modal-title" class="info-modal-title">Information</h2>
+          <h2 id="info-modal-title" class="info-modal-title">තොරතුරු</h2>
           <button
             type="button"
             id="info-modal-close"
             class="info-modal-close"
-            aria-label="Close dialog"
+            aria-label="කවුළුව වසන්න"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -1182,7 +1407,8 @@
       </div>
     </div>
 
-    <!-- Separate Plain JS Controllers -->
+    <!-- Shared Site Config & Separate Plain JS Controllers -->
+    <script defer src="./assets/js/site-config.js"></script>
     <script defer src="./assets/js/frontpage.js"></script>
     <script defer src="./assets/js/sections.js"></script>
   </body>

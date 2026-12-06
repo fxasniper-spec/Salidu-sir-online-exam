@@ -1,5 +1,5 @@
 -- ============================================================================
--- DASUN KUMARA | BUSINESS STUDIES PORTAL — CONSOLIDATED IDEMPOTENT SQL FIX
+-- SALIDU MADUKRISHAN | A/L SINHALA PORTAL — CONSOLIDATED IDEMPOTENT SQL FIX
 -- Safe & Non-Destructive: Uses IF NOT EXISTS, ADD COLUMN IF NOT EXISTS,
 -- and CREATE OR REPLACE in exact dependency order.
 --

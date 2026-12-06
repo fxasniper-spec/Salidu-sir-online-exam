@@ -1,10 +1,10 @@
 -- ============================================================================
--- DASUN KUMARA / CLASSPRO — MULTI-BATCH + INSTITUTE EXAM TARGETING MIGRATION
+-- SALIDU MADUKRISHAN | SINHALA PORTAL — MULTI-BATCH + INSTITUTE EXAM TARGETING MIGRATION
 -- Safe & Non-Destructive: Additive only (IF NOT EXISTS / CREATE OR REPLACE).
 -- Supports:
 --   1. target_batches text[] on public.pdf_exams (matching public.papers)
 --   2. Year-wide tokens ("2028 A/L") AND compound Year + Institute tokens
---      ("2028 A/L - Sesenko", "2028 A/L - LLW") plus "All" / "All Years"
+--      ("2028 A/L - ගුරුමණ්ඩල", "2028 A/L - Znergy") plus "All" / "All Years"
 --   3. Updated get_student_bootstrap(), mcq_start_exam(), and pdfx_start_exam()
 --      so students only see and enter exams matching their Exam Year & Institute
 -- Run once in Supabase Dashboard -> SQL Editor.

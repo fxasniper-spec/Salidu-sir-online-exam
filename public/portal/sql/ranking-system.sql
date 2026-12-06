@@ -1,5 +1,5 @@
 -- ============================================================================
--- DASUN KUMARA / CLASSPRO — COMPLETE RANKING SYSTEM MIGRATION
+-- SALIDU MADUKRISHAN | SINHALA PORTAL — COMPLETE RANKING SYSTEM MIGRATION
 -- Safe & Non-Destructive: Additive only (IF NOT EXISTS / CREATE OR REPLACE).
 -- Supports:
 --   1. Single MCQ exams (public.results + public.papers)

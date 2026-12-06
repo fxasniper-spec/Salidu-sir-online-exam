@@ -1,22 +1,21 @@
 /**
- * Exam Portal — Landing Sections Config & Interactions
- * Edit placeholder stats, contact info, social links, module/exam previews,
- * testimonials, and FAQs right here in LANDING_CONFIG.
+ * සලිදු මදුක්‍රිශාන් — මුල් පිටු කොටස් සැකසුම් සහ අන්තර්ක්‍රියා
  */
 (function () {
   'use strict';
 
+  var shared = window.SITE_CONFIG || {};
   var LANDING_CONFIG = {
-    whatsappNumber: '94700000000', // Replace with your WhatsApp number (country code + number, no +)
-    whatsappMessage: 'Hello, I would like to enquire about upcoming classes and exams.',
+    whatsappNumber: shared.whatsappNumber || '94719548350',
+    whatsappMessage: 'ආයුබෝවන්, උසස් පෙළ සිංහල සිද්ධාන්ත පන්ති පිළිබඳ විමසීමට කැමැත්තෙමි.',
     contact: {
-      phone: '+94 70 000 0000',
-      email: 'contact@example.com',
-      location: 'Islandwide Online Classes & Study Support'
+      phone: shared.phone || '071 9548 350',
+      email: shared.email || '',
+      location: shared.location || 'ගුරුමණ්ඩල · Znergy · දිවයින පුරා මාර්ගගත පන්ති'
     },
     social: {
-      facebook: 'https://facebook.com/',
-      youtube: 'https://youtube.com/',
+      facebook: shared.facebookUrl || '',
+      youtube: shared.youtubeUrl || '',
       whatsapp: '' // Auto-filled from whatsappNumber if empty
     },
     links: {
@@ -26,12 +25,12 @@
       studentPortal: './portal/index.html?section=portal',
       enrol: '#enrol'
     },
-    // Editable placeholder counts for the Deep Green Stats Strip
+    // Editable counts for the Deep Green Stats Strip
     stats: [
-      { id: 'stat-students', target: 1200, suffix: '+', label: 'Registered Students' },
-      { id: 'stat-lessons', target: 85, suffix: '+', label: 'Recorded Lessons' },
-      { id: 'stat-exams', target: 40, suffix: '+', label: 'Online Exams' },
-      { id: 'stat-papers', target: 120, suffix: '+', label: 'Practice Papers' }
+      { id: 'stat-students', target: 1200, suffix: '+', label: 'ලියාපදිංචි සිසුන්' },
+      { id: 'stat-lessons', target: 85, suffix: '+', label: 'පටිගත කළ පාඩම්' },
+      { id: 'stat-exams', target: 40, suffix: '+', label: 'මාර්ගගත විභාග' },
+      { id: 'stat-papers', target: 120, suffix: '+', label: 'පුහුණු ප්‍රශ්න පත්‍ර' }
     ]
   };
 
@@ -55,16 +54,49 @@
     if (phoneEl) phoneEl.textContent = LANDING_CONFIG.contact.phone;
 
     var emailEl = document.querySelector('[data-contact="email"]');
-    if (emailEl) emailEl.textContent = LANDING_CONFIG.contact.email;
+    if (emailEl) {
+      var emailRow = emailEl.closest('.footer-contact-item');
+      if (LANDING_CONFIG.contact.email) {
+        emailEl.textContent = LANDING_CONFIG.contact.email;
+        if (emailRow) {
+          emailRow.hidden = false;
+          emailRow.style.display = '';
+        }
+      } else {
+        emailEl.textContent = '';
+        if (emailRow) {
+          emailRow.hidden = true;
+          emailRow.style.display = 'none';
+        }
+      }
+    }
 
     var locEl = document.querySelector('[data-contact="location"]');
     if (locEl) locEl.textContent = LANDING_CONFIG.contact.location;
 
     var fbEl = document.querySelector('[data-social="facebook"]');
-    if (fbEl) fbEl.setAttribute('href', LANDING_CONFIG.social.facebook);
+    if (fbEl) {
+      if (LANDING_CONFIG.social.facebook) {
+        fbEl.setAttribute('href', LANDING_CONFIG.social.facebook);
+        fbEl.hidden = false;
+        fbEl.style.display = '';
+      } else {
+        fbEl.hidden = true;
+        fbEl.style.display = 'none';
+      }
+    }
 
     var ytEl = document.querySelector('[data-social="youtube"]');
-    if (ytEl) ytEl.setAttribute('href', LANDING_CONFIG.social.youtube);
+    if (ytEl) {
+      if (LANDING_CONFIG.social.youtube) {
+        ytEl.setAttribute('href', LANDING_CONFIG.social.youtube);
+        ytEl.hidden = false;
+        ytEl.style.display = '';
+      } else {
+        ytEl.hidden = true;
+        ytEl.style.display = 'none';
+      }
+    }
 
     // Sync portal buttons in new sections with existing portal navigation
     document.querySelectorAll('[data-section-portal]').forEach(function (el) {

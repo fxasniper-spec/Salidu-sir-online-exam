@@ -1,5 +1,5 @@
 /* =====================================================================
-   EXAM PORTAL — COMPLETE RANKING SYSTEM
+   SALIDU MADUKRISHAN — COMPLETE RANKING SYSTEM
    Supports:
    1. Single-exam rankings for BOTH MCQ (papers/results) & PDF (pdf_exams/pdf_attempts)
    2. Combined Ranking Groups across multiple sittings & mixed exam types
@@ -376,7 +376,7 @@
       'Amaya Samarasinghe',
       'චමෝද් සේනානායක',
       'ඉසුරි දිසානායක',
-      'Kasun Wijeratne',
+      'Pasindu Wijeratne',
       'Malsha De Silva',
       'Janith Liyanage',
       'Harini Abeysekera',
@@ -388,9 +388,9 @@
       'Shashikala Rajapaksa'
     ];
     var institutes = [
-      { name: 'Susipwan Institute - Nugegoda', district: 'Colombo' },
-      { name: 'Rotary Hall - Kandy', district: 'Kandy' },
-      { name: 'Main Study Academy – Branch B', district: 'Kurunegala' }
+      { name: 'ගුරුමණ්ඩල', district: 'Colombo' },
+      { name: 'Znergy', district: 'Kandy' },
+      { name: 'මාර්ගගත පන්ති', district: 'Gampaha' }
     ];
     // Intentional tie at 95 (ranks: 1, 2, 2, 4)
     var scores = [98, 95, 95, 92, 90, 89, 88, 86, 85, 84, 83, 82, 81, 80, 79, 78, 76, 75, 74, 72, 71, 70, 68, 66, 65, 63, 61, 59, 56, 54];
@@ -913,12 +913,12 @@
           '<div class="flex-1 min-w-[140px] text-xs font-bold text-slate-800 truncate">' + esc(ex.title) + '</div>' +
           '<input type="text" placeholder="Sitting label (e.g. Colombo)" value="' + esc(ex.session_label || '') + '" ' +
             'oninput="rankingPortal.updateModalExam(' + i + ',\'session_label\',this.value)" ' +
-            'class="w-full sm:w-40 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs outline-none focus:border-[#FFC907]" />' +
+            'class="w-full sm:w-40 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs outline-none focus:border-[#1F3D2B]" />' +
           '<div class="flex items-center gap-1 ' + (isWeighted ? '' : 'opacity-60') + '">' +
             '<span class="text-[10px] font-bold text-slate-500">Wt%</span>' +
             '<input type="number" min="1" max="1000" step="1" value="' + esc(ex.weight || 100) + '" ' +
               'oninput="rankingPortal.updateModalExam(' + i + ',\'weight\',this.value)" ' +
-              'class="w-16 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-center outline-none focus:border-[#FFC907]" />' +
+              'class="w-16 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-center outline-none focus:border-[#1F3D2B]" />' +
           '</div>' +
         '</div>'
       );
@@ -932,7 +932,7 @@
     var examYears = (st && st.data && st.data.examYears) || [];
     var catalog = allExamCatalog();
     var selectedSet = new Set(R.modalSelectedExams.map(function (x) { return x.exam_type + ':' + x.exam_id; }));
-    var inputCls = 'w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#FFC907]';
+    var inputCls = 'w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#1F3D2B]';
     var labelCls = 'block text-[11px] font-bold uppercase text-slate-600 mb-1';
 
     var catalogHtml = catalog.length
@@ -942,8 +942,8 @@
           return (
             '<label class="flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200">' +
               '<input type="checkbox" ' + (chk ? 'checked' : '') + ' data-etype="' + esc(c.exam_type) + '" data-eid="' + esc(c.exam_id) + '" ' +
-                'onchange="rankingPortal.toggleExam(this.dataset.etype, this.dataset.eid, this.checked)" class="w-4 h-4 accent-[#0A8F5B] rounded" />' +
-              '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold ' + (c.exam_type === 'PDF' ? 'bg-emerald-50 text-emerald-700' : 'bg-[#FFF9DB] text-[#0B1F3F]') + '">' + esc(c.exam_type) + '</span>' +
+                'onchange="rankingPortal.toggleExam(this.dataset.etype, this.dataset.eid, this.checked)" class="w-4 h-4 accent-[#2F5A40] rounded" />' +
+              '<span class="px-2 py-0.5 rounded text-[10px] font-extrabold ' + (c.exam_type === 'PDF' ? 'bg-emerald-50 text-emerald-700' : 'bg-[#F3EEDC] text-[#1F3D2B]') + '">' + esc(c.exam_type) + '</span>' +
               '<span class="text-xs font-bold text-slate-800 flex-1 truncate">' + esc(c.title) + '</span>' +
               '<span class="text-[11px] text-slate-400 hidden sm:inline">' + esc(c.meta) + '</span>' +
             '</label>'
@@ -971,7 +971,7 @@
           '</div>' +
 
           '<div><label class="' + labelCls + '">Description / Note (optional)</label>' +
-            '<input type="text" id="rk-desc" value="' + esc(g.description || '') + '" placeholder="Combined ranking across Colombo, Kandy & Gampaha sittings" class="' + inputCls + '" /></div>' +
+            '<input type="text" id="rk-desc" value="' + esc(g.description || '') + '" placeholder="සියලුම මධ්‍යස්ථාන සහ මාර්ගගත පන්ති ඒකාබද්ධ ශ්‍රේණිගත කිරීම" class="' + inputCls + '" /></div>' +
 
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
             '<div><label class="' + labelCls + '">If Student Attempts Twice</label>' +
@@ -1003,22 +1003,22 @@
 
           '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">' +
             '<label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">' +
-              '<input type="checkbox" id="rk-tie-time" ' + (g.tie_breaker_time !== false ? 'checked' : '') + ' class="accent-[#0A8F5B]" /> Faster time breaks ties' +
+              '<input type="checkbox" id="rk-tie-time" ' + (g.tie_breaker_time !== false ? 'checked' : '') + ' class="accent-[#2F5A40]" /> Faster time breaks ties' +
             '</label>' +
             '<label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">' +
-              '<input type="checkbox" id="rk-show-marks" ' + (g.show_marks !== false ? 'checked' : '') + ' class="accent-[#0A8F5B]" /> Show marks & %' +
+              '<input type="checkbox" id="rk-show-marks" ' + (g.show_marks !== false ? 'checked' : '') + ' class="accent-[#2F5A40]" /> Show marks & %' +
             '</label>' +
             '<label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">' +
-              '<input type="checkbox" id="rk-show-inst" ' + (g.show_institute !== false ? 'checked' : '') + ' class="accent-[#0A8F5B]" /> Show institute' +
+              '<input type="checkbox" id="rk-show-inst" ' + (g.show_institute !== false ? 'checked' : '') + ' class="accent-[#2F5A40]" /> Show institute' +
             '</label>' +
             '<label class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 cursor-pointer">' +
-              '<input type="checkbox" id="rk-published" ' + (g.is_published ? 'checked' : '') + ' class="accent-[#0A8F5B]" /> Ranking Open (Publish)' +
+              '<input type="checkbox" id="rk-published" ' + (g.is_published ? 'checked' : '') + ' class="accent-[#2F5A40]" /> Ranking Open (Publish)' +
             '</label>' +
           '</div>' +
 
           '<div class="pt-4 flex justify-end gap-2.5 border-t border-slate-100">' +
             '<button type="button" onclick="rankingPortal.closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>' +
-            '<button type="submit" id="rk-save-btn" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#FFC907] hover:bg-[#E5B000] text-[#0B1F3F] shadow-sm">Save Ranking Group</button>' +
+            '<button type="submit" id="rk-save-btn" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-sm">Save Ranking Group</button>' +
           '</div>' +
         '</form>' +
       '</div>'
@@ -1293,10 +1293,10 @@
       ordered.map(function (row, colIdx) {
         var rk = Number(row.rank);
         var isCenter = ordered.length >= 3 ? colIdx === 1 : rk === 1;
-        var ring = rk === 1 ? 'border-[#FFC907] bg-gradient-to-b from-[#FFF7CC] to-white shadow-md'
+        var ring = rk === 1 ? 'border-[#C9953A] bg-gradient-to-b from-[#F3EEDC] to-white shadow-md'
           : rk === 2 ? 'border-slate-300 bg-gradient-to-b from-slate-100 to-white'
-          : 'border-amber-400 bg-gradient-to-b from-amber-50 to-white';
-        var pill = rk === 1 ? 'bg-[#FFC907] text-[#0B1F3F]' : rk === 2 ? 'bg-slate-200 text-slate-800' : 'bg-amber-200 text-amber-950';
+          : 'border-[#C9953A]/60 bg-gradient-to-b from-[#FBF7EC] to-white';
+        var pill = rk === 1 ? 'bg-[#1F3D2B] text-[#FBF7EC]' : rk === 2 ? 'bg-slate-200 text-slate-800' : 'bg-[#F1E2BE] text-[#1F3D2B]';
         var label = rk === 1 ? '1st Place · Gold' : rk === 2 ? '2nd Place · Silver' : '3rd Place · Bronze';
         return (
           '<div class="rounded-2xl border-2 ' + ring + ' p-5 text-center transition ' + (isCenter ? 'md:-translate-y-1.5' : '') + '">' +
@@ -1306,8 +1306,8 @@
             '<h3 class="mt-3 text-base font-extrabold text-slate-900 break-words leading-snug">' + esc(row.student_name) + '</h3>' +
             (showInstitute ? '<p class="text-xs font-medium text-slate-500 mt-1 break-words leading-snug">' + esc(row.institute || 'Unassigned') + '</p>' : '') +
             (showMarks
-              ? '<div class="mt-3 inline-flex items-baseline gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-100">' +
-                  '<span class="text-lg font-extrabold text-[#0A8F5B]">' + esc(Number(row.percentage || 0).toFixed(1).replace(/\.0$/, '')) + '%</span>' +
+              ? '<div class="mt-3 inline-flex items-baseline gap-2 px-3.5 py-1.5 rounded-xl bg-[#E4EBDD]/70 border border-[#C7D6BC]">' +
+                  '<span class="text-lg font-extrabold text-[#2F5A40]">' + esc(Number(row.percentage || 0).toFixed(1).replace(/\.0$/, '')) + '%</span>' +
                   '<span class="text-xs font-bold text-slate-600">(' + esc(row.score) + (row.total_marks ? ' / ' + esc(row.total_marks) : '') + ')</span>' +
                 '</div>'
               : '') +
@@ -1323,7 +1323,7 @@
     var insts = (facets && facets.institutes) || [];
     var batches = (facets && facets.batches) || [];
     var dists = (facets && facets.districts) || [];
-    var selCls = 'px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-[#FFC907]';
+    var selCls = 'px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 outline-none focus:border-[#1F3D2B]';
     var selectedInstSet = new Set((f.institutes || []).map(function (x) { return String(x).toLowerCase(); }));
     var selectedBatchSet = new Set((f.batches || []).map(function (x) { return String(x).toLowerCase(); }));
     var anyActive = hasCohortFilter() || !!(f.dateFrom || f.dateTo || (f.search && f.search.trim()));
@@ -1332,11 +1332,11 @@
       ? '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">' +
           '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">Institutes (Multi):</span>' +
           '<button type="button" onclick="rankingPortal.clearInstitutes()" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ' +
-            (!selectedInstSet.size ? 'bg-[#0B1F3F] text-white border-[#0B1F3F]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">All</button>' +
+            (!selectedInstSet.size ? 'bg-[#1F3D2B] text-[#FBF7EC] border-[#1F3D2B]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">All</button>' +
           insts.map(function (x) {
             var on = selectedInstSet.has(String(x).toLowerCase());
             return '<button type="button" data-inst="' + esc(x) + '" onclick="rankingPortal.toggleInstitute(this.dataset.inst)" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ' +
-              (on ? 'bg-[#0A8F5B] text-white border-[#0A8F5B] shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100') + '">' +
+              (on ? 'bg-[#2F5A40] text-white border-[#2F5A40] shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100') + '">' +
               (on ? '✓ ' : '') + esc(x) + '</button>';
           }).join('') +
         '</div>'
@@ -1346,11 +1346,11 @@
       ? '<div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">' +
           '<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">Batches (Multi):</span>' +
           '<button type="button" onclick="rankingPortal.clearBatches()" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ' +
-            (!selectedBatchSet.size ? 'bg-[#0B1F3F] text-white border-[#0B1F3F]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">All</button>' +
+            (!selectedBatchSet.size ? 'bg-[#1F3D2B] text-[#FBF7EC] border-[#1F3D2B]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') + '">All</button>' +
           batches.map(function (x) {
             var on = selectedBatchSet.has(String(x).toLowerCase());
             return '<button type="button" data-batch="' + esc(x) + '" onclick="rankingPortal.toggleBatch(this.dataset.batch)" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition ' +
-              (on ? 'bg-[#FFC907] text-[#0B1F3F] border-[#E5B000] shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100') + '">' +
+              (on ? 'bg-[#2F5A40] text-[#FBF7EC] border-[#2F5A40] shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100') + '">' +
               (on ? '✓ ' : '') + esc(x) + '</button>';
           }).join('') +
         '</div>'
@@ -1362,7 +1362,7 @@
           '<div class="relative flex-1 min-w-[190px]">' +
             '<i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>' +
             '<input type="text" id="rk-search-inp" value="' + esc(f.search) + '" oninput="rankingPortal.setSearch(this.value)" ' +
-              'placeholder="Search by student name or ID…" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm outline-none focus:border-[#FFC907]" />' +
+              'placeholder="Search by student name or ID…" class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm outline-none focus:border-[#1F3D2B]" />' +
           '</div>' +
           '<select onchange="rankingPortal.setFilter(\'district\', this.value)" class="' + selCls + '">' +
             '<option value="">All Districts</option>' +
@@ -1375,7 +1375,7 @@
         multiInstHtml +
         multiBatchHtml +
         (anyActive && filteredCount != null
-          ? '<div class="pt-1 text-[11px] font-semibold text-[#0A8F5B] flex flex-wrap items-center justify-between gap-2">' +
+          ? '<div class="pt-1 text-[11px] font-semibold text-[#2F5A40] flex flex-wrap items-center justify-between gap-2">' +
               '<span>Showing ' + esc(filteredCount) + ' filtered student' + (filteredCount === 1 ? '' : 's') + (hasCohortFilter() ? ' · Ranks recalculated dynamically' : '') + '</span>' +
               (buildFilterLabel() ? '<span class="text-slate-500">' + esc(buildFilterLabel()) + '</span>' : '') +
             '</div>'
@@ -1415,11 +1415,11 @@
             '<tbody class="divide-y divide-slate-100 text-sm">' +
             slice.map(function (r) {
               var rk = Number(r.rank);
-              var badge = rk === 1 ? 'bg-[#FFC907] text-[#0B1F3F]'
+              var badge = rk === 1 ? 'bg-[#1F3D2B] text-[#FBF7EC]'
                 : rk === 2 ? 'bg-slate-200 text-slate-800'
-                : rk === 3 ? 'bg-amber-200 text-amber-950'
-                : 'bg-[#FFF9DB] text-[#0B1F3F]';
-              var rowBg = r.is_me ? 'bg-emerald-50/80 ring-1 ring-inset ring-emerald-300' : 'hover:bg-slate-50/70';
+                : rk === 3 ? 'bg-[#F1E2BE] text-[#1F3D2B]'
+                : 'bg-[#F3EEDC] text-[#1F3D2B]';
+              var rowBg = r.is_me ? 'bg-[#E4EBDD]/70 ring-1 ring-inset ring-[#5B7355]' : 'hover:bg-slate-50/70';
               return (
                 '<tr class="' + rowBg + ' transition">' +
                   '<td class="py-3 px-4 text-center">' +
@@ -1428,14 +1428,14 @@
                   '<td class="py-3 px-4">' +
                     '<div class="font-bold text-slate-900 flex items-center gap-2">' +
                       '<span>' + esc(r.student_name) + '</span>' +
-                      (r.is_me ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0A8F5B] text-white">YOU</span>' : '') +
+                      (r.is_me ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2F5A40] text-white">YOU</span>' : '') +
                     '</div>' +
                     '<div class="text-[11px] text-slate-400 font-mono">' +
                       esc(r.student_id || '') + (r.batch ? ' · ' + esc(r.batch) : '') + (r.district ? ' · ' + esc(r.district) : '') +
                     '</div>' +
                   '</td>' +
                   (showInstitute ? '<td class="py-3 px-4 text-xs font-semibold text-slate-600">' + esc(r.institute || 'Unassigned') + '</td>' : '') +
-                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#0A8F5B] tabular-nums">' + esc(r.score) + (r.total_marks ? '<span class="text-slate-400 font-medium text-xs"> / ' + esc(r.total_marks) + '</span>' : '') + '</td>' : '') +
+                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#2F5A40] tabular-nums">' + esc(r.score) + (r.total_marks ? '<span class="text-slate-400 font-medium text-xs"> / ' + esc(r.total_marks) + '</span>' : '') + '</td>' : '') +
                   (showMarks ? '<td class="py-3 px-4 text-right font-bold text-slate-900 tabular-nums">' + esc(Number(r.percentage || 0).toFixed(1)) + '%</td>' : '') +
                   '<td class="py-3 px-4 text-right text-xs font-medium text-slate-500 hidden sm:table-cell tabular-nums">' + fmtTime(r.time_taken_sec) + '</td>' +
                   (showWhatsAppCol
@@ -1479,7 +1479,7 @@
         '<div class="font-extrabold text-sm">Ranking Database Tables Not Installed Yet</div>' +
         '<p class="text-xs leading-relaxed">Run <code class="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-mono">public/portal/sql/consolidated-portal-fix.sql</code> (or <code class="px-1.5 py-0.5 rounded bg-white border border-amber-200 font-mono">public/portal/sql/ranking-system.sql</code>) in Supabase Dashboard → SQL Editor to unlock Ranking Groups, Student Institute filtering, and Published Student Rankings. Meanwhile, you can use <strong>Single Exam Rankings</strong> (for MCQ) or the <strong>30-Student Sample Preview</strong>.</p>' +
         '<div class="flex flex-wrap gap-2 pt-1">' +
-          '<button type="button" onclick="rankingPortal.reload()" class="px-3.5 py-2 rounded-xl bg-[#FFC907] text-[#0B1F3F] text-xs font-bold">Retry Connection</button>' +
+          '<button type="button" onclick="rankingPortal.reload()" class="px-3.5 py-2 rounded-xl bg-[#1F3D2B] text-[#FBF7EC] text-xs font-bold">Retry Connection</button>' +
           '<button type="button" onclick="rankingPortal.setTab(\'demo\')" class="px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold">Open 30-Student Sample Preview</button>' +
         '</div>' +
       '</div>'
@@ -1492,7 +1492,7 @@
         '<div class="font-extrabold text-sm">Could Not Load Rankings</div>' +
         '<p class="text-xs leading-relaxed">' + esc(msg) + '</p>' +
         '<div class="flex flex-wrap gap-2 pt-1">' +
-          '<button type="button" onclick="rankingPortal.reload()" class="px-3.5 py-2 rounded-xl bg-[#FFC907] text-[#0B1F3F] text-xs font-bold">Retry Connection</button>' +
+          '<button type="button" onclick="rankingPortal.reload()" class="px-3.5 py-2 rounded-xl bg-[#1F3D2B] text-[#FBF7EC] text-xs font-bold">Retry Connection</button>' +
         '</div>' +
       '</div>'
     );
@@ -1506,7 +1506,7 @@
     var tabBtn = function (id, label) {
       var on = R.tab === id;
       return '<button type="button" onclick="rankingPortal.setTab(\'' + id + '\')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ' +
-        (on ? 'bg-[#FFC907] text-[#0B1F3F] shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50') + '">' + label + '</button>';
+        (on ? 'bg-[#1F3D2B] text-[#FBF7EC] shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50') + '">' + label + '</button>';
     };
 
     var topBar =
@@ -1519,10 +1519,10 @@
           '<button type="button" onclick="rankingPortal.refreshBoard()" title="Refresh latest results" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="refresh-cw" class="w-4 h-4"></i> Refresh' +
           '</button>' +
-          '<button type="button" onclick="rankingPortal.exportPdf()" class="px-4 py-2.5 rounded-xl bg-[#0A8F5B] hover:bg-[#08754A] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
+          '<button type="button" onclick="rankingPortal.exportPdf()" class="px-4 py-2.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
             '<i data-lucide="file-down" class="w-4 h-4"></i> PDF' +
           '</button>' +
-          '<button type="button" onclick="rankingPortal.exportPng()" class="px-4 py-2.5 rounded-xl bg-[#FFC907] hover:bg-[#E5B000] text-[#0B1F3F] text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
+          '<button type="button" onclick="rankingPortal.exportPng()" class="px-4 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
             '<i data-lucide="image-down" class="w-4 h-4"></i> PNG' +
           '</button>' +
           '<button type="button" onclick="rankingPortal.exportCsv()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
@@ -1556,7 +1556,7 @@
             '<div class="mb-2.5 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">' +
               '<div class="text-xs font-extrabold text-emerald-900">' + R.checkedGroupIds.length + ' groups selected</div>' +
               '<div class="flex items-center gap-1.5">' +
-                '<button type="button" onclick="rankingPortal.activateMultiGroup()" class="px-3 py-1.5 rounded-xl bg-[#0A8F5B] hover:bg-[#08754A] text-white text-xs font-bold shadow-xs">' +
+                '<button type="button" onclick="rankingPortal.activateMultiGroup()" class="px-3 py-1.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs font-bold shadow-xs">' +
                   (R.multiActive ? 'Recompute' : 'Combine (' + R.checkedGroupIds.length + ')') +
                 '</button>' +
                 '<button type="button" onclick="rankingPortal.clearCheckedGroups()" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-white">Clear</button>' +
@@ -1573,7 +1573,7 @@
           ? '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-3">' +
               '<p class="text-sm font-bold text-slate-700">No Ranking Groups Yet</p>' +
               '<p class="text-xs text-slate-500">Create a group (e.g. "2028 A/L – Unit 1 Paper") to combine multiple sittings or mix MCQ & PDF exams.</p>' +
-              '<button type="button" onclick="rankingPortal.openGroupModal()" class="px-4 py-2 rounded-xl bg-[#FFC907] text-[#0B1F3F] text-xs font-bold">+ Create First Group</button>' +
+              '<button type="button" onclick="rankingPortal.openGroupModal()" class="px-4 py-2 rounded-xl bg-[#1F3D2B] text-[#FBF7EC] text-xs font-bold">+ Create First Group</button>' +
             '</div>'
           : multiBar + '<div class="space-y-2.5">' + R.groups.map(function (g) {
               var active = !R.multiActive && g.id === R.selectedGroupId;
@@ -1581,11 +1581,11 @@
               var exCount = (g.ranking_group_exams || []).length;
               return (
                 '<div onclick="rankingPortal.selectGroup(\'' + esc(g.id) + '\')" class="cursor-pointer rounded-2xl border p-4 transition ' +
-                  (active ? 'bg-[#FFFDF0] border-[#FFC907] shadow-sm ring-1 ring-[#FFC907]'
+                  (active ? 'bg-[#FBF7EC] border-[#1F3D2B] shadow-sm ring-1 ring-[#1F3D2B]'
                     : (R.multiActive && isChecked ? 'bg-emerald-50/70 border-emerald-400 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300')) + '">' +
                   '<div class="flex items-start justify-between gap-2">' +
                     '<div class="flex items-start gap-2 min-w-0">' +
-                      '<input type="checkbox" ' + (isChecked ? 'checked' : '') + ' onclick="event.stopPropagation(); rankingPortal.toggleCheckGroup(\'' + esc(g.id) + '\')" title="Select to combine multiple groups" class="mt-0.5 w-4 h-4 accent-[#0A8F5B] rounded shrink-0 cursor-pointer" />' +
+                      '<input type="checkbox" ' + (isChecked ? 'checked' : '') + ' onclick="event.stopPropagation(); rankingPortal.toggleCheckGroup(\'' + esc(g.id) + '\')" title="Select to combine multiple groups" class="mt-0.5 w-4 h-4 accent-[#2F5A40] rounded shrink-0 cursor-pointer" />' +
                       '<div class="font-extrabold text-sm text-slate-900 leading-snug break-words">' + esc(g.title) + '</div>' +
                     '</div>' +
                     '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ' + (g.is_published ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500') + '">' +
@@ -1610,7 +1610,7 @@
           '<div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm space-y-3">' +
             '<div class="flex flex-wrap items-start justify-between gap-3">' +
               '<div>' +
-                '<div class="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#0A8F5B]">Multi-Group Combined Ranking</div>' +
+                '<div class="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#2F5A40]">Multi-Group Combined Ranking</div>' +
                 '<div class="font-extrabold text-base text-slate-900 mt-0.5">' + esc(snap.title) + '</div>' +
                 '<div class="text-xs text-slate-500 mt-0.5">' + esc(snap.subtitle) + ' · ' + snap.totalParticipants + ' unique student(s)</div>' +
               '</div>' +
@@ -1629,7 +1629,7 @@
                 '<option value="latest" ' + (R.multiAttemptRule === 'latest' ? 'selected' : '') + '>Attempt: Latest Attempt</option>' +
               '</select>' +
               '<label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">' +
-                '<input type="checkbox" ' + (R.multiTieBreaker ? 'checked' : '') + ' onchange="rankingPortal.setMultiOption(\'tie\', this.checked)" class="accent-[#0A8F5B]" /> Faster time breaks ties' +
+                '<input type="checkbox" ' + (R.multiTieBreaker ? 'checked' : '') + ' onchange="rankingPortal.setMultiOption(\'tie\', this.checked)" class="accent-[#2F5A40]" /> Faster time breaks ties' +
               '</label>' +
             '</div>' +
           '</div>';
@@ -1680,7 +1680,7 @@
         '<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-wrap items-center gap-3">' +
           '<div class="flex-1 min-w-[220px]">' +
             '<label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select MCQ or PDF Exam</label>' +
-            '<select onchange="rankingPortal.selectSingleExam(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 outline-none focus:border-[#FFC907]">' +
+            '<select onchange="rankingPortal.selectSingleExam(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 outline-none focus:border-[#1F3D2B]">' +
               (catalog.length ? catalog.map(function (c) {
                 var k = c.exam_type + ':' + c.exam_id;
                 return '<option value="' + esc(k) + '" ' + (R.singleKey === k ? 'selected' : '') + '>[' + esc(c.exam_type) + '] ' + esc(c.title) + '</option>';
@@ -1696,7 +1696,7 @@
             '</select>' +
           '</div>' +
           '<label class="flex items-center gap-2 mt-4 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer">' +
-            '<input type="checkbox" ' + (R.singleTieBreaker ? 'checked' : '') + ' onchange="rankingPortal.setSingleOption(\'tie\', this.checked)" class="accent-[#0A8F5B]" /> Faster time breaks ties' +
+            '<input type="checkbox" ' + (R.singleTieBreaker ? 'checked' : '') + ' onchange="rankingPortal.setSingleOption(\'tie\', this.checked)" class="accent-[#2F5A40]" /> Faster time breaks ties' +
           '</label>' +
         '</div>';
 
@@ -1711,9 +1711,9 @@
     } else {
       body =
         '<div class="space-y-4">' +
-          '<div class="rounded-2xl bg-[#FFF9DB] border border-[#F3DE8A] p-4 flex flex-wrap items-center justify-between gap-3">' +
-            '<div class="text-xs sm:text-sm font-semibold text-[#0B1F3F]"><strong>Sample Sandbox (30 Students · 3 Institutes):</strong> Test Sinhala/English rendering, tie handling (#2 = #2 -> #4), multi-filters, and Hero-styled A4 PDF / PNG / CSV export.</div>' +
-            '<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#0A8F5B]">' + snap.totalParticipants + ' Participants</span>' +
+          '<div class="rounded-2xl bg-[#FBF7EC] border border-[#E4EBDD] p-4 flex flex-wrap items-center justify-between gap-3">' +
+            '<div class="text-xs sm:text-sm font-semibold text-[#1F3D2B]"><strong>Sample Sandbox (30 Students · 3 Institutes):</strong> Test Sinhala/English rendering, tie handling (#2 = #2 -> #4), multi-filters, and Hero-styled A4 PDF / PNG / CSV export.</div>' +
+            '<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#2F5A40]">' + snap.totalParticipants + ' Participants</span>' +
           '</div>' +
           filtersBarHtml(snap.filters, visibleRows.length) +
           podiumHtml(visibleRows, true, true) +
@@ -1750,16 +1750,16 @@
     }
 
     var myBanner = my
-      ? '<div class="rounded-2xl bg-gradient-to-r from-[#0B1F3F] to-[#12875A] text-white p-5 shadow-md flex flex-wrap items-center justify-between gap-4">' +
+      ? '<div class="rounded-2xl bg-gradient-to-r from-[#1F3D2B] to-[#2F5A40] text-white p-5 shadow-md flex flex-wrap items-center justify-between gap-4">' +
           '<div>' +
-            '<div class="text-xs font-bold uppercase tracking-wider text-[#FFC907]">Your Official Standing</div>' +
+            '<div class="text-xs font-bold uppercase tracking-wider text-[#F1E2BE]">Your Official Standing</div>' +
             '<div class="text-2xl sm:text-3xl font-extrabold mt-1">Your rank: ' + esc(my.rank) + ' / ' + esc(snap.totalParticipants) + '</div>' +
-            '<div class="text-xs text-slate-200 mt-1">' + esc(my.student_name) + (my.institute ? ' · ' + esc(my.institute) : '') + '</div>' +
+            '<div class="text-xs text-[#E4EBDD] mt-1">' + esc(my.student_name) + (my.institute ? ' · ' + esc(my.institute) : '') + '</div>' +
           '</div>' +
           '<div class="flex items-center gap-4 bg-white/10 rounded-2xl px-5 py-3 backdrop-blur-xs">' +
-            '<div class="text-center"><div class="text-[10px] uppercase text-slate-200 font-bold">Marks</div><div class="text-xl font-extrabold text-[#FFC907]">' + esc(my.score) + (my.total_marks ? ' / ' + esc(my.total_marks) : '') + '</div></div>' +
+            '<div class="text-center"><div class="text-[10px] uppercase text-[#E4EBDD] font-bold">Marks</div><div class="text-xl font-extrabold text-[#F1E2BE]">' + esc(my.score) + (my.total_marks ? ' / ' + esc(my.total_marks) : '') + '</div></div>' +
             '<div class="w-px h-8 bg-white/20"></div>' +
-            '<div class="text-center"><div class="text-[10px] uppercase text-slate-200 font-bold">Percentage</div><div class="text-xl font-extrabold text-white">' + esc(Number(my.percentage || 0).toFixed(1)) + '%</div></div>' +
+            '<div class="text-center"><div class="text-[10px] uppercase text-[#E4EBDD] font-bold">Percentage</div><div class="text-xl font-extrabold text-white">' + esc(Number(my.percentage || 0).toFixed(1)) + '%</div></div>' +
           '</div>' +
         '</div>'
       : '<div class="rounded-2xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs font-semibold text-slate-600">You have not recorded a completed attempt in this ranking group yet.</div>';
@@ -1768,17 +1768,17 @@
       '<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">' +
         '<div class="flex-1 min-w-[220px]">' +
           '<label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Published Ranking</label>' +
-          '<select onchange="rankingPortal.selectGroup(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 outline-none focus:border-[#FFC907]">' +
+          '<select onchange="rankingPortal.selectGroup(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 outline-none focus:border-[#1F3D2B]">' +
             R.groups.map(function (g) {
               return '<option value="' + esc(g.id) + '" ' + (g.id === R.selectedGroupId ? 'selected' : '') + '>' + esc(g.title) + '</option>';
             }).join('') +
           '</select>' +
         '</div>' +
         '<div class="flex flex-wrap gap-2">' +
-          '<button type="button" onclick="rankingPortal.exportPdf()" class="px-3.5 py-2 rounded-xl bg-[#0A8F5B] hover:bg-[#08754A] text-white text-xs font-bold inline-flex items-center gap-1.5">' +
+          '<button type="button" onclick="rankingPortal.exportPdf()" class="px-3.5 py-2 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="file-down" class="w-4 h-4"></i> PDF' +
           '</button>' +
-          '<button type="button" onclick="rankingPortal.exportPng()" class="px-3.5 py-2 rounded-xl bg-[#FFC907] hover:bg-[#E5B000] text-[#0B1F3F] text-xs font-bold inline-flex items-center gap-1.5">' +
+          '<button type="button" onclick="rankingPortal.exportPng()" class="px-3.5 py-2 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="image-down" class="w-4 h-4"></i> Image (PNG)' +
           '</button>' +
         '</div>' +

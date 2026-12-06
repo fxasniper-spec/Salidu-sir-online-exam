@@ -1,5 +1,5 @@
 /* =====================================================================
-   ACADEMIAEXAM - FULL BACKUP & RESTORE  (admin portal add-on - Optimized)
+   SALIDU MADUKRISHAN | SINHALA EXAM PORTAL - FULL BACKUP & RESTORE
    Replaces document.body MutationObserver with scoped 'classpro-rendered'
    event listener so exam timer ticks and OMR interactions trigger zero overhead.
    ===================================================================== */
@@ -79,7 +79,7 @@
       o.innerHTML =
         '<div style="background:#fff;border-radius:16px;max-width:460px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
         '<div style="padding:16px 18px;border-bottom:1px solid #e2e8f0;font-weight:800;color:#0f172a">' + esc(title) + '</div>' +
-        '<div style="padding:14px 18px"><div style="height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden"><div id="bk-bar" style="height:100%;width:0;background:#FFC907;transition:width .2s"></div></div></div>' +
+        '<div style="padding:14px 18px"><div style="height:8px;background:#e2e8f0;border-radius:8px;overflow:hidden"><div id="bk-bar" style="height:100%;width:0;background:#1F3D2B;transition:width .2s"></div></div></div>' +
         '<div id="bk-log" style="padding:0 18px 14px;overflow:auto;font-size:13px;line-height:1.5;color:#334155;flex:1"></div>' +
         '<div id="bk-actions" style="padding:12px 18px;border-top:1px solid #e2e8f0;display:flex;gap:8px;justify-content:flex-end"></div></div>';
       document.body.appendChild(o);
@@ -96,7 +96,7 @@
       list.forEach(function (x) {
         var b = document.createElement('button');
         b.textContent = x.label;
-        b.setAttribute('style', 'padding:8px 14px;border-radius:10px;font-weight:700;font-size:13px;border:0;cursor:pointer;' + (x.primary ? 'background:#FFC907;color:#0B1F3F' : 'background:#e2e8f0;color:#0f172a'));
+        b.setAttribute('style', 'padding:8px 14px;border-radius:10px;font-weight:700;font-size:13px;border:0;cursor:pointer;' + (x.primary ? 'background:#1F3D2B;color:#FBF7EC' : 'background:#e2e8f0;color:#0f172a'));
         b.onclick = x.fn; a.appendChild(b);
       });
     },
@@ -258,7 +258,7 @@
       '<h2 class="text-lg font-extrabold text-slate-900">' + esc(L('title')) + '</h2>' +
       '<p class="text-sm text-slate-500">' + esc(L('intro')) + '</p>' +
       '<p id="bk-last" class="text-xs text-slate-400">' + esc(lastText()) + '</p>' +
-      '<button id="bk-b1" class="' + b + 'bg-[#FFC907] text-[#0B1F3F] hover:bg-[#E5B000]">⬇ ' + esc(L('btn_full')) + '</button>' +
+      '<button id="bk-b1" class="' + b + 'bg-[#1F3D2B] text-[#FBF7EC] hover:bg-[#2F5A40]">⬇ ' + esc(L('btn_full')) + '</button>' +
       '<button id="bk-b2" class="' + b + 'bg-slate-100 text-slate-800 hover:bg-slate-200">⬇ ' + esc(L('btn_schema')) + '</button>' +
       '<button id="bk-b3" class="' + b + 'bg-slate-100 text-slate-800 hover:bg-slate-200">⬆ ' + esc(L('btn_restore')) + '</button>' +
       '</div>';

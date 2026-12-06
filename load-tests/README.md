@@ -1,4 +1,4 @@
-# ClassPro Load Testing Guide (50 – 500 Concurrent Students)
+# Online Portal Load Testing Guide (50 – 500 Concurrent Students)
 
 ## 1. Local Controlled Simulator (Zero Production Impact)
 Runs all 7 examination scenarios concurrently at **50, 100, 200, 300, and 500 virtual students** against `mock-supabase-server.mjs`:
@@ -11,10 +11,10 @@ Results are saved to `load-tests/results-report.json`.
 Never run load tests against your production Supabase project or real student accounts.
 
 1. Create a **staging** Supabase Free Plan project and run `public/portal/sql/supabase-free-plan-optimization.sql`.
-2. Create test accounts (`test-1@students.classpro.local`, etc.) in a JSON file `creds.json`:
+2. Create test accounts (`test-1@students.portal.local`, etc.) in a JSON file `creds.json`:
    ```json
    [
-     { "email": "test-1@students.classpro.local", "password": "TestPassword123!" }
+     { "email": "test-1@students.portal.local", "password": "TestPassword123!" }
    ]
    ```
 3. Run:
