@@ -2355,7 +2355,7 @@
                   <form onsubmit="handleLogin(event)" class="space-y-4">
                     <div>
                       <label class="block text-xs font-bold uppercase tracking-wider text-[#1F2A24] mb-1.5">Student ID or Admin Email</label>
-                      <input type="text" id="student-id" required autocomplete="username" placeholder="e.g. STU-1001  (Admin: your email)" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
+                      <input type="text" id="student-id" required autocomplete="username" placeholder="e.g. SM2601  (Admin: your email)" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label class="block text-xs font-bold uppercase tracking-wider text-[#1F2A24] mb-1.5">${t('passwordLabel')}</label>
@@ -2417,19 +2417,23 @@
         return;
       }
 
-      // Collision-proof ID: derive the next index from the highest existing STU id
-      const nextStuNum = state.data.users.reduce((max, u) => {
-        const m = /^STU-(\d+)$/.exec(u.id || '');
+      // Collision-proof ID: SM{YY}{NN} sequential per batch year
+      const bm = String(batch || '').match(/\b(20\d{2})\b/);
+      const regYy = (bm ? bm[1] : String(new Date().getFullYear())).slice(-2);
+      const regRx = new RegExp('^SM' + regYy + '(\\d+)$', 'i');
+      const usedRegIds = new Set(state.data.users.map(u => String(u.id || '').trim().toUpperCase()));
+      let nextStuNum = state.data.users.reduce((max, u) => {
+        const m = regRx.exec(u.id || '');
         return m ? Math.max(max, parseInt(m[1], 10)) : max;
-      }, 1000) + 1;
+      }, 0) + 1;
+      while (usedRegIds.has('SM' + regYy + String(nextStuNum).padStart(2, '0'))) nextStuNum += 1;
       const newStudent = {
-        id: "STU-" + nextStuNum,
+        id: 'SM' + regYy + String(nextStuNum).padStart(2, '0'),
         name,
         email,
         password,
         role: "student",
         batch,
-        phone: "+94 71 954 8350",
         status: "Active"
       };
       state.data.users.push(newStudent);
@@ -3207,12 +3211,17 @@
           showToast("Student profile updated.");
         }
       } else {
-        const nextStuNum = state.data.users.reduce((max, u) => {
-          const m = /^STU-(\d+)$/.exec(u.id || '');
+        const bm = String(batch || '').match(/\b(20\d{2})\b/);
+        const stuYy = (bm ? bm[1] : String(new Date().getFullYear())).slice(-2);
+        const stuRx = new RegExp('^SM' + stuYy + '(\\d+)$', 'i');
+        const usedStuIds = new Set(state.data.users.map(u => String(u.id || '').trim().toUpperCase()));
+        let nextStuNum = state.data.users.reduce((max, u) => {
+          const m = stuRx.exec(u.id || '');
           return m ? Math.max(max, parseInt(m[1], 10)) : max;
-        }, 1000) + 1;
+        }, 0) + 1;
+        while (usedStuIds.has('SM' + stuYy + String(nextStuNum).padStart(2, '0'))) nextStuNum += 1;
         const newStu = {
-          id: "STU-" + nextStuNum,
+          id: 'SM' + stuYy + String(nextStuNum).padStart(2, '0'),
           name,
           birthday,
           email,
@@ -6963,13 +6972,57 @@
   /* ---------------------------------------------------------------
      Admin: students (create / edit / reset password)
      --------------------------------------------------------------- */
-  function nextStudentId() {
-    var max = state.data.users.reduce(function (m, u) {
-      var x = /^STU-(\d+)$/i.exec(u.id || '');
-      return x ? Math.max(m, parseInt(x[1], 10)) : m;
-    }, 1000);
-    return 'STU-' + (max + 1);
+  function extractBatchTwoDigitYear(batchOrYear) {
+    var s = String(batchOrYear == null ? '' : batchOrYear).trim();
+    var m = s.match(/\b(20\d{2})\b/);
+    if (m) return m[1].slice(-2);
+    var yrs = (state.data && state.data.examYears) || [];
+    if (state.examYearFilter && state.examYearFilter !== 'All' && state.examYearFilter !== 'none') {
+      var fy = yrs.find(function (y) { return y.id === state.examYearFilter; });
+      if (fy && fy.year) return String(fy.year).slice(-2);
+    }
+    var activeYr = yrs.slice().sort(function (a, b) { return a.year - b.year; }).find(function (y) { return y.is_active; }) || yrs[0];
+    if (activeYr && activeYr.year) return String(activeYr.year).slice(-2);
+    return String(new Date().getFullYear()).slice(-2);
   }
+
+  function nextStudentId(batchOrYear) {
+    var yy = extractBatchTwoDigitYear(batchOrYear);
+    var prefix = 'SM' + yy;
+    var rx = new RegExp('^SM' + yy + '(\\d+)$', 'i');
+    var users = ((state.__real || state.data) && (state.__real || state.data).users) || [];
+    var used = new Set();
+    var max = 0;
+    users.forEach(function (u) {
+      var id = String((u && u.id) || '').trim().toUpperCase();
+      if (!id) return;
+      used.add(id);
+      var x = rx.exec(id);
+      if (x) {
+        var n = parseInt(x[1], 10);
+        if (!isNaN(n) && n > max) max = n;
+      }
+    });
+    var nextNum = max;
+    var candidate = '';
+    do {
+      nextNum += 1;
+      candidate = prefix + String(nextNum).padStart(2, '0');
+    } while (used.has(candidate));
+    return candidate;
+  }
+
+  window.handleStudentExamYearChange = function (sel, isExisting) {
+    if (!sel || isExisting) return;
+    var idEl = document.getElementById('stu-id');
+    if (!idEl || idEl.dataset.manualEdit === '1') return;
+    var yrs = (state.data && state.data.examYears) || [];
+    var yr = yrs.find(function (y) { return y.id === sel.value; });
+    if (yr && yr.year) {
+      idEl.value = nextStudentId(yr.year);
+      idEl.dataset.autoGenerated = '1';
+    }
+  };
 
   var inputCls = 'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]';
   var labelCls = 'block text-xs font-bold uppercase text-slate-600 mb-1';
@@ -7063,6 +7116,9 @@
   window.openStudentModal = function (studentId) {
     var existing = studentId ? state.data.users.find(function (u) { return u.id === studentId; }) : null;
     var yearOpts = window.examYearOptionsHtml(existing);
+    var presetYearId = existing ? existing.examYearId : (state.examYearFilter && state.examYearFilter !== 'All' && state.examYearFilter !== 'none' ? state.examYearFilter : '');
+    var presetYearObj = ((state.data && state.data.examYears) || []).find(function (y) { return y.id === presetYearId; });
+    var initialAutoId = existing ? existing.id : nextStudentId(presetYearObj ? presetYearObj.year : '');
     var institutes = typeof window.getManagedInstitutes === 'function' ? window.getManagedInstitutes() : [];
     var currentInst = existing ? String(existing.institute || '').trim() : '';
     if (currentInst && !institutes.some(function (x) { return x.toLowerCase() === currentInst.toLowerCase(); })) {
@@ -7084,7 +7140,7 @@
         '<form onsubmit="saveStudentForm(event, \'' + (existing ? existing.id : '') + '\')" class="space-y-4 mt-4">' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
             '<div><label class="' + labelCls + '">Student ID (login username)</label>' +
-              '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(existing ? existing.id : nextStudentId()) + '" class="' + inputCls + ' font-mono" /></div>' +
+              '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(initialAutoId) + '" data-auto-generated="' + (existing ? '0' : '1') + '" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" placeholder="e.g. SM2601" class="' + inputCls + ' font-mono" /></div>' +
             '<div><label class="' + labelCls + '">' + (existing ? 'New Password (leave empty to keep)' : 'Password *') + '</label>' +
               '<input type="text" id="stu-password" ' + (existing ? '' : 'required') + ' minlength="6" autocomplete="off" placeholder="YYYY-MM-DD (auto from Birthday)" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" class="' + inputCls + ' font-mono" /></div>' +
           '</div>' +
@@ -7109,7 +7165,7 @@
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
             '<div><label class="' + labelCls + '">Exam Year *</label>' +
-              '<select id="stu-examyear" required class="' + inputCls + ' bg-white">' + yearOpts + '</select>' +
+              '<select id="stu-examyear" required onchange="handleStudentExamYearChange(this, ' + (existing ? 'true' : 'false') + ')" class="' + inputCls + ' bg-white">' + yearOpts + '</select>' +
               '<p class="text-[11px] text-slate-500 mt-1">The year this student will sit the examination (not the joining year).</p></div>' +
             '<div><label class="' + labelCls + '">Account Status</label>' +
               '<select id="stu-status" class="' + inputCls + ' bg-white">' +
@@ -7230,7 +7286,9 @@
       return;
     }
 
-    var sid = (document.getElementById('stu-id').value.trim() || nextStudentId()).toUpperCase();
+    var idEl = document.getElementById('stu-id');
+    var rawSidInput = idEl ? idEl.value.trim() : '';
+    var sid = ((rawSidInput && idEl && idEl.dataset.manualEdit === '1') ? rawSidInput : (rawSidInput && rawSidInput.indexOf('SM' + String(yr.year).slice(-2)) === 0 ? rawSidInput : nextStudentId(yr.year))).toUpperCase();
     if (!/^[A-Z0-9_-]{3,32}$/.test(sid)) { showToast('Student ID must be 3-32 letters/numbers (no spaces).', 'error'); return; }
     if (state.data.users.some(function (x) { return String(x.id).toUpperCase() === sid; })) { showToast('That Student ID already exists.', 'error'); return; }
     if (pw.length < 6) { showToast('Password must be at least 6 characters.', 'error'); return; }
@@ -8341,8 +8399,7 @@
 
     var existingIds = new Set();
     var existingNameBirthdays = new Set();
-    var seqMax = 0;
-    var yearPrefix = 'STU-' + new Date().getFullYear() + '-';
+    var seqMaxByYy = {};
 
     var store = activeDataStore();
     var users = Array.isArray(store.users) ? store.users : [];
@@ -8352,9 +8409,11 @@
       if (sid) existingIds.add(sid);
       var ub = normalizeBirthdayCsv(u.birthday);
       if (u.name && ub) existingNameBirthdays.add(String(u.name || '').trim().toLowerCase() + '|' + ub);
-      if (sid.indexOf(yearPrefix) === 0) {
-        var tail = parseInt(sid.slice(yearPrefix.length), 10);
-        if (!isNaN(tail) && tail > seqMax) seqMax = tail;
+      var sm = /^SM(\d{2})(\d+)$/.exec(sid);
+      if (sm) {
+        var yy = sm[1];
+        var tail = parseInt(sm[2], 10);
+        if (!isNaN(tail) && tail > (seqMaxByYy[yy] || 0)) seqMaxByYy[yy] = tail;
       }
     });
 
@@ -8363,15 +8422,11 @@
 
     var seenCsvIds = new Set();
     var seenCsvNameBirthdays = new Set();
-
-    var nextAutoCode = function () {
-      var candidate = '';
-      do {
-        seqMax += 1;
-        candidate = yearPrefix + String(seqMax).padStart(3, '0');
-      } while (existingIds.has(candidate) || seenCsvIds.has(candidate));
-      return candidate;
-    };
+    var reservedExplicitCsvIds = new Set();
+    dataRows.forEach(function (cols) {
+      var rc = idxCode >= 0 ? String(cols[idxCode] || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') : '';
+      if (rc) reservedExplicitCsvIds.add(rc);
+    });
 
     var resolveBatchAndYear = function (rawBatch) {
       var s = String(rawBatch || '').trim();
@@ -8391,6 +8446,24 @@
       return { batch: new Date().getFullYear() + ' A/L', examYearId: null };
     };
 
+    var extractYyFromBatch = function (batchLabel) {
+      var m = String(batchLabel || '').match(/\b(20\d{2})\b/);
+      if (m) return m[1].slice(-2);
+      if (defYr && defYr.year) return String(defYr.year).slice(-2);
+      return String(new Date().getFullYear()).slice(-2);
+    };
+
+    var nextAutoCode = function (yy) {
+      var seq = seqMaxByYy[yy] || 0;
+      var candidate = '';
+      do {
+        seq += 1;
+        candidate = 'SM' + yy + String(seq).padStart(2, '0');
+      } while (existingIds.has(candidate) || seenCsvIds.has(candidate) || reservedExplicitCsvIds.has(candidate));
+      seqMaxByYy[yy] = seq;
+      return candidate;
+    };
+
     return dataRows.map(function (cols, idx) {
       var fullName = idxName >= 0 ? String(cols[idxName] || '').trim() : '';
       var birthdayRaw = idxBirthday >= 0 ? String(cols[idxBirthday] || '').trim() : '';
@@ -8404,9 +8477,9 @@
       var statusRaw = idxStatus >= 0 ? String(cols[idxStatus] || '').trim().toLowerCase() : '';
       var accountStatus = statusRaw === 'inactive' ? 'Inactive' : 'Active';
 
-      var isAutoCode = !rawCode;
-      var studentCode = isAutoCode ? nextAutoCode() : rawCode;
       var resolved = resolveBatchAndYear(batchRaw);
+      var isAutoCode = !rawCode;
+      var studentCode = rawCode;
 
       var pwMode = 'Auto (Birthday YYYY-MM-DD)';
       var pwPreview = birthday || '(invalid)';
@@ -8430,10 +8503,10 @@
       } else if (rawPassword && rawPassword.length < 6) {
         status = 'invalid';
         issue = 'Password < 6 chars';
-      } else if (!/^[A-Z0-9_-]{3,32}$/.test(studentCode)) {
+      } else if (!isAutoCode && !/^[A-Z0-9_-]{3,32}$/.test(studentCode)) {
         status = 'invalid';
         issue = 'Invalid student_id';
-      } else if (existingIds.has(studentCode) || seenCsvIds.has(studentCode)) {
+      } else if (!isAutoCode && (existingIds.has(studentCode) || seenCsvIds.has(studentCode))) {
         status = 'duplicate';
         issue = existingIds.has(studentCode) ? 'Student ID already exists' : 'Duplicate Student ID in CSV';
       } else {
@@ -8442,10 +8515,14 @@
           status = 'duplicate';
           issue = existingNameBirthdays.has(nbKey) ? 'Duplicate Full Name & Birthday in registry' : 'Duplicate row in CSV';
         } else {
+          if (isAutoCode) {
+            studentCode = nextAutoCode(extractYyFromBatch(resolved.batch));
+          }
           seenCsvIds.add(studentCode);
           seenCsvNameBirthdays.add(nbKey);
         }
       }
+      if (!studentCode) studentCode = '—';
 
       return {
         rowNum: idx + 1,
@@ -8577,7 +8654,7 @@
           '<div class="text-xs text-slate-600 space-y-1">' +
             '<div class="font-extrabold text-slate-900 text-sm">Step 1: Prepare your CSV file</div>' +
             '<div>Columns: <code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]">full_name,birthday,exam_year,institute,district,student_id,password,status</code></div>' +
-            '<div>Use Birthday format <code class="font-mono font-bold">YYYY-MM-DD</code> (e.g. <code class="font-mono">2007-05-14</code> — <code class="font-mono">DD/MM/YYYY</code> &amp; <code class="font-mono">DDMMYYYY</code> are auto-converted). Leave <code class="font-mono">password</code> blank to auto-use the student\'s <strong>Birthday (YYYY-MM-DD)</strong>, and leave <code class="font-mono">student_id</code> blank to auto-generate <code class="font-mono">STU-' + new Date().getFullYear() + '-001</code>…</div>' +
+            '<div>Use Birthday format <code class="font-mono font-bold">YYYY-MM-DD</code> (e.g. <code class="font-mono">2007-05-14</code> — <code class="font-mono">DD/MM/YYYY</code> &amp; <code class="font-mono">DDMMYYYY</code> are auto-converted). Leave <code class="font-mono">password</code> blank to auto-use the student\'s <strong>Birthday (YYYY-MM-DD)</strong>, and leave <code class="font-mono">student_id</code> blank to auto-generate <code class="font-mono">SM2601</code>, <code class="font-mono">SM2701</code>… per batch year.</div>' +
           '</div>' +
           '<button type="button" onclick="window.__downloadSampleStudentCsv()" class="shrink-0 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EEDC] border border-slate-200 text-xs font-bold text-[#1F3D2B] inline-flex items-center gap-1.5 shadow-xs">' +
             '<i data-lucide="file-down" class="w-4 h-4 text-[#2F5A40]"></i> Download Sample CSV' +
@@ -8620,11 +8697,12 @@
 
   window.__downloadSampleStudentCsv = function () {
     var yr = new Date().getFullYear();
+    var yyNext2 = String(yr + 2).slice(-2);
     triggerCsvDownload('student-import-sample.csv', [
       ['full_name', 'birthday', 'exam_year', 'institute', 'district', 'student_id', 'password', 'status'],
-      ['Kasun Perera', '2007-05-14', (yr + 2) + ' A/L', 'ගුරුමණ්ඩල', 'Colombo', '', '', 'Active'],
-      ['Nethmi Silva', '2007-11-23', (yr + 2) + ' A/L', 'Znergy', 'Gampaha', 'STU-' + yr + '-010', '', 'Active'],
-      ['Kavindu Jayasinghe', '2008-03-08', (yr + 3) + ' A/L', 'Online', 'Kalutara', '', '', 'Active']
+      ['Kasun Perera', '2007-05-14', yr + ' A/L', 'ගුරුමණ්ඩල', 'Colombo', '', '', 'Active'],
+      ['Nethmi Silva', '2007-11-23', (yr + 2) + ' A/L', 'Znergy', 'Gampaha', 'SM' + yyNext2 + '10', '', 'Active'],
+      ['Kavindu Jayasinghe', '2008-03-08', (yr + 1) + ' A/L', 'Online', 'Kalutara', '', '', 'Active']
     ]);
     showToast('Sample CSV downloaded.', 'success');
   };

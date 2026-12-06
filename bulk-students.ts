@@ -250,11 +250,10 @@ export async function POST(request: Request): Promise<Response> {
       (defaultYearRec ? `${defaultYearRec.year} A/L` : '2026 A/L');
     const defaultInstitute = cleanString(body.default_institute, 120);
 
-    // Load existing students to prevent duplicates and pick safe sequential codes if blank
+    // Load existing students to prevent duplicates and pick safe per-batch SM{YY}{NN} codes if blank
     const existingIds = new Set<string>();
     const existingNameBirthdays = new Set<string>();
-    let seqMax = 0;
-    const yearPrefix = `STU-${new Date().getFullYear()}-`;
+    const seqMaxByYy = new Map<string, number>();
 
     let existingRowsRes = await supabaseAdmin.from('students').select('id, name, birthday');
     if (existingRowsRes.error && /birthday|column.*does not exist/i.test(existingRowsRes.error.message || '')) {
@@ -272,24 +271,44 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     for (const row of existingRowsRes.data || []) {
-      const sid = String(row.id || '').toUpperCase();
+      const sid = String(row.id || '').trim().toUpperCase();
       if (sid) existingIds.add(sid);
       const bday = normalizeBirthday((row as { birthday?: unknown }).birthday);
       if (row.name && bday) {
         existingNameBirthdays.add(`${String(row.name).trim().toLowerCase()}|${bday}`);
       }
-      if (sid.startsWith(yearPrefix)) {
-        const tail = Number.parseInt(sid.slice(yearPrefix.length), 10);
-        if (Number.isFinite(tail) && tail > seqMax) seqMax = tail;
+      const smMatch = /^SM(\d{2})(\d+)$/.exec(sid);
+      if (smMatch) {
+        const yy = smMatch[1];
+        const tail = Number.parseInt(smMatch[2], 10);
+        if (Number.isFinite(tail) && tail > (seqMaxByYy.get(yy) || 0)) {
+          seqMaxByYy.set(yy, tail);
+        }
       }
     }
 
-    function nextSequentialCode(): string {
+    const reservedExplicitCodes = new Set<string>();
+    for (const rawItem of body.students as IncomingStudent[]) {
+      const rc = normalizeStudentCode(rawItem?.student_code ?? rawItem?.student_id);
+      if (rc) reservedExplicitCodes.add(rc);
+    }
+
+    function extractTwoDigitYear(batchStr: string): string {
+      const m = String(batchStr || '').match(/\b(20\d{2})\b/);
+      if (m) return m[1].slice(-2);
+      const fm = String(defaultBatch || '').match(/\b(20\d{2})\b/);
+      if (fm) return fm[1].slice(-2);
+      return String(new Date().getFullYear()).slice(-2);
+    }
+
+    function nextSequentialCode(yy: string): string {
+      let seq = seqMaxByYy.get(yy) || 0;
       let candidate = '';
       do {
-        seqMax += 1;
-        candidate = `${yearPrefix}${String(seqMax).padStart(3, '0')}`;
-      } while (existingIds.has(candidate));
+        seq += 1;
+        candidate = `SM${yy}${String(seq).padStart(2, '0')}`;
+      } while (existingIds.has(candidate) || reservedExplicitCodes.has(candidate));
+      seqMaxByYy.set(yy, seq);
       return candidate;
     }
 
@@ -378,7 +397,35 @@ export async function POST(request: Request): Promise<Response> {
         continue;
       }
 
-      const studentCode = rawCode || nextSequentialCode();
+      const nameBirthdayKey = `${fullName.toLowerCase()}|${birthday}`;
+      if (existingNameBirthdays.has(nameBirthdayKey)) {
+        skipped.push({
+          student_code: rawCode || '—',
+          full_name: fullName,
+          reason: 'Duplicate Full Name and Birthday.',
+        });
+        continue;
+      }
+
+      if (rawCode && existingIds.has(rawCode)) {
+        skipped.push({
+          student_code: rawCode,
+          full_name: fullName,
+          reason: 'Student ID already exists.',
+        });
+        continue;
+      }
+
+      const batchSource =
+        typeof rawItem?.exam_year === 'string' && rawItem.exam_year.trim()
+          ? rawItem.exam_year
+          : typeof rawItem?.batch === 'string'
+            ? rawItem.batch
+            : '';
+      const resolved = resolveExamYear(batchSource, rawItem?.exam_year_id);
+      const yy = extractTwoDigitYear(resolved.batch);
+
+      const studentCode = rawCode || nextSequentialCode(yy);
       if (!/^[A-Z0-9_-]{3,32}$/.test(studentCode)) {
         failed.push({
           student_code: studentCode,
@@ -397,26 +444,8 @@ export async function POST(request: Request): Promise<Response> {
         continue;
       }
 
-      const nameBirthdayKey = `${fullName.toLowerCase()}|${birthday}`;
-      if (existingNameBirthdays.has(nameBirthdayKey)) {
-        skipped.push({
-          student_code: studentCode,
-          full_name: fullName,
-          reason: 'Duplicate Full Name and Birthday.',
-        });
-        continue;
-      }
-
       existingIds.add(studentCode);
       existingNameBirthdays.add(nameBirthdayKey);
-
-      const batchSource =
-        typeof rawItem?.exam_year === 'string' && rawItem.exam_year.trim()
-          ? rawItem.exam_year
-          : typeof rawItem?.batch === 'string'
-            ? rawItem.batch
-            : '';
-      const resolved = resolveExamYear(batchSource, rawItem?.exam_year_id);
 
       const effectivePassword = rawPassword || birthday;
 

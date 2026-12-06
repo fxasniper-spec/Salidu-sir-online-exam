@@ -452,8 +452,7 @@ async function startServer(): Promise<void> {
 
         const existingIds = new Set<string>();
         const existingNameBirthdays = new Set<string>();
-        let seqMax = 0;
-        const yearPrefix = `STU-${new Date().getFullYear()}-`;
+        const seqMaxByYy = new Map<string, number>();
 
         let existingRes = await supabaseAdmin.from('students').select('id, name, birthday');
         if (existingRes.error && /birthday|column.*does not exist/i.test(existingRes.error.message || '')) {
@@ -468,24 +467,47 @@ async function startServer(): Promise<void> {
           return;
         }
         for (const row of existingRes.data || []) {
-          const sid = String(row.id || '').toUpperCase();
+          const sid = String(row.id || '').trim().toUpperCase();
           if (sid) existingIds.add(sid);
           const bday = normBirthday((row as { birthday?: unknown }).birthday);
           if (row.name && bday) {
             existingNameBirthdays.add(`${String(row.name).trim().toLowerCase()}|${bday}`);
           }
-          if (sid.startsWith(yearPrefix)) {
-            const tail = Number.parseInt(sid.slice(yearPrefix.length), 10);
-            if (Number.isFinite(tail) && tail > seqMax) seqMax = tail;
+          const smMatch = /^SM(\d{2})(\d+)$/.exec(sid);
+          if (smMatch) {
+            const yy = smMatch[1];
+            const tail = Number.parseInt(smMatch[2], 10);
+            if (Number.isFinite(tail) && tail > (seqMaxByYy.get(yy) || 0)) {
+              seqMaxByYy.set(yy, tail);
+            }
           }
         }
 
-        const nextCode = (): string => {
+        const reservedExplicitCodes = new Set<string>();
+        for (const rawItem of body.students as Array<Record<string, unknown>>) {
+          const rc = String(rawItem?.student_code ?? rawItem?.student_id ?? '')
+            .trim()
+            .toUpperCase()
+            .replace(/[^A-Z0-9_-]/g, '');
+          if (rc) reservedExplicitCodes.add(rc);
+        }
+
+        const extractTwoDigitYear = (batchStr: string): string => {
+          const m = String(batchStr || '').match(/\b(20\d{2})\b/);
+          if (m) return m[1].slice(-2);
+          const fm = String(defaultBatch || '').match(/\b(20\d{2})\b/);
+          if (fm) return fm[1].slice(-2);
+          return String(new Date().getFullYear()).slice(-2);
+        };
+
+        const nextCode = (yy: string): string => {
+          let seq = seqMaxByYy.get(yy) || 0;
           let candidate = '';
           do {
-            seqMax += 1;
-            candidate = `${yearPrefix}${String(seqMax).padStart(3, '0')}`;
-          } while (existingIds.has(candidate));
+            seq += 1;
+            candidate = `SM${yy}${String(seq).padStart(2, '0')}`;
+          } while (existingIds.has(candidate) || reservedExplicitCodes.has(candidate));
+          seqMaxByYy.set(yy, seq);
           return candidate;
         };
 
@@ -554,22 +576,16 @@ async function startServer(): Promise<void> {
             failed.push({ student_code: rawCode || '—', full_name: fullName, reason: 'Password must be at least 6 characters.' });
             continue;
           }
-          const studentCode = rawCode || nextCode();
-          if (!/^[A-Z0-9_-]{3,32}$/.test(studentCode)) {
-            failed.push({ student_code: studentCode, full_name: fullName, reason: 'Invalid student_id.' });
-            continue;
-          }
-          if (existingIds.has(studentCode)) {
-            skipped.push({ student_code: studentCode, full_name: fullName, reason: 'Student ID already exists.' });
-            continue;
-          }
+
           const nbKey = `${fullName.toLowerCase()}|${birthday}`;
           if (existingNameBirthdays.has(nbKey)) {
-            skipped.push({ student_code: studentCode, full_name: fullName, reason: 'Duplicate Full Name and Birthday.' });
+            skipped.push({ student_code: rawCode || '—', full_name: fullName, reason: 'Duplicate Full Name and Birthday.' });
             continue;
           }
-          existingIds.add(studentCode);
-          existingNameBirthdays.add(nbKey);
+          if (rawCode && existingIds.has(rawCode)) {
+            skipped.push({ student_code: rawCode, full_name: fullName, reason: 'Student ID already exists.' });
+            continue;
+          }
 
           const batchSource =
             typeof rawItem?.exam_year === 'string' && rawItem.exam_year.trim()
@@ -578,6 +594,20 @@ async function startServer(): Promise<void> {
                 ? rawItem.batch
                 : '';
           const resolved = resolveYear(batchSource, rawItem?.exam_year_id);
+          const yy = extractTwoDigitYear(resolved.batch);
+
+          const studentCode = rawCode || nextCode(yy);
+          if (!/^[A-Z0-9_-]{3,32}$/.test(studentCode)) {
+            failed.push({ student_code: studentCode, full_name: fullName, reason: 'Invalid student_id.' });
+            continue;
+          }
+          if (existingIds.has(studentCode)) {
+            skipped.push({ student_code: studentCode, full_name: fullName, reason: 'Student ID already exists.' });
+            continue;
+          }
+          existingIds.add(studentCode);
+          existingNameBirthdays.add(nbKey);
+
           const effectivePassword = rawPassword || birthday;
 
           prepared.push({
