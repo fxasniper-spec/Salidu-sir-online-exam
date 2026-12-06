@@ -505,7 +505,7 @@ async function startServer(): Promise<void> {
           let candidate = '';
           do {
             seq += 1;
-            candidate = `SM${yy}${String(seq).padStart(2, '0')}`;
+            candidate = `SM${yy}${String(seq).padStart(3, '0')}`;
           } while (existingIds.has(candidate) || reservedExplicitCodes.has(candidate));
           seqMaxByYy.set(yy, seq);
           return candidate;

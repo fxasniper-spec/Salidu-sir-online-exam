@@ -2355,7 +2355,7 @@
                   <form onsubmit="handleLogin(event)" class="space-y-4">
                     <div>
                       <label class="block text-xs font-bold uppercase tracking-wider text-[#1F2A24] mb-1.5">Student ID or Admin Email</label>
-                      <input type="text" id="student-id" required autocomplete="username" placeholder="e.g. SM2601  (Admin: your email)" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
+                      <input type="text" id="student-id" required autocomplete="username" placeholder="e.g. SM26001  (Admin: your email)" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label class="block text-xs font-bold uppercase tracking-wider text-[#1F2A24] mb-1.5">${t('passwordLabel')}</label>
@@ -2417,7 +2417,7 @@
         return;
       }
 
-      // Collision-proof ID: SM{YY}{NN} sequential per batch year
+      // Collision-proof ID: SM{YY}{NNN} sequential per batch year
       const bm = String(batch || '').match(/\b(20\d{2})\b/);
       const regYy = (bm ? bm[1] : String(new Date().getFullYear())).slice(-2);
       const regRx = new RegExp('^SM' + regYy + '(\\d+)$', 'i');
@@ -2426,9 +2426,9 @@
         const m = regRx.exec(u.id || '');
         return m ? Math.max(max, parseInt(m[1], 10)) : max;
       }, 0) + 1;
-      while (usedRegIds.has('SM' + regYy + String(nextStuNum).padStart(2, '0'))) nextStuNum += 1;
+      while (usedRegIds.has('SM' + regYy + String(nextStuNum).padStart(3, '0'))) nextStuNum += 1;
       const newStudent = {
-        id: 'SM' + regYy + String(nextStuNum).padStart(2, '0'),
+        id: 'SM' + regYy + String(nextStuNum).padStart(3, '0'),
         name,
         email,
         password,
@@ -3219,9 +3219,9 @@
           const m = stuRx.exec(u.id || '');
           return m ? Math.max(max, parseInt(m[1], 10)) : max;
         }, 0) + 1;
-        while (usedStuIds.has('SM' + stuYy + String(nextStuNum).padStart(2, '0'))) nextStuNum += 1;
+        while (usedStuIds.has('SM' + stuYy + String(nextStuNum).padStart(3, '0'))) nextStuNum += 1;
         const newStu = {
-          id: 'SM' + stuYy + String(nextStuNum).padStart(2, '0'),
+          id: 'SM' + stuYy + String(nextStuNum).padStart(3, '0'),
           name,
           birthday,
           email,
@@ -7007,7 +7007,7 @@
     var candidate = '';
     do {
       nextNum += 1;
-      candidate = prefix + String(nextNum).padStart(2, '0');
+      candidate = prefix + String(nextNum).padStart(3, '0');
     } while (used.has(candidate));
     return candidate;
   }
@@ -7140,7 +7140,7 @@
         '<form onsubmit="saveStudentForm(event, \'' + (existing ? existing.id : '') + '\')" class="space-y-4 mt-4">' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
             '<div><label class="' + labelCls + '">Student ID (login username)</label>' +
-              '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(initialAutoId) + '" data-auto-generated="' + (existing ? '0' : '1') + '" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" placeholder="e.g. SM2601" class="' + inputCls + ' font-mono" /></div>' +
+              '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(initialAutoId) + '" data-auto-generated="' + (existing ? '0' : '1') + '" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" placeholder="e.g. SM26001" class="' + inputCls + ' font-mono" /></div>' +
             '<div><label class="' + labelCls + '">' + (existing ? 'New Password (leave empty to keep)' : 'Password *') + '</label>' +
               '<input type="text" id="stu-password" ' + (existing ? '' : 'required') + ' minlength="6" autocomplete="off" placeholder="YYYY-MM-DD (auto from Birthday)" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" class="' + inputCls + ' font-mono" /></div>' +
           '</div>' +
@@ -8458,7 +8458,7 @@
       var candidate = '';
       do {
         seq += 1;
-        candidate = 'SM' + yy + String(seq).padStart(2, '0');
+        candidate = 'SM' + yy + String(seq).padStart(3, '0');
       } while (existingIds.has(candidate) || seenCsvIds.has(candidate) || reservedExplicitCsvIds.has(candidate));
       seqMaxByYy[yy] = seq;
       return candidate;
@@ -8654,7 +8654,7 @@
           '<div class="text-xs text-slate-600 space-y-1">' +
             '<div class="font-extrabold text-slate-900 text-sm">Step 1: Prepare your CSV file</div>' +
             '<div>Columns: <code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]">full_name,birthday,exam_year,institute,district,student_id,password,status</code></div>' +
-            '<div>Use Birthday format <code class="font-mono font-bold">YYYY-MM-DD</code> (e.g. <code class="font-mono">2007-05-14</code> — <code class="font-mono">DD/MM/YYYY</code> &amp; <code class="font-mono">DDMMYYYY</code> are auto-converted). Leave <code class="font-mono">password</code> blank to auto-use the student\'s <strong>Birthday (YYYY-MM-DD)</strong>, and leave <code class="font-mono">student_id</code> blank to auto-generate <code class="font-mono">SM2601</code>, <code class="font-mono">SM2701</code>… per batch year.</div>' +
+            '<div>Use Birthday format <code class="font-mono font-bold">YYYY-MM-DD</code> (e.g. <code class="font-mono">2007-05-14</code> — <code class="font-mono">DD/MM/YYYY</code> &amp; <code class="font-mono">DDMMYYYY</code> are auto-converted). Leave <code class="font-mono">password</code> blank to auto-use the student\'s <strong>Birthday (YYYY-MM-DD)</strong>, and leave <code class="font-mono">student_id</code> blank to auto-generate <code class="font-mono">SM26001</code>, <code class="font-mono">SM27001</code>… per batch year.</div>' +
           '</div>' +
           '<button type="button" onclick="window.__downloadSampleStudentCsv()" class="shrink-0 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EEDC] border border-slate-200 text-xs font-bold text-[#1F3D2B] inline-flex items-center gap-1.5 shadow-xs">' +
             '<i data-lucide="file-down" class="w-4 h-4 text-[#2F5A40]"></i> Download Sample CSV' +
@@ -8701,7 +8701,7 @@
     triggerCsvDownload('student-import-sample.csv', [
       ['full_name', 'birthday', 'exam_year', 'institute', 'district', 'student_id', 'password', 'status'],
       ['Kasun Perera', '2007-05-14', yr + ' A/L', 'ගුරුමණ්ඩල', 'Colombo', '', '', 'Active'],
-      ['Nethmi Silva', '2007-11-23', (yr + 2) + ' A/L', 'Znergy', 'Gampaha', 'SM' + yyNext2 + '10', '', 'Active'],
+      ['Nethmi Silva', '2007-11-23', (yr + 2) + ' A/L', 'Znergy', 'Gampaha', 'SM' + yyNext2 + '010', '', 'Active'],
       ['Kavindu Jayasinghe', '2008-03-08', (yr + 1) + ' A/L', 'Online', 'Kalutara', '', '', 'Active']
     ]);
     showToast('Sample CSV downloaded.', 'success');
