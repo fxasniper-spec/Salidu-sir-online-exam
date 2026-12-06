@@ -1,7 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/portal",
+      "destination": "/portal/",
+      "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/portal/",
+      "destination": "/portal/index.html"
+    }
+  ],
   "functions": {
     "api/**/*.ts": {
       "maxDuration": 30
