@@ -265,6 +265,7 @@
       #app button, #app a { touch-action: manipulation; }
       #app .px-8 { padding-left: 1rem; padding-right: 1rem; }
     }
+    #pdfx-pdf-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
@@ -8914,7 +8915,7 @@
 })();
 </script>
 <script src="/portal/pdf-exam-admin.js?v=20261205f"></script>
-<script src="/portal/pdf-exam-student.js?v=20261206a"></script>
+<script src="/portal/pdf-exam-student.js?v=20261206b"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
