@@ -172,11 +172,23 @@ function normalizeBirthday(raw: unknown): string {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+function parseExamYearNumber(raw: unknown): number | null {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+  const m4 = s.match(/(?:^|\D)(20\d{2})(?:\D|$)/);
+  if (m4) return Number.parseInt(m4[1], 10);
+  const m2 = s.match(/(?:^|\D)(2[0-9]|3\d)(?:\D|$)/);
+  if (m2) return 2000 + Number.parseInt(m2[1], 10);
+  return null;
+}
+
 function normalizeBatchText(raw: unknown): string {
   const s = String(raw == null ? '' : raw).trim();
   if (!s) return '';
-  const m = s.match(/\b(20\d{2})\b/);
-  if (m && /^\d{4}$/.test(s)) return `${m[1]} A/L`;
+  const yNum = parseExamYearNumber(s);
+  if (yNum !== null && (/^\d{2,4}$/.test(s) || /^(?:20)?\d{2}\s*a\/?l$/i.test(s))) {
+    return `${yNum} A/L`;
+  }
   return s.slice(0, 60);
 }
 
@@ -293,13 +305,12 @@ export async function POST(request: Request): Promise<Response> {
       if (rc) reservedExplicitCodes.add(rc);
     }
 
-    function extractTwoDigitYear(batchStr: string): string {
-      const m = String(batchStr || '').match(/\b(20\d{2})\b/);
-      if (m) return m[1].slice(-2);
-      const fm = String(defaultBatch || '').match(/\b(20\d{2})\b/);
-      if (fm) return fm[1].slice(-2);
-      return String(new Date().getFullYear()).slice(-2);
-    }
+    const sortedExamYears = examYears.slice().sort((a, b) => Number(a.year || 0) - Number(b.year || 0));
+    const defaultYearNum =
+      (defaultYearRec && Number(defaultYearRec.year)) ||
+      parseExamYearNumber(defaultBatch) ||
+      (sortedExamYears[0] ? Number(sortedExamYears[0].year) : null) ||
+      new Date().getFullYear();
 
     function nextSequentialCode(yy: string): string {
       let seq = seqMaxByYy.get(yy) || 0;
@@ -312,32 +323,55 @@ export async function POST(request: Request): Promise<Response> {
       return candidate;
     }
 
-    function resolveExamYear(batchRaw: string, rowYearId: unknown): { batch: string; examYearId: string | null } {
-      if (
+    function resolveExamYear(
+      batchRaw: string,
+      rowYearId: unknown
+    ): { batch: string; examYearId: string | null; yearNum: number } {
+      const uuidValid =
         typeof rowYearId === 'string' &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rowYearId.trim())
-      ) {
-        const matched = examYears.find((y) => y.id === rowYearId.trim());
-        if (matched) {
-          return { batch: `${matched.year} A/L`, examYearId: matched.id };
-        }
-      }
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rowYearId.trim());
+      const byId = uuidValid ? examYears.find((y) => y.id === String(rowYearId).trim()) || null : null;
+
       const norm = normalizeBatchText(batchRaw);
       if (norm) {
         const lower = norm.toLowerCase();
-        const yearNumMatch = norm.match(/\b(20\d{2})\b/);
+        const parsedYear = parseExamYearNumber(norm);
+        if (byId && parsedYear !== null && Number(byId.year) === parsedYear) {
+          return { batch: `${byId.year} A/L`, examYearId: byId.id, yearNum: Number(byId.year) };
+        }
         const matched = examYears.find(
           (y) =>
-            String(y.year) === (yearNumMatch ? yearNumMatch[1] : '') ||
+            (parsedYear !== null && Number(y.year) === parsedYear) ||
             String(y.label || '').trim().toLowerCase() === lower ||
             `${y.year} a/l` === lower
         );
         if (matched) {
-          return { batch: `${matched.year} A/L`, examYearId: matched.id };
+          return { batch: `${matched.year} A/L`, examYearId: matched.id, yearNum: Number(matched.year) };
         }
-        return { batch: norm, examYearId: defaultExamYearId };
+        if (parsedYear !== null) {
+          return { batch: `${parsedYear} A/L`, examYearId: null, yearNum: parsedYear };
+        }
+        if (byId) {
+          return { batch: `${byId.year} A/L`, examYearId: byId.id, yearNum: Number(byId.year) };
+        }
+        return { batch: norm, examYearId: null, yearNum: defaultYearNum };
       }
-      return { batch: defaultBatch, examYearId: defaultExamYearId };
+
+      if (byId) {
+        return { batch: `${byId.year} A/L`, examYearId: byId.id, yearNum: Number(byId.year) };
+      }
+      if (defaultYearRec) {
+        return {
+          batch: `${defaultYearRec.year} A/L`,
+          examYearId: defaultYearRec.id,
+          yearNum: Number(defaultYearRec.year),
+        };
+      }
+      return {
+        batch: `${defaultYearNum} A/L`,
+        examYearId: defaultExamYearId,
+        yearNum: defaultYearNum,
+      };
     }
 
     interface PreparedRow {
@@ -423,7 +457,7 @@ export async function POST(request: Request): Promise<Response> {
             ? rawItem.batch
             : '';
       const resolved = resolveExamYear(batchSource, rawItem?.exam_year_id);
-      const yy = extractTwoDigitYear(resolved.batch);
+      const yy = String(resolved.yearNum).slice(-2);
 
       const studentCode = rawCode || nextSequentialCode(yy);
       if (!/^[A-Z0-9_-]{3,32}$/.test(studentCode)) {
