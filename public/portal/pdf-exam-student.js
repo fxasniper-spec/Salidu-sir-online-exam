@@ -659,28 +659,29 @@
     }, 35);
   }
 
-  function previewZoomCssScale() {
+  function previewZoomCssScale(skipScrollRestore) {
     if (!S.numPages) return;
     var scroller = $('pdfx-pdf-scroll');
-    var ratio = (scroller && scroller.scrollHeight > 0) ? (scroller.scrollTop / scroller.scrollHeight) : 0;
+    var ratio = (!skipScrollRestore && scroller && scroller.scrollHeight > 0) ? (scroller.scrollTop / scroller.scrollHeight) : 0;
     var fallbackMeta = S.pageMeta[S.page || 1] || S.pageMeta[1];
     if (!fallbackMeta) return;
+    var anyChanged = false;
     for (var p = 1; p <= S.numPages; p++) {
       var meta = S.pageMeta[p] || fallbackMeta;
       var sc = calcScale(meta.width);
-      var w = Math.floor(meta.width * sc), h = Math.floor(meta.height * sc);
+      var w = Math.floor(meta.width * sc) + 'px', h = Math.floor(meta.height * sc) + 'px';
       var wrap = $('pdfx-page-wrap-' + p);
       var canvas = $('pdfx-canvas-' + p);
       if (wrap) {
-        wrap.style.width = w + 'px';
-        wrap.style.minHeight = h + 'px';
+        if (wrap.style.width !== w) { wrap.style.width = w; anyChanged = true; }
+        if (wrap.style.minHeight !== h) { wrap.style.minHeight = h; anyChanged = true; }
       }
       if (canvas) {
-        canvas.style.width = w + 'px';
-        canvas.style.height = h + 'px';
+        if (canvas.style.width !== w) { canvas.style.width = w; anyChanged = true; }
+        if (canvas.style.height !== h) { canvas.style.height = h; anyChanged = true; }
       }
     }
-    if (scroller && ratio > 0) {
+    if (!skipScrollRestore && anyChanged && scroller && ratio > 0) {
       scroller.scrollTop = Math.round(ratio * scroller.scrollHeight);
     }
   }
@@ -716,6 +717,14 @@
     }, typeof delayMs === 'number' ? delayMs : 250);
   }
 
+  function updateZoomLabelOnly() {
+    var ztxt = S.zoomMode === 'fit' ? 'Fit' : Math.round(S.zoom * 100) + '%';
+    var z = $('pdfx-zoom-label');
+    if (z && z.textContent !== ztxt) z.textContent = ztxt;
+    var zm = $('pdfx-zoom-label-mob');
+    if (zm && zm.textContent !== ztxt) zm.textContent = ztxt;
+  }
+
   function attachPdfGestures() {
     var scroller = $('pdfx-pdf-scroll');
     if (!scroller) return;
@@ -723,30 +732,79 @@
     if (scroller.dataset.gesturesBound === '1') return;
     scroller.dataset.gesturesBound = '1';
 
-    var pinch = { active: false, startDist: 0, startZoom: 1, raf: 0 };
+    var pinch = {
+      active: false,
+      startDist: 0,
+      startZoom: 1,
+      visualScale: 1,
+      scrollerLeft: 0,
+      scrollerTop: 0,
+      hostOffsetX: 0,
+      hostOffsetY: 0,
+      startScrollLeft: 0,
+      startScrollTop: 0,
+      localX: 0,
+      localY: 0,
+      curMidX: 0,
+      curMidY: 0,
+      raf: 0
+    };
     function touchDist(t0, t1) {
       var dx = t0.clientX - t1.clientX, dy = t0.clientY - t1.clientY;
       return Math.sqrt(dx * dx + dy * dy);
     }
     scroller.addEventListener('touchstart', function (ev) {
       if (!S.pdf || ev.touches.length !== 2) return;
+      var host = $('pdfx-pages-host');
+      if (!host) return;
+      clearTimeout(S.zoomTimer);
+      S.zoomTimer = null;
+      clearTimeout(S.prerenderTimer);
+
+      var scrollerRect = scroller.getBoundingClientRect();
+      var hostRect = host.getBoundingClientRect();
+      var midX = (ev.touches[0].clientX + ev.touches[1].clientX) * 0.5 - scrollerRect.left;
+      var midY = (ev.touches[0].clientY + ev.touches[1].clientY) * 0.5 - scrollerRect.top;
+
       pinch.active = true;
       pinch.startDist = Math.max(10, touchDist(ev.touches[0], ev.touches[1]));
       pinch.startZoom = (S.zoomMode === 'fit') ? 1 : S.zoom;
+      pinch.visualScale = 1;
+      pinch.scrollerLeft = scrollerRect.left;
+      pinch.scrollerTop = scrollerRect.top;
+      pinch.startScrollLeft = scroller.scrollLeft;
+      pinch.startScrollTop = scroller.scrollTop;
+      pinch.hostOffsetX = hostRect.left - scrollerRect.left + pinch.startScrollLeft;
+      pinch.hostOffsetY = hostRect.top - scrollerRect.top + pinch.startScrollTop;
+      pinch.localX = pinch.startScrollLeft + midX - pinch.hostOffsetX;
+      pinch.localY = pinch.startScrollTop + midY - pinch.hostOffsetY;
+      pinch.curMidX = midX;
+      pinch.curMidY = midY;
+
+      host.style.transformOrigin = '0 0';
+      host.style.willChange = 'transform';
     }, { passive: true });
     scroller.addEventListener('touchmove', function (ev) {
       if (!pinch.active || ev.touches.length !== 2 || !S.pdf) return;
       if (ev.cancelable) ev.preventDefault();
       var dist = touchDist(ev.touches[0], ev.touches[1]);
-      var nextZoom = Math.max(0.6, Math.min(2.2, Math.round((pinch.startZoom * (dist / pinch.startDist)) * 100) / 100));
-      if (nextZoom === S.zoom && S.zoomMode === 'custom') return;
+      var nextZoom = Math.max(0.6, Math.min(2.2, pinch.startZoom * (dist / pinch.startDist)));
+      pinch.visualScale = nextZoom / pinch.startZoom;
+      pinch.curMidX = (ev.touches[0].clientX + ev.touches[1].clientX) * 0.5 - pinch.scrollerLeft;
+      pinch.curMidY = (ev.touches[0].clientY + ev.touches[1].clientY) * 0.5 - pinch.scrollerTop;
       S.zoomMode = 'custom';
-      S.zoom = nextZoom;
+      S.zoom = Math.round(nextZoom * 100) / 100;
       if (!pinch.raf) {
         pinch.raf = requestAnimationFrame(function () {
           pinch.raf = 0;
-          previewZoomCssScale();
-          updatePageIndicator();
+          if (!pinch.active) return;
+          var host = $('pdfx-pages-host');
+          if (host) {
+            var tx = pinch.curMidX - (pinch.hostOffsetX - pinch.startScrollLeft) - pinch.localX * pinch.visualScale;
+            var ty = pinch.curMidY - (pinch.hostOffsetY - pinch.startScrollTop) - pinch.localY * pinch.visualScale;
+            host.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + pinch.visualScale.toFixed(4) + ')';
+          }
+          updateZoomLabelOnly();
         });
       }
     }, { passive: false });
@@ -754,7 +812,22 @@
       if (!pinch.active) return;
       if (ev.touches && ev.touches.length >= 2) return;
       pinch.active = false;
-      scheduleZoomRerender(250);
+      if (pinch.raf) {
+        cancelAnimationFrame(pinch.raf);
+        pinch.raf = 0;
+      }
+      var host = $('pdfx-pages-host');
+      if (host) {
+        host.style.transform = '';
+        host.style.transformOrigin = '';
+        host.style.willChange = '';
+      }
+      var vs = pinch.visualScale || 1;
+      previewZoomCssScale(true);
+      scroller.scrollTop = Math.max(0, Math.round(pinch.hostOffsetY + pinch.localY * vs - pinch.curMidY));
+      scroller.scrollLeft = Math.max(0, Math.round((pinch.startScrollLeft + pinch.curMidX) * vs - pinch.curMidX));
+      updatePageIndicator();
+      scheduleZoomRerender(80);
     }
     scroller.addEventListener('touchend', endPinch, { passive: true });
     scroller.addEventListener('touchcancel', endPinch, { passive: true });
@@ -782,7 +855,7 @@
       var sc = calcScale(meta.width);
       var w = Math.floor(meta.width * sc), h = Math.floor(meta.height * sc);
       html += '<div id="pdfx-page-wrap-' + p + '" data-page="' + p + '" class="mx-auto bg-white rounded-xl shadow-sm border border-slate-200/80 overflow-hidden relative flex items-center justify-center" style="width:' + w + 'px;min-height:' + h + 'px">' +
-        '<canvas id="pdfx-canvas-' + p + '" class="block transition-[width,height] duration-75 ease-out"></canvas>' +
+        '<canvas id="pdfx-canvas-' + p + '" class="block"></canvas>' +
         '<span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-bold pointer-events-none">Page ' + p + ' / ' + S.numPages + '</span>' +
         '</div>';
     }
@@ -1002,27 +1075,92 @@
     var mobBadge = $('pdfx-mob-omr-count');
     if (mobBadge) mobBadge.textContent = answered + '/' + total;
 
+    var labels = {
+      all: 'All (' + total + ')',
+      unanswered: 'Left (' + unanswered + ')',
+      flagged: 'Flag (' + flaggedCount + ')'
+    };
+
     ['pdfx-omr-filters', 'pdfx-mobile-omr-filters'].forEach(function (fid) {
       var fhost = $(fid);
       if (!fhost) return;
+      var existingBtns = fhost.querySelectorAll('button[data-filter-id]');
+      if (existingBtns.length === 3) {
+        for (var i = 0; i < existingBtns.length; i++) {
+          var b = existingBtns[i];
+          var id = b.getAttribute('data-filter-id');
+          var on = S.filter === id;
+          b.textContent = labels[id] || '';
+          b.className = 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition ' +
+            (on ? 'bg-[#1F3D2B] text-[#FBF7EC] shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70');
+        }
+        return;
+      }
       var tab = function (id, label) {
         var on = S.filter === id;
-        return '<button type="button" onclick="pdfxStudent.setFilter(\'' + id + '\')" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition ' +
+        return '<button type="button" data-filter-id="' + id + '" onclick="pdfxStudent.setFilter(\'' + id + '\')" class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition ' +
           (on ? 'bg-[#1F3D2B] text-[#FBF7EC] shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70') + '">' + label + '</button>';
       };
-      fhost.innerHTML = tab('all', 'All (' + total + ')') +
-        tab('unanswered', 'Left (' + unanswered + ')') +
-        tab('flagged', 'Flag (' + flaggedCount + ')');
+      fhost.innerHTML = tab('all', labels.all) +
+        tab('unanswered', labels.unanswered) +
+        tab('flagged', labels.flagged);
     });
+  }
+
+  function matchesOmrFilter(q) {
+    if (S.filter === 'unanswered') return !Number(S.answers[String(q)] || 0);
+    if (S.filter === 'flagged') return !!S.flagged[String(q)];
+    return true;
+  }
+
+  function patchFilteredOmrRow(listEl, q) {
+    var rowEl = listEl.querySelector('#pdfx-omr-row-' + q);
+    var shouldShow = matchesOmrFilter(q);
+    if (!shouldShow) {
+      if (rowEl) {
+        var parentWrap = rowEl.parentNode;
+        rowEl.remove();
+        if (parentWrap && parentWrap.children.length === 0) {
+          listEl.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">No questions match this filter.</div>';
+        }
+      }
+      return;
+    }
+
+    if (rowEl) {
+      rowEl.className = omrRowClass(q);
+      rowEl.innerHTML = omrRowInnerHtml(q);
+      return;
+    }
+
+    var container = listEl.querySelector('.pdfx-omr-rows');
+    if (!container) {
+      listEl.innerHTML = '<div class="space-y-2 pdfx-omr-rows"></div>';
+      container = listEl.querySelector('.pdfx-omr-rows');
+    }
+    if (!container) return;
+    var newRow = document.createElement('div');
+    newRow.id = 'pdfx-omr-row-' + q;
+    newRow.setAttribute('data-q', String(q));
+    newRow.setAttribute('onclick', 'pdfxStudent.focusQ(' + q + ')');
+    newRow.className = omrRowClass(q);
+    newRow.innerHTML = omrRowInnerHtml(q);
+
+    var inserted = false;
+    var children = container.children;
+    for (var i = 0; i < children.length; i++) {
+      var childQ = Number(children[i].getAttribute('data-q') || (children[i].id || '').replace('pdfx-omr-row-', ''));
+      if (childQ > q) {
+        container.insertBefore(newRow, children[i]);
+        inserted = true;
+        break;
+      }
+    }
+    if (!inserted) container.appendChild(newRow);
   }
 
   function patchOmrQuestions(qs) {
     if (!S.exam) return;
-    if (S.filter !== 'all') {
-      renderAnswerBar();
-      renderOmrSheet();
-      return;
-    }
     updateOmrSummary();
     renderAnswerBar();
     var uniq = [];
@@ -1032,6 +1170,10 @@
       if (!listEl) return;
       if (listId === 'pdfx-mobile-omr-list' && !S.mobileOmrOpen) return;
       uniq.forEach(function (q) {
+        if (S.filter !== 'all') {
+          patchFilteredOmrRow(listEl, q);
+          return;
+        }
         var rowEl = listEl.querySelector('#pdfx-omr-row-' + q);
         if (rowEl) {
           rowEl.className = omrRowClass(q);
@@ -1113,13 +1255,13 @@
       var flg = !!S.flagged[String(q)];
       if (S.filter === 'unanswered' && chosen > 0) continue;
       if (S.filter === 'flagged' && !flg) continue;
-      rows += '<div id="pdfx-omr-row-' + q + '" onclick="pdfxStudent.focusQ(' + q + ')" class="' + omrRowClass(q) + '">' +
+      rows += '<div id="pdfx-omr-row-' + q + '" data-q="' + q + '" onclick="pdfxStudent.focusQ(' + q + ')" class="' + omrRowClass(q) + '">' +
         omrRowInnerHtml(q) + '</div>';
     }
     if (!rows) {
       return '<div class="py-10 text-center text-xs text-slate-400">No questions match this filter.</div>';
     }
-    return '<div class="space-y-2">' + rows + '</div>';
+    return '<div class="space-y-2 pdfx-omr-rows">' + rows + '</div>';
   }
 
   function renderOmrSheet(targetId) {
@@ -1188,7 +1330,10 @@
     var total = Number(S.exam.question_count);
     for (var q = 1; q <= total; q++) {
       if (!S.answers[String(q)]) {
-        S.filter = 'all';
+        if (S.filter !== 'all') {
+          S.filter = 'all';
+          renderOmrSheet();
+        }
         goQ(q);
         return;
       }

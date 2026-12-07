@@ -1374,12 +1374,12 @@
         '</div>' +
         multiInstHtml +
         multiBatchHtml +
-        (anyActive && filteredCount != null
-          ? '<div class="pt-1 text-[11px] font-semibold text-[#2F5A40] flex flex-wrap items-center justify-between gap-2">' +
-              '<span>Showing ' + esc(filteredCount) + ' filtered student' + (filteredCount === 1 ? '' : 's') + (hasCohortFilter() ? ' · Ranks recalculated dynamically' : '') + '</span>' +
-              (buildFilterLabel() ? '<span class="text-slate-500">' + esc(buildFilterLabel()) + '</span>' : '') +
-            '</div>'
-          : '') +
+        '<div id="rk-filter-summary" class="' + ((anyActive && filteredCount != null) ? '' : 'hidden ') + 'pt-1 text-[11px] font-semibold text-[#2F5A40] flex flex-wrap items-center justify-between gap-2">' +
+          ((anyActive && filteredCount != null)
+            ? '<span>Showing ' + esc(filteredCount) + ' filtered student' + (filteredCount === 1 ? '' : 's') + (hasCohortFilter() ? ' · Ranks recalculated dynamically' : '') + '</span>' +
+              (buildFilterLabel() ? '<span class="text-slate-500">' + esc(buildFilterLabel()) + '</span>' : '')
+            : '') +
+        '</div>' +
       '</div>'
     );
   }
@@ -1671,7 +1671,7 @@
             (R.loadingBoard
               ? '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Calculating rankings…</div>'
               : showBoard
-                ? podiumHtml(visibleRows, true, true) + leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants)
+                ? '<div id="rk-results-host" class="space-y-4">' + podiumHtml(visibleRows, true, true) + leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) + '</div>'
                 : '') +
           '</div>' +
         '</div>';
@@ -1706,7 +1706,7 @@
           filtersBarHtml(snap.filters, visibleRows.length) +
           (R.loadingBoard
             ? '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Calculating ranking…</div>'
-            : podiumHtml(visibleRows, true, true) + leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants)) +
+            : '<div id="rk-results-host" class="space-y-4">' + podiumHtml(visibleRows, true, true) + leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) + '</div>') +
         '</div>';
     } else {
       body =
@@ -1716,15 +1716,53 @@
             '<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#2F5A40]">' + snap.totalParticipants + ' Participants</span>' +
           '</div>' +
           filtersBarHtml(snap.filters, visibleRows.length) +
-          podiumHtml(visibleRows, true, true) +
-          leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) +
+          '<div id="rk-results-host" class="space-y-4">' +
+            podiumHtml(visibleRows, true, true) +
+            leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) +
+          '</div>' +
         '</div>';
     }
 
     return '<div class="space-y-5">' + topBar + body + '</div>';
   }
 
+  var searchTimer = null;
+
+  function renderSearchResultsOnly() {
+    var st = getState();
+    if (!st || !st.currentUser || !isAdmin() || st.activeRoute !== 'rankings') return;
+    var host = $('rk-results-host');
+    if (!host) {
+      renderHost();
+      return;
+    }
+    var snap = getActiveBoardSnapshot();
+    var visibleRows = applySearchFilter(snap.rows);
+    host.innerHTML =
+      podiumHtml(visibleRows, true, true) +
+      leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants);
+
+    var summaryEl = $('rk-filter-summary');
+    if (summaryEl) {
+      var f = R.filters;
+      var anyActive = hasCohortFilter() || !!(f.dateFrom || f.dateTo || (f.search && f.search.trim()));
+      if (anyActive) {
+        var label = buildFilterLabel();
+        summaryEl.classList.remove('hidden');
+        summaryEl.innerHTML =
+          '<span>Showing ' + esc(visibleRows.length) + ' filtered student' + (visibleRows.length === 1 ? '' : 's') +
+          (hasCohortFilter() ? ' · Ranks recalculated dynamically' : '') + '</span>' +
+          (label ? '<span class="text-slate-500">' + esc(label) + '</span>' : '');
+      } else {
+        summaryEl.classList.add('hidden');
+        summaryEl.innerHTML = '';
+      }
+    }
+  }
+
   function renderHost() {
+    clearTimeout(searchTimer);
+    searchTimer = null;
     var st = getState();
     var root = $('app');
     if (!root || !st || !st.currentUser || !isAdmin() || st.activeRoute !== 'rankings') return;
@@ -1921,6 +1959,8 @@
     },
     resetFilters: function () {
       if (!isAdmin()) return;
+      clearTimeout(searchTimer);
+      searchTimer = null;
       var dateChanged = !!(R.filters.dateFrom || R.filters.dateTo);
       R.filters = { institutes: [], batches: [], district: '', dateFrom: '', dateTo: '', search: '' };
       R.page = 1;
@@ -1931,11 +1971,19 @@
       if (!isAdmin()) return;
       R.filters.search = val;
       R.page = 1;
-      renderHost();
-      var el = $('rk-search-inp');
-      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        searchTimer = null;
+        renderSearchResultsOnly();
+      }, 120);
     },
-    setPage: function (p) { if (isAdmin()) { R.page = Math.max(1, p); renderHost(); } },
+    setPage: function (p) {
+      if (!isAdmin()) return;
+      clearTimeout(searchTimer);
+      searchTimer = null;
+      R.page = Math.max(1, p);
+      renderSearchResultsOnly();
+    },
     exportPdf: function () { if (isAdmin()) exportCurrent('pdf'); },
     exportPng: function () { if (isAdmin()) exportCurrent('png'); },
     exportCsv: function () { if (isAdmin()) exportCurrent('csv'); }

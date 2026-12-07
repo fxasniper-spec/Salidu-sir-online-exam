@@ -7576,6 +7576,57 @@
     return me;
   }
 
+  var ADMIN_ASSET_URLS = [
+    '/portal/pdf-exam-admin.js?v=20261207k',
+    '/portal/backup-restore.js?v=20261204b',
+    '/portal/pdf-mcq-extractor.js?v=20261207f',
+    '/portal/ranking-export.js?v=20261205d',
+    '/portal/ranking-system.js?v=20261207m'
+  ];
+  var adminAssetCache = {};
+  var adminAssetsPromise = null;
+
+  function loadAdminScriptOnce(src) {
+    if (adminAssetCache[src]) return adminAssetCache[src];
+    var p = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        delete adminAssetCache[src];
+        reject(new Error('Failed to load admin module: ' + src));
+      };
+      document.body.appendChild(s);
+    });
+    adminAssetCache[src] = p;
+    return p;
+  }
+
+  function ensureAdminAssetsLoaded() {
+    if (adminAssetsPromise) return adminAssetsPromise;
+    adminAssetsPromise = Promise.allSettled(ADMIN_ASSET_URLS.map(loadAdminScriptOnce)).then(function (results) {
+      var allOk = results.every(function (r) { return r.status === 'fulfilled'; });
+      if (!allOk) adminAssetsPromise = null;
+    });
+    return adminAssetsPromise;
+  }
+  window.__classproEnsureAdminAssets = ensureAdminAssetsLoaded;
+
+  if (typeof window.openPdfMcqImportModal !== 'function') {
+    window.openPdfMcqImportModal = function (paperId) {
+      if (!isAdminUser()) return;
+      ensureAdminAssetsLoaded().then(function () {
+        if (typeof window.openPdfMcqImportModal === 'function' && !window.openPdfMcqImportModal.__isLoaderStub) {
+          window.openPdfMcqImportModal(paperId);
+        } else {
+          showToast('Could not load PDF MCQ extractor module.', 'error');
+        }
+      });
+    };
+    window.openPdfMcqImportModal.__isLoaderStub = true;
+  }
+
   async function enterSession(user) {
     if (sessionLock) return;
     sessionLock = true;
@@ -7592,7 +7643,10 @@
         var adm = await resilientCall(function () { return sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle(); }, 2);
         if (adm.error) throw adm.error;
         if (adm.data) {
-          await loadAdminData();
+          await Promise.all([
+            loadAdminData(),
+            ensureAdminAssetsLoaded()
+          ]);
           var adminName = (state.data && state.data.settings && state.data.settings.landing && state.data.settings.landing.teacherName) || (state.data && state.data.settings && state.data.settings.instituteName) || 'Administrator';
           state.currentUser = {
             id: 'ADMIN', name: adminName, email: user.email, role: 'admin',
@@ -9956,14 +10010,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-admin.js?v=20261207k"></script>
-<script src="/portal/pdf-exam-student.js?v=20261207m"></script>
-<script src="/portal/backup-restore.js?v=20261204b"></script>
-<script src="/portal/pdf-mcq-extractor.js?v=20261207f"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
-<script src="/portal/ranking-export.js?v=20261205d"></script>
-<script src="/portal/ranking-system.js?v=20261207l"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207n"></script>
 </body>
 </html>
