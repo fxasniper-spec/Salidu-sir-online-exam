@@ -148,8 +148,8 @@
   function isProtectedContentLine(line) {
     var ln = String(line || '').trim();
     if (!ln) return true;
-    if (/^\s*(?:Q(?:uestion)?\.?\s*)?0*\d{1,3}\s*(['.\-:]|\))\s*\S/i.test(ln)) return true;
-    if (/^\s*(?:\(\s*(?:[1-5A-Ea-e]|[අආඇඈඉ])\s*\)|[1-5]\))/.test(ln)) return true;
+    if (/^\s*(?:Q(?:uestion)?\.?\s*)?0*\d{1,3}\s*(\.\)|['.\-:]|\))\s*\S/i.test(ln)) return true;
+    if (/^\s*(?:\(\s*(?:[1-5A-Ea-e]|[අආඇඈඉ])\s*\)|[1-5]\s?\.?\))/.test(ln)) return true;
     return false;
   }
 
@@ -352,11 +352,13 @@
       /\b(?:National|Institute|of|Education|Department|Examinations|Ministry|University|School|College|Page|Question|Answer|Marking|Scheme|Paper|Part|PDF|MCQ|Grade)\b(?:\s+\b(?:National|Institute|of|Education|Department|Examinations|Ministry|University|School|College|of|and|the|for|in|on|to|PDF|MCQ|Paper|Part|Grade)\b)*/g,
       stash
     );
-    // Preserve option markers like (1), (A), (අ), 1), ^1&, ^A&
+    // Preserve option markers like (1), (A), (අ), 1), 1.), ^1&, 1'&, 1&, ^A&
     s = s.replace(/[\(^]\s*(?:[1-5A-Ea-e]|[අආඇඈඉ])\s*[\)&]/g, function (tok) {
       return stash(convertFmPunct(tok));
     });
-    s = s.replace(/(^|\s)([1-5]\))(?=\s|$)/gm, function (_, sp, tok) { return sp + stash(tok); });
+    s = s.replace(/(^|\s)([1-5]\s?['.]?\s?[)&])(?=\s|$)/gm, function (_, sp, tok) {
+      return sp + stash(convertFmPunct(tok));
+    });
     // Preserve bracketed Roman numerals like (i), (ii), (iii), (iv), (v), (I), (II), ^i&, ^iv&
     s = s.replace(/[\(^]\s*(?:i{1,3}|iv|vi{0,3}|x|I{1,3}|IV|VI{0,3}|IX|X)\s*[\)&]/g, function (tok) {
       return stash(convertFmPunct(tok));
@@ -572,8 +574,8 @@
   }
 
   var ANSWER_SECTION_RE = /^\s*(?:answer\s*key|answers\b|marking\s*scheme|පිළිතුරු\s*පත්‍රය|පිළිතුරු\s*:|ලකුණු\s*දීමේ)/i;
-  // Supports 1., 01', 1), 1-, 1:, Q1., Question 1:
-  var Q_START_RE = /^\s*(?:Q(?:uestion)?\.?\s*)?0*(\d{1,3})\s*(['.\-:]|\))\s*(?=\S)/i;
+  // Supports 1., 01', 1.), 1), 1-, 1:, Q1., Question 1: (avoids decimals/times/dates like 16.5, 16:30, 16-05)
+  var Q_START_RE = /^\s*(?:Q(?:uestion)?\.?\s*)?0*(\d{1,3})\s*(\.\)|['.\-:]|\))(?!\d)\s*(?=\S)/i;
 
   function labelIndex(label, style) {
     var raw = toNfc(String(label || '')).trim();
@@ -585,18 +587,24 @@
 
   /** Split one question block into stem + options for a given label style.
       Supported styles:
-        - 'digits':        (1)–(5)
-        - 'digits_rparen': 1)–5)
-        - 'letters':       (A)–(E)
-        - 'sinhala':       (අ)–(ඉ) (covers (අ)–(ඈ))
+        - 'digits':            (1)–(5)
+        - 'digits_dot_rparen': 1.)–5.)
+        - 'digits_rparen':     1)–5)
+        - 'digits_dot':        1.–5.
+        - 'letters':           (A)–(E)
+        - 'sinhala':           (අ)–(ඉ) (covers (අ)–(ඈ))
       Tries every index-0 marker as a possible start and keeps the longest
       sequential run (ties go to the later start), so "(1) and (2)" inside
       a question stem is ignored. */
   function splitOptions(block, style) {
     var src = toNfc(String(block || ''));
     var re;
-    if (style === 'digits_rparen') {
-      re = /(^|\s)([1-5])\)\s*/g;
+    if (style === 'digits_dot_rparen') {
+      re = /(^|\s|(?<=[A-Za-z.?!:;\u0D80-\u0DFF]))([1-5])\s?\.\s?\)\s*/g;
+    } else if (style === 'digits_rparen') {
+      re = /(^|\s|(?<=[?!:;\u0D80-\u0DFF]))([1-5])\s?\)\s*/g;
+    } else if (style === 'digits_dot') {
+      re = /(^|\s|(?<=[?!:;\u0D80-\u0DFF]))([1-5])\s?\.(?!\)|\d|\.)(?:\s+|(?=[A-Za-z\u0D80-\u0DFF("'\u201C\u2018]))/g;
     } else if (style === 'letters') {
       re = /(^|\s)\(\s*([A-Ea-e])\s*\)\s*/g;
     } else if (style === 'sinhala') {
@@ -657,16 +665,29 @@
   }
 
   function bestOptionSplit(block) {
-    var styles = ['digits', 'digits_rparen', 'letters', 'sinhala'];
-    var best = { r: { stem: block, options: [] }, style: null };
-    for (var i = 0; i < styles.length; i++) {
-      var st = styles[i];
+    var explicitStyles = ['digits', 'digits_dot_rparen', 'digits_rparen', 'letters', 'sinhala'];
+    var bestExplicit = { r: { stem: block, options: [] }, style: null, rawStyle: null };
+    for (var i = 0; i < explicitStyles.length; i++) {
+      var st = explicitStyles[i];
       var res = splitOptions(block, st);
-      if (res.options.length > best.r.options.length) {
-        best = { r: res, style: st === 'digits_rparen' ? 'digits' : st };
+      if (res.options.length > bestExplicit.r.options.length) {
+        bestExplicit = {
+          r: res,
+          style: (st === 'digits_rparen' || st === 'digits_dot_rparen') ? 'digits' : st,
+          rawStyle: st
+        };
       }
     }
-    return best;
+    var dotRes = splitOptions(block, 'digits_dot');
+    if (bestExplicit.r.options.length >= 4 || bestExplicit.r.options.length >= dotRes.options.length) {
+      return bestExplicit;
+    }
+    if (dotRes.options.length >= 2) {
+      return { r: dotRes, style: 'digits', rawStyle: 'digits_dot' };
+    }
+    return bestExplicit.r.options.length >= dotRes.options.length
+      ? bestExplicit
+      : { r: dotRes, style: 'digits', rawStyle: 'digits_dot' };
   }
 
   function parseBlock(num, block) {
@@ -713,6 +734,77 @@
     });
   }
 
+  function isDotOptionLine(lines, idx, cur, n, delim, rawLine, lastNum) {
+    if (n < 1 || n > MAX_OPTIONS) return false;
+    if (/^\s*Q/i.test(rawLine) || /^\s*0\d/.test(rawLine)) return false;
+
+    var curSplit = bestOptionSplit(cur.buf.join('\n'));
+    var curOptsCount = curSplit.r.options.length;
+    var hasOpts = curOptsCount >= 2;
+    var isExplicitCur = curSplit.rawStyle && curSplit.rawStyle !== 'digits_dot';
+
+    // 1) / 1.) option lines
+    if (delim === ')' || delim === '.)') {
+      return (
+        (cur.qDelim && cur.qDelim !== delim) ||
+        (n === 1 && !hasOpts) ||
+        (curOptsCount >= 1 && n === curOptsCount + 1)
+      );
+    }
+
+    // 1. - 5. (or FM 1' - 5') option lines when cur isn't already using explicit (1)/1)/(A)/(අ)
+    if ((delim === '.' || delim === "'") && !isExplicitCur) {
+      var maxLook = Math.min(lines.length, idx + 25);
+      // Case A: start of 1. .. 4./5. options while cur has no options yet
+      if (n === 1 && curOptsCount === 0) {
+        var inlineM = splitOptions(lines.slice(idx, Math.min(lines.length, idx + 8)).join('\n'), 'digits_dot');
+        if (inlineM.options.length >= 4) return true;
+        var expected = 2;
+        for (var j = idx + 1; j < maxLook; j++) {
+          var ln = lines[j];
+          if (/^\s*(?:\(\s*(?:1|A|a|අ)\s*\)|1\s*\.?\))/.test(ln)) break;
+          var mm = Q_START_RE.exec(ln);
+          if (mm && !/^\s*Q/i.test(ln) && !/^\s*0\d/.test(ln) && (mm[2] === '.' || mm[2] === "'")) {
+            var kn = parseInt(mm[1], 10);
+            if (kn === 1) break; // another "1." before "2." -> current "1." was Q1, next "1." is Option 1
+            if (kn === expected) {
+              expected++;
+              if (expected > 4) return true; // saw 1., 2., 3., 4. in sequence
+            }
+          }
+        }
+        return expected >= 4; // handles 3-option minimal or EOF after 1..3
+      }
+
+      // Case B: continuing 2., 3., 4., 5. inside cur
+      if (curOptsCount >= 1 && n === curOptsCount + 1) {
+        if (n <= 4) return true;
+        // n === 5 when lastNum === 4: distinguish Option 5 of Q4 vs Question 5
+        if (lastNum === 4) {
+          var sawSecond5 = false;
+          var sawSubOptions = false;
+          for (var k = idx + 1; k < Math.min(lines.length, idx + 15); k++) {
+            var l2 = lines[k];
+            if (/^\s*(?:\(\s*(?:1|A|a|අ)\s*\)|1\s*\.?\))/.test(l2)) { sawSubOptions = true; break; }
+            var m2 = Q_START_RE.exec(l2);
+            if (m2 && !/^\s*Q/i.test(l2) && !/^\s*0\d/.test(l2) && (m2[2] === '.' || m2[2] === "'")) {
+              var k2 = parseInt(m2[1], 10);
+              if (k2 === 5) { sawSecond5 = true; break; }
+              if (k2 === 1) { sawSubOptions = true; break; }
+              if (k2 >= 6) break;
+            }
+          }
+          if (sawSecond5) return true;
+          if (!sawSubOptions) return true;
+          return false;
+        }
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   /** Main parser: plain text (lines separated by \n) -> question objects. */
   function parseQuestionsFromText(rawText) {
     var expanded = expandMergedQuestionLines(rawText);
@@ -745,18 +837,9 @@
           var hasOpts = curOptsCount >= 2;
           var anyRealQ = questions.some(function (q) { return q.options.length >= 2; });
 
-          // Protect 1)-5) option lines from being mistaken for the next question
-          var looksLikeRparenOption =
-            delim === ')' &&
-            n >= 1 &&
-            n <= MAX_OPTIONS &&
-            (
-              (cur.qDelim && cur.qDelim !== ')') ||
-              (n === 1 && !hasOpts) ||
-              (curOptsCount >= 1 && n === curOptsCount + 1)
-            );
+          var looksLikeOption = isDotOptionLine(lines, i, cur, n, delim, line, lastNum);
 
-          if (!looksLikeRparenOption) {
+          if (!looksLikeOption) {
             if (n === 1 && !hasOpts && !anyRealQ && lastNum <= 8) {
               // "1." in the instructions block, real paper restarts at 1 -> drop the instruction text
               cur = null; questions = []; lastNum = 0; accept = true;
@@ -1084,7 +1167,7 @@
       '<div class="bg-white rounded-2xl max-w-6xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">' +
         '<div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">' +
           '<div><h3 class="text-lg font-extrabold text-slate-900">Import MCQ from PDF (Auto-Extract &amp; CSV)</h3>' +
-          '<p class="text-xs text-slate-500 mt-0.5">Adding to: <strong>' + esc(title) + '</strong> · Typed PDFs only (Sinhala Unicode &amp; English). Options like (1)–(5), 1)–5), (A)–(E), or (අ)–(ඈ).</p></div>' +
+          '<p class="text-xs text-slate-500 mt-0.5">Adding to: <strong>' + esc(title) + '</strong> · Typed PDFs only (Sinhala Unicode &amp; English). Options like (1)–(5), 1)–5), 1.)–5.), 1.–5., (A)–(E), or (අ)–(ඈ).</p></div>' +
           '<button type="button" data-pmx="close" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 text-lg leading-none">✕</button>' +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">' +
@@ -1199,8 +1282,8 @@
         });
       } else {
         S.rows.forEach(function (r) {
-          r.text = convertLegacySinhalaToUnicode(r.text);
-          r.options = r.options.map(convertLegacySinhalaToUnicode);
+          r.text = cleanPiece(convertLegacySinhalaToUnicode(cleanPiece(r.text)));
+          r.options = r.options.map(function (opt) { return cleanOptionPiece(convertLegacySinhalaToUnicode(cleanOptionPiece(opt))); });
         });
       }
     } else {
@@ -1261,7 +1344,7 @@
 
       if (!S.rows.length) {
         render();
-        setError('Text was read, but no numbered questions with (1)–(5) / 1)–5) / (A)–(E) / (අ)–(ඈ) options were recognised. Use "View extracted text" to check the layout, or load a CSV instead.');
+        setError('Text was read, but no numbered questions with (1)–(5) / 1)–5) / 1.)–5.) / 1.–5. / (A)–(E) / (අ)–(ඈ) options were recognised. Use "View extracted text" to check the layout, or load a CSV instead.');
         return;
       }
       render();
