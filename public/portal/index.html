@@ -3333,10 +3333,118 @@
       return { exams: [], ov: {}, attemptStats: {}, history: [], historyMissing: false, historyError: '', loaded: true, loading: false, error: '', setup: false, view: 'list', id: null };
     }
 
+    function toLocalDatetimeInput(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      return d.toISOString().slice(0, 16);
+    }
+
+    function fmtExamWindowDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function getMcqPaperWindowStatus(paper, nowMs) {
+      const tNow = typeof nowMs === 'number'
+        ? nowMs
+        : (typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now());
+      const startsAt = paper && (paper.startsAt || paper.starts_at);
+      const endsAt = paper && (paper.endsAt || paper.ends_at);
+      const upcoming = !!(startsAt && tNow < new Date(startsAt).getTime());
+      const closed = !!(endsAt && tNow > new Date(endsAt).getTime());
+      return { upcoming, closed, available: !upcoming && !closed };
+    }
+
+    function getMcqAnswerReleaseBadge(paper) {
+      const rm = String((paper && (paper.reviewMode || paper.review_mode)) || 'immediately').toLowerCase();
+      const released = !!(paper && (paper.answersReleased || paper.answers_released));
+      if (rm === 'immediately') {
+        return `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">Answers: Immediate</span>`;
+      }
+      if (released) {
+        return `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold">Answers: Released</span>`;
+      }
+      if (rm === 'after_close') {
+        const endsIso = paper && (paper.endsAt || paper.ends_at);
+        const closedNow = endsIso && Date.now() >= new Date(endsIso).getTime();
+        return closedNow
+          ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-semibold">Answers: Released (Closed)</span>`
+          : `<span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 text-[11px] font-semibold">Answers: After Close</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold">Answers: Hidden</span>`;
+    }
+
+    function renderMcqScheduleAndReleaseSection(paper, prefix) {
+      const p = paper || {};
+      const rm = String(p.reviewMode || p.review_mode || 'immediately').toLowerCase();
+      const released = !!(p.answersReleased || p.answers_released);
+      const showRel = rm !== 'immediately';
+      const stVal = toLocalDatetimeInput(p.startsAt || p.starts_at || '');
+      const enVal = toLocalDatetimeInput(p.endsAt || p.ends_at || '');
+      return `
+        <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Availability Window &amp; Answer Release</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Opens at (optional)</label>
+              <input type="datetime-local" id="${prefix}-starts-at" value="${escAttr(stVal)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#C9953A]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Closes at / Deadline (optional)</label>
+              <input type="datetime-local" id="${prefix}-ends-at" value="${escAttr(enVal)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#C9953A]" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-600 mb-1">When can students see answers?</label>
+            <select id="${prefix}-review-mode" onchange="var w=document.getElementById('${prefix}-rel-wrap');if(w)w.classList.toggle('hidden',this.value==='immediately');" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#C9953A]">
+              <option value="immediately" ${rm === 'immediately' ? 'selected' : ''}>Immediately after submission (View Answer Review)</option>
+              <option value="after_close" ${rm === 'after_close' ? 'selected' : ''}>After exam period ends / Released by Admin</option>
+              <option value="never" ${rm === 'never' ? 'selected' : ''}>Hidden until Admin releases answers</option>
+            </select>
+            <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Choosing <strong>After exam period ends</strong> unlocks answers automatically once the closing time passes, or anytime you click <strong>Release Answers</strong> on the exam card.</p>
+          </div>
+          <div id="${prefix}-rel-wrap" class="${showRel ? '' : 'hidden '}pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-[#1F3D2B] cursor-pointer">
+              <input type="checkbox" id="${prefix}-answers-released" ${released ? 'checked' : ''} class="w-4 h-4 accent-[#1F3D2B] rounded" />
+              <span>Release answers to students now</span>
+            </label>
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePaperAnswersReleased(paperId) {
+      const paper = state.data.papers.find(p => p.id === paperId);
+      if (!paper) return;
+      const nextVal = !(paper.answersReleased || paper.answers_released);
+      paper.answersReleased = nextVal;
+      paper.answers_released = nextVal;
+      saveData();
+      showToast(nextVal ? 'Answers released to submitted students.' : 'Answers hidden again.', nextVal ? 'success' : 'info');
+      render();
+    }
+
     function renderMcqCardHtml(paper) {
       const totalMarks = (paper.questions || []).reduce((sum, qItem) => sum + Number(qItem.marks || 0), 0);
       const isPub = paper.status === 'Published';
       const targetBatches = getPaperTargetBatches(paper);
+      const win = getMcqPaperWindowStatus(paper, Date.now());
+      const statusBadge = !isPub
+        ? { label: t('draft'), cls: 'bg-[#F1E2BE] text-[#1F3D2B]' }
+        : win.upcoming
+          ? { label: 'Scheduled', cls: 'bg-amber-50 text-amber-700' }
+          : win.closed
+            ? { label: 'Closed', cls: 'bg-slate-200 text-slate-700' }
+            : { label: t('published'), cls: 'bg-emerald-50 text-emerald-700' };
+      const rm = String(paper.reviewMode || paper.review_mode || 'immediately').toLowerCase();
+      const released = !!(paper.answersReleased || paper.answers_released);
+      const schedParts = [];
+      if (paper.startsAt || paper.starts_at) schedParts.push('Opens: ' + escHtml(fmtExamWindowDate(paper.startsAt || paper.starts_at)));
+      if (paper.endsAt || paper.ends_at) schedParts.push('Closes: ' + escHtml(fmtExamWindowDate(paper.endsAt || paper.ends_at)));
       return `
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:shadow-md transition overflow-hidden">
           <div class="p-5 sm:p-6">
@@ -3345,8 +3453,8 @@
                 <span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">MCQ</span>
                 <span class="px-2.5 py-0.5 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[160px]">${escHtml(paper.subject)}</span>
               </div>
-              <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${isPub ? 'bg-emerald-50 text-emerald-700' : 'bg-[#F1E2BE] text-[#1F3D2B]'}">
-                ${isPub ? t('published') : t('draft')}
+              <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${statusBadge.cls}">
+                ${statusBadge.label}
               </span>
             </div>
             <h3 class="font-extrabold text-slate-900 text-base leading-snug mb-2">${escHtml(paper.title)}</h3>
@@ -3369,13 +3477,26 @@
                 <div class="text-[10px] text-slate-500">Duration</div>
               </div>
             </div>
+            ${schedParts.length ? `
+              <div class="mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 text-[11px] font-semibold text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                ${schedParts.map(p => `<span>${p}</span>`).join('')}
+              </div>
+            ` : ''}
+            <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+              ${getMcqAnswerReleaseBadge(paper)}
+            </div>
           </div>
 
-          <div class="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
-            <button onclick="state.editingPaperId = '${escHtml(paper.id)}'; render();" class="flex-1 py-2 px-3 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <div class="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <button onclick="state.editingPaperId = '${escHtml(paper.id)}'; render();" class="flex-1 min-w-[120px] py-2 px-3 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold flex items-center justify-center gap-1.5 transition">
               <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Paper Builder
             </button>
-            <button onclick="openPaperMetadataModal('${escHtml(paper.id)}')" title="Edit Paper & Target Batches / Institutes" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
+            ${rm !== 'immediately' ? `
+              <button onclick="togglePaperAnswersReleased('${escHtml(paper.id)}')" title="${released ? 'Hide Answers from Students' : 'Release Answers to Submitted Students'}" class="px-3 py-2 rounded-xl border text-xs font-bold transition ${released ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'}">
+                ${released ? 'Hide Answers' : 'Release Answers'}
+              </button>
+            ` : ''}
+            <button onclick="openPaperMetadataModal('${escHtml(paper.id)}')" title="Edit Paper, Window & Target Batches" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
               <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             </button>
             <button onclick="duplicatePaper('${escHtml(paper.id)}')" title="Duplicate / Clone Exam for Another Class" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
@@ -3807,6 +3928,7 @@
                 <input type="number" id="pap-pass" min="1" max="100" required value="${existing ? existing.passMark : state.data.settings.defaultPassMark}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
               </div>
             </div>
+            ${renderMcqScheduleAndReleaseSection(existing, 'pap')}
             <div>
               <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Exam Instructions</label>
               <textarea id="pap-instructions" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]">${existing ? escHtml(existing.instructions) : 'Answer all questions within the allocated time limit.'}</textarea>
@@ -3822,6 +3944,24 @@
       `);
     }
 
+    function readMcqScheduleAndReleaseInputs(prefix) {
+      const stRaw = (document.getElementById(`${prefix}-starts-at`)?.value || '').trim();
+      const enRaw = (document.getElementById(`${prefix}-ends-at`)?.value || '').trim();
+      if (stRaw && enRaw && new Date(enRaw) <= new Date(stRaw)) {
+        showToast('The closing time must be after the opening time.', 'error');
+        return null;
+      }
+      let reviewMode = (document.getElementById(`${prefix}-review-mode`)?.value || 'immediately').trim().toLowerCase();
+      if (reviewMode !== 'immediately' && reviewMode !== 'after_close' && reviewMode !== 'never') reviewMode = 'immediately';
+      const relChecked = !!document.getElementById(`${prefix}-answers-released`)?.checked;
+      return {
+        startsAt: stRaw ? new Date(stRaw).toISOString() : null,
+        endsAt: enRaw ? new Date(enRaw).toISOString() : null,
+        reviewMode,
+        answersReleased: reviewMode === 'immediately' ? false : relChecked
+      };
+    }
+
     function savePaperMetadataSubmit(e, existingId) {
       e.preventDefault();
       const targetBatches = collectClassTargetValues('pap-batches');
@@ -3829,6 +3969,8 @@
         showToast("Please select at least one target Exam Year or Institute.", "error");
         return;
       }
+      const sched = readMcqScheduleAndReleaseInputs('pap');
+      if (!sched) return;
 
       const title = document.getElementById('pap-title').value.trim();
       const subject = document.getElementById('pap-subject').value.trim();
@@ -3845,6 +3987,10 @@
           paper.duration = duration;
           paper.passMark = passMark;
           paper.instructions = instructions;
+          paper.startsAt = sched.startsAt;
+          paper.endsAt = sched.endsAt;
+          paper.reviewMode = sched.reviewMode;
+          paper.answersReleased = sched.answersReleased;
           saveData();
           closeCustomModal();
           showToast(`Exam updated for ${targetBatches.join(', ')}.`);
@@ -3862,6 +4008,10 @@
         passMark,
         status: "Draft",
         instructions,
+        startsAt: sched.startsAt,
+        endsAt: sched.endsAt,
+        reviewMode: sched.reviewMode,
+        answersReleased: sched.answersReleased,
         createdAt: new Date().toISOString().split('T')[0],
         questions: []
       };
@@ -3915,6 +4065,7 @@
                 Only students enrolled in the checked batch(es) / institute(s) will see and access this exam.
               </p>
             </div>
+            ${renderMcqScheduleAndReleaseSection(paper, 'pub')}
             <div class="pt-4 flex justify-end gap-2.5 border-t border-slate-100">
               <button type="button" onclick="closeCustomModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
               <button type="submit" id="pub-confirm-btn" class="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5">
@@ -3935,6 +4086,8 @@
         showToast("Select at least one batch or institute before publishing.", "error");
         return;
       }
+      const sched = readMcqScheduleAndReleaseInputs('pub');
+      if (!sched) return;
       if (paper.status === 'Published') {
         closeCustomModal();
         render();
@@ -3945,7 +4098,12 @@
       paper._publishing = true;
       const prevStatus = paper.status;
       const prevBatches = Array.isArray(paper.targetBatches) ? [...paper.targetBatches] : [];
+      const prevMeta = { startsAt: paper.startsAt, endsAt: paper.endsAt, reviewMode: paper.reviewMode, answersReleased: paper.answersReleased };
       paper.targetBatches = chosenBatches;
+      paper.startsAt = sched.startsAt;
+      paper.endsAt = sched.endsAt;
+      paper.reviewMode = sched.reviewMode;
+      paper.answersReleased = sched.answersReleased;
       paper.status = 'Published';
       try {
         if (typeof window.saveDataAsync === 'function') {
@@ -3969,6 +4127,10 @@
       } catch (err) {
         paper.status = prevStatus;
         paper.targetBatches = prevBatches;
+        paper.startsAt = prevMeta.startsAt;
+        paper.endsAt = prevMeta.endsAt;
+        paper.reviewMode = prevMeta.reviewMode;
+        paper.answersReleased = prevMeta.answersReleased;
         if (btn) btn.disabled = false;
       } finally {
         delete paper._publishing;
@@ -4009,6 +4171,10 @@
         passMark: orig.passMark,
         status: 'Draft',
         instructions: orig.instructions || '',
+        startsAt: null,
+        endsAt: null,
+        reviewMode: orig.reviewMode || 'immediately',
+        answersReleased: false,
         createdAt: new Date().toISOString().split('T')[0],
         questions: clonedQuestions
       };
@@ -4642,17 +4808,14 @@
               <h3 class="text-base font-extrabold text-slate-900 mb-4">Question-by-Question Script Review</h3>
               ${!paper ? `
                 <p class="text-sm text-slate-500">Original question paper details are archived or loading.</p>
-              ` : (!isAdminUser() && (!paper._reviewed || !result._answersLoaded || !Array.isArray(paper.questions) || paper.questions.length === 0)) ? (() => {
+              ` : (!isAdminUser() && typeof canShowMcqReviewNow === 'function' && !canShowMcqReviewNow(paper)) ? (() => {
                 const rm = String(paper.reviewMode || paper.review_mode || 'immediately').toLowerCase();
                 if (rm === 'never') {
-                  return `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Answer review is disabled for this exam.</div>`;
+                  return `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Answer review is hidden until released by your teacher.</div>`;
                 }
                 const endsIso = paper.endsAt || paper.ends_at;
-                const nowMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
-                if (rm === 'after_close' && (!endsIso || nowMs < new Date(endsIso).getTime())) {
-                  return `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Answer review will be available after the exam closes${endsIso ? ' (' + escHtml(new Date(endsIso).toLocaleString()) + ')' : ''}.</div>`;
-                }
-                return `
+                return `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Answer review will be available after the exam closes${endsIso ? ' (' + escHtml(new Date(endsIso).toLocaleString()) + ')' : ''}, or once released by your teacher.</div>`;
+              })() : (!isAdminUser() && (!paper._reviewed || !result._answersLoaded || !Array.isArray(paper.questions) || paper.questions.length === 0)) ? `
                   <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
                     <div>
                       <div class="text-sm font-extrabold text-slate-900">Detailed Answer Review</div>
@@ -4663,8 +4826,7 @@
                       <span>View Answer Review</span>
                     </button>
                   </div>
-                `;
-              })() : (!Array.isArray(paper.questions) || paper.questions.length === 0) ? `
+                ` : (!Array.isArray(paper.questions) || paper.questions.length === 0) ? `
                 <p class="text-sm text-slate-500">Original question paper details are archived or loading.</p>
               ` : `
                 <div class="space-y-4">
@@ -6317,6 +6479,11 @@
           : 0;
         const hasResume = !!(cp && cpStartedMs && ((nowClockMs - cpStartedMs) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
         const targetBatches = getPaperTargetBatches(paper);
+        const win = getMcqPaperWindowStatus(paper, nowClockMs);
+        const disabled = win.upcoming || win.closed;
+        const schedParts = [];
+        if (paper.startsAt || paper.starts_at) schedParts.push('Opens: ' + escHtml(fmtExamWindowDate(paper.startsAt || paper.starts_at)));
+        if (paper.endsAt || paper.ends_at) schedParts.push('Deadline: ' + escHtml(fmtExamWindowDate(paper.endsAt || paper.ends_at)));
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
@@ -6326,7 +6493,11 @@
                   <span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">MCQ</span>
                   ${paper.subject ? `<span class="px-3 py-1 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[180px]">${escHtml(paper.subject)}</span>` : ''}
                 </div>
-                ${hasResume ? `
+                ${win.upcoming ? `
+                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">Not started</span>
+                ` : win.closed ? `
+                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Closed</span>
+                ` : hasResume ? `
                   <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#E4EBDD] text-[#1F3D2B] text-xs font-bold">
                     In Progress (${Object.keys(cp.answers || {}).length}/${qCount})
                   </span>
@@ -6342,6 +6513,11 @@
               <div class="flex flex-wrap gap-1.5 mb-3">
                 ${targetBatches.map(b => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${escHtml(b)}</span>`).join('')}
               </div>
+              ${schedParts.length ? `
+                <div class="text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 mb-3 flex flex-wrap gap-x-3 gap-y-1">
+                  ${schedParts.map(p => `<span>${p}</span>`).join('')}
+                </div>
+              ` : ''}
               ${paper.instructions ? `<p class="text-xs text-slate-500 leading-relaxed mb-5">${escHtml(paper.instructions)}</p>` : '<div class="mb-2"></div>'}
             </div>
 
@@ -6361,8 +6537,8 @@
                 </div>
               </div>
 
-              <button onclick="confirmStartExam('${escHtml(paper.id)}')" class="w-full py-3 px-4 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] font-bold text-sm shadow-md shadow-[#1F3D2B]/20 flex items-center justify-center gap-2 transition">
-                <i data-lucide="play" class="w-4 h-4"></i> ${hasResume ? 'Resume Examination' : (previousAttempt ? 'Retake Examination' : t('startExam'))}
+              <button type="button" ${disabled ? 'disabled' : ''} onclick="confirmStartExam('${escHtml(paper.id)}')" class="w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-md shadow-[#1F3D2B]/20'}">
+                <i data-lucide="play" class="w-4 h-4"></i> ${win.upcoming ? 'Not started' : win.closed ? 'Closed' : (hasResume ? 'Resume Examination' : (previousAttempt ? 'Retake Examination' : t('startExam')))}
               </button>
             </div>
           </div>
@@ -6377,6 +6553,9 @@
         const targets = Array.isArray(e.target_batches) && e.target_batches.length ? e.target_batches : [];
         const subGrade = [e.subject, e.grade].filter(Boolean).join(' · ');
         const totalMarks = Math.round(Number(e.question_count || 0) * Number(e.marks_per_question || 1) * 100) / 100;
+        const schedParts = [];
+        if (e.starts_at) schedParts.push('Opens: ' + escHtml(fmtExamWindowDate(e.starts_at)));
+        if (e.ends_at) schedParts.push('Deadline: ' + escHtml(fmtExamWindowDate(e.ends_at)));
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
@@ -6396,6 +6575,11 @@
                   ${renderExamTargetBadgesHtml(targets)}
                 </div>
               ` : '<div class="mb-3"></div>'}
+              ${schedParts.length ? `
+                <div class="text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 mb-3 flex flex-wrap gap-x-3 gap-y-1">
+                  ${schedParts.map(p => `<span>${p}</span>`).join('')}
+                </div>
+              ` : ''}
               ${+e.negative_marks > 0 ? `
                 <div class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-2 mb-4">
                   Negative marking: &minus;${+e.negative_marks} mark(s) per wrong answer
@@ -6481,6 +6665,15 @@
         showToast("Access Denied: This exam is not published for your assigned batch.", "error");
         return;
       }
+      const win = getMcqPaperWindowStatus(paper);
+      if (win.upcoming) {
+        showToast("This exam has not started yet.", "info");
+        return;
+      }
+      if (win.closed) {
+        showToast("This exam period has closed.", "error");
+        return;
+      }
       const qCount = getPaperQCount(paper);
       if (qCount === 0) {
         showToast("This exam paper has no questions configured yet.", "error");
@@ -6542,6 +6735,18 @@
       if (!canStudentAccessPaper(state.currentUser, paper)) {
         showToast("Unauthorized access: Batch mismatch.", "error");
         return;
+      }
+      const preWin = getMcqPaperWindowStatus(paper);
+      if (preWin.upcoming) {
+        showToast("This exam has not started yet.", "info");
+        return;
+      }
+      if (preWin.closed) {
+        const cpCheck = loadMcqCheckpoint(paper.id);
+        if (!(cpCheck && cpCheck.submitFailed)) {
+          showToast("This exam period has closed.", "error");
+          return;
+        }
       }
       if (state._startingExam) return;
       state._startingExam = true;
@@ -7493,7 +7698,12 @@
       return {
         id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
         duration: p.duration, passMark: p.pass_mark, status: p.status,
-        targetBatches: p.target_batches || [], createdAt: (p.created_at || '').slice(0, 10),
+        targetBatches: p.target_batches || [],
+        startsAt: p.starts_at || null,
+        endsAt: p.ends_at || null,
+        reviewMode: p.review_mode || 'immediately',
+        answersReleased: !!p.answers_released,
+        createdAt: (p.created_at || '').slice(0, 10),
         createdAtIso: p.created_at || '',
         questions: qBy.get(p.id) || []
       };
@@ -7678,7 +7888,7 @@
   async function loadAdminData() {
     var r = await Promise.all([
       fetchAll('students', ['id'], 'id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status'),
-      fetchAll('papers', ['created_at:desc', 'id'], 'id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at'),
+      fetchAll('papers', ['created_at:desc', 'id'], 'id,title,subject,instructions,duration,pass_mark,status,target_batches,starts_at,ends_at,review_mode,answers_released,created_at'),
       fetchAll('questions', ['paper_id', 'position', 'id'], 'id,paper_id,position,text,options,marks'),
       fetchAll('question_answers', ['question_id'], 'question_id,correct_index,explanation'),
       fetchAll('results', ['submitted_at', 'id'], 'id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at'),
@@ -7746,7 +7956,12 @@
       return {
         id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
         duration: p.duration, passMark: p.pass_mark, status: p.status,
-        targetBatches: p.target_batches || [], createdAt: (p.created_at || '').slice(0, 10),
+        targetBatches: p.target_batches || [],
+        startsAt: p.starts_at || null,
+        endsAt: p.ends_at || null,
+        reviewMode: p.review_mode || 'immediately',
+        answersReleased: !!p.answers_released,
+        createdAt: (p.created_at || '').slice(0, 10),
         createdAtIso: p.created_at || '',
         questionCount: p.question_count != null ? Number(p.question_count) : null,
         totalMarks: p.total_marks != null ? Number(p.total_marks) : null,
@@ -7784,8 +7999,16 @@
 
   async function loadStudentData(me) {
     // Selective fallback: NEVER eager-fetch all questions upfront
+    var paperCols = 'id,title,subject,instructions,duration,pass_mark,status,target_batches,starts_at,ends_at,review_mode,answers_released,created_at';
+    var fetchPublishedPapers = async function () {
+      var res = await sb.from('papers').select(paperCols).eq('status', 'Published').order('created_at', { ascending: false }).order('id');
+      if (res.error && /starts_at|ends_at|review_mode|answers_released|column.*does not exist|schema cache/i.test(res.error.message || '')) {
+        res = await sb.from('papers').select('id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at').eq('status', 'Published').order('created_at', { ascending: false }).order('id');
+      }
+      return res;
+    };
     var r = await Promise.all([
-      sb.from('papers').select('id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at').eq('status', 'Published').order('created_at', { ascending: false }).order('id'),
+      fetchPublishedPapers(),
       sb.from('results').select('id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at').eq('student_id', me.id).order('submitted_at', { ascending: true }),
       loadSettings(),
       hasAuthoritativeServerClock ? Promise.resolve(true) : ensureServerClockSynced(false)
@@ -7822,15 +8045,26 @@
       var t0 = Date.now();
       var res = await resilientCall(function () { t0 = Date.now(); return sb.rpc('mcq_start_exam', { p_paper: paper.id }); }, 2);
       var t1 = Date.now();
+      if (res && res.error && /not started|already closed|not published|access denied|unauthorized/i.test(res.error.message || '')) {
+        throw res.error;
+      }
       if (res && !res.error && res.data && Array.isArray(res.data.questions)) {
         if (res.data.server_now) syncServerClock(res.data.server_now, t0, t1);
+        if (res.data.starts_at !== undefined) paper.startsAt = res.data.starts_at;
+        if (res.data.ends_at !== undefined) paper.endsAt = res.data.ends_at;
+        if (res.data.review_mode !== undefined) paper.reviewMode = res.data.review_mode;
+        if (res.data.answers_released !== undefined) paper.answersReleased = !!res.data.answers_released;
         paper.questions = res.data.questions.map(function (q) {
           return { id: q.id, text: q.text, options: q.options, marks: q.marks, explanation: '' };
         });
         paper.questionCount = paper.questions.length;
         return res.data;
       }
-    } catch (e) { /* fallback below */ }
+    } catch (e) {
+      if (e && /not started|already closed|not published|access denied|unauthorized/i.test(e.message || '')) {
+        throw e;
+      }
+    }
 
     if (!paper.questions || paper.questions.length === 0) {
       var qRes = await resilientCall(function () {
@@ -7911,7 +8145,7 @@
   }
 
   var ADMIN_ASSET_URLS = [
-    '/portal/pdf-exam-admin.js?v=20261207k',
+    '/portal/pdf-exam-admin.js?v=20261207l',
     '/portal/backup-restore.js?v=20261204b',
     '/portal/pdf-mcq-extractor.js?v=20261207f',
     '/portal/ranking-export.js?v=20261205d',
@@ -8031,7 +8265,10 @@
           var resumePaper = (state.data.papers || []).find(function (p) {
             if (!canStudentAccessPaper(state.currentUser, p)) return false;
             var cp = loadMcqCheckpoint(p.id);
-            return cp && cp.startedAt && ((nowClockMs - cp.startedAt) < (Number(p.duration || 60) * 60000) || cp.submitFailed);
+            if (!cp || !cp.startedAt) return false;
+            var w = getMcqPaperWindowStatus(p, nowClockMs);
+            if (w.closed && !cp.submitFailed) return false;
+            return ((nowClockMs - cp.startedAt) < (Number(p.duration || 60) * 60000) || cp.submitFailed);
           });
           if (resumePaper) {
             showToast('Restoring your in-progress examination...', 'info');
@@ -8149,7 +8386,9 @@
   function paperMeta(p) {
     return {
       id: p.id, title: p.title, subject: p.subject || null, instructions: p.instructions || null,
-      duration: p.duration, pass_mark: p.passMark, status: p.status, target_batches: p.targetBatches || []
+      duration: p.duration, pass_mark: p.passMark, status: p.status, target_batches: p.targetBatches || [],
+      starts_at: p.startsAt || null, ends_at: p.endsAt || null,
+      review_mode: p.reviewMode || 'immediately', answers_released: !!p.answersReleased
     };
   }
   function qPairs(p) {
@@ -8217,7 +8456,25 @@
       if (!after.students.has(id)) stDel.push(id);
     });
 
-    if (paperUp.length) await must(sb.from('papers').upsert(paperUp));
+    if (paperUp.length) {
+      var pRows = paperUp.map(function (row) { return Object.assign({}, row); });
+      var pRes = await sb.from('papers').upsert(pRows);
+      var strippedNewCols = false;
+      for (var pTry = 0; pTry < 4 && pRes.error && /starts_at|ends_at|review_mode|answers_released|column.*does not exist|schema cache/i.test(pRes.error.message || ''); pTry++) {
+        var pMsg = pRes.error.message || '';
+        pRows.forEach(function (row) {
+          if (/starts_at/i.test(pMsg)) { delete row.starts_at; strippedNewCols = true; }
+          if (/ends_at/i.test(pMsg)) { delete row.ends_at; strippedNewCols = true; }
+          if (/review_mode/i.test(pMsg)) { delete row.review_mode; strippedNewCols = true; }
+          if (/answers_released/i.test(pMsg)) { delete row.answers_released; strippedNewCols = true; }
+        });
+        pRes = await sb.from('papers').upsert(pRows);
+      }
+      if (pRes.error) throw pRes.error;
+      if (strippedNewCols) {
+        showToast('Saved basic exam info, but run consolidated-portal-fix.sql in Supabase SQL Editor to enable exam deadlines and answer-release controls.', 'warning');
+      }
+    }
     if (qUp.length) await must(sb.from('questions').upsert(qUp));
     if (aUp.length) await must(sb.from('question_answers').upsert(aUp));
     if (aDel.length) await must(sb.from('question_answers').delete().in('question_id', aDel));
@@ -8677,6 +8934,7 @@
      --------------------------------------------------------------- */
   function canShowMcqReviewNow(paper) {
     if (!paper) return true;
+    if (paper.answersReleased || paper.answers_released) return true;
     var rm = String(paper.reviewMode || paper.review_mode || 'immediately').toLowerCase();
     if (rm === 'never') return false;
     if (rm === 'after_close') {
@@ -10424,6 +10682,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-student.js?v=20261207p"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207q"></script>
 </body>
 </html>

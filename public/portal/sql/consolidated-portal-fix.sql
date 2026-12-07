@@ -5,11 +5,13 @@
 --
 -- Fixes & installs everything required by the current codebase:
 --   1. public.students extra columns (institute, district, nic, whatsapp, address, exam_year_id) + indexes
---   2. public.pdf_exams extra columns (target_batches, external_pdf_url) + updated guard trigger
+--   2. public.pdf_exams extra columns (target_batches, external_pdf_url, answers_released) + updated guard trigger
+--   2b. public.papers extra columns (starts_at, ends_at, review_mode, answers_released)
 --   3. public.mcq_attempts table & public.results.idempotency_key + indexes + RLS
---   4. Multi-batch & Institute targeting helper + updated RLS on papers, questions & pdf_exams
+--   4. Multi-batch & Institute targeting + updated RLS on papers, questions & pdf_exams
 --   5. Latest RPCs: get_student_bootstrap, mcq_start_exam, mcq_save_answers, mcq_submit_exam_safe,
---      submit_exam, pdfx_start_exam, pdfx_save_answers_batch, pdfx_submit_exam_safe
+--      submit_exam, result_review, pdfx_start_exam, pdfx_list_student_exams,
+--      pdfx_save_answers_batch, pdfx_submit_exam_safe, pdfx_get_review
 --   6. public.ranking_groups + public.ranking_group_exams (with all columns + FK) + RLS + RPCs
 --   7. Ends with ANALYZE; and NOTIFY pgrst, 'reload schema';
 --
@@ -181,10 +183,31 @@ BEGIN
   END IF;
 END $$;
 
--- 2c. public.pdf_exams columns + indexes + R2/CDN-safe guard trigger
+-- 2c. public.pdf_exams & public.papers columns + indexes + R2/CDN-safe guard trigger
 ALTER TABLE IF EXISTS public.pdf_exams
   ADD COLUMN IF NOT EXISTS target_batches text[],
-  ADD COLUMN IF NOT EXISTS external_pdf_url text;
+  ADD COLUMN IF NOT EXISTS external_pdf_url text,
+  ADD COLUMN IF NOT EXISTS answers_released boolean NOT NULL DEFAULT false;
+
+ALTER TABLE IF EXISTS public.papers
+  ADD COLUMN IF NOT EXISTS starts_at timestamptz,
+  ADD COLUMN IF NOT EXISTS ends_at timestamptz,
+  ADD COLUMN IF NOT EXISTS review_mode text NOT NULL DEFAULT 'immediately',
+  ADD COLUMN IF NOT EXISTS answers_released boolean NOT NULL DEFAULT false;
+
+DO $$
+BEGIN
+  IF to_regclass('public.papers') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.papers'::regclass
+      AND conname = 'papers_review_mode_check'
+  ) THEN
+    ALTER TABLE public.papers
+      ADD CONSTRAINT papers_review_mode_check
+      CHECK (review_mode IN ('immediately', 'after_close', 'never'));
+  END IF;
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
 
 DO $$
 BEGIN
@@ -527,6 +550,10 @@ BEGIN
         'pass_mark', p.pass_mark,
         'status', p.status,
         'target_batches', p.target_batches,
+        'starts_at', p.starts_at,
+        'ends_at', p.ends_at,
+        'review_mode', COALESCE(p.review_mode, 'immediately'),
+        'answers_released', COALESCE(p.answers_released, false),
         'created_at', p.created_at,
         'question_count', COALESCE((SELECT count(*) FROM public.questions q WHERE q.paper_id = p.id), 0),
         'total_marks', COALESCE((SELECT sum(q.marks) FROM public.questions q WHERE q.paper_id = p.id), 0)
@@ -593,6 +620,13 @@ BEGIN
     RAISE EXCEPTION 'Access denied for your Exam Year / Institute';
   END IF;
 
+  IF v_paper.starts_at IS NOT NULL AND now() < v_paper.starts_at THEN
+    RAISE EXCEPTION 'This exam has not started yet.';
+  END IF;
+  IF v_paper.ends_at IS NOT NULL AND now() > v_paper.ends_at THEN
+    RAISE EXCEPTION 'This exam has already closed.';
+  END IF;
+
   SELECT * INTO v_attempt FROM public.mcq_attempts
   WHERE paper_id = p_paper AND student_id = v_student.id AND status = 'in_progress'
   LIMIT 1;
@@ -619,6 +653,10 @@ BEGIN
     'started_at', v_attempt.started_at,
     'server_now', now(),
     'duration', v_paper.duration,
+    'starts_at', v_paper.starts_at,
+    'ends_at', v_paper.ends_at,
+    'review_mode', COALESCE(v_paper.review_mode, 'immediately'),
+    'answers_released', COALESCE(v_paper.answers_released, false),
     'answers', COALESCE(v_attempt.answers, '{}'::jsonb),
     'flagged', COALESCE(v_attempt.flagged, '{}'::jsonb),
     'questions', v_questions
@@ -822,6 +860,65 @@ $$;
 REVOKE ALL ON FUNCTION public.submit_exam(text, jsonb, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.submit_exam(text, jsonb, integer) TO authenticated;
 
+DROP FUNCTION IF EXISTS public.result_review(text);
+CREATE OR REPLACE FUNCTION public.result_review(p_result text)
+RETURNS TABLE (
+  question_id text,
+  correct_index integer,
+  explanation text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_is_admin boolean := public.is_admin();
+  v_result public.results%rowtype;
+  v_paper public.papers%rowtype;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT * INTO v_result FROM public.results WHERE id = p_result LIMIT 1;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Result not found';
+  END IF;
+
+  IF NOT v_is_admin AND NOT EXISTS (
+    SELECT 1 FROM public.students s
+    WHERE s.id = v_result.student_id AND s.auth_id = v_uid AND s.status = 'Active'
+  ) THEN
+    RAISE EXCEPTION 'Access denied';
+  END IF;
+
+  SELECT * INTO v_paper FROM public.papers WHERE id = v_result.paper_id LIMIT 1;
+  IF NOT v_is_admin AND FOUND THEN
+    IF NOT COALESCE(v_paper.answers_released, false) THEN
+      IF COALESCE(v_paper.review_mode, 'immediately') = 'never' THEN
+        RAISE EXCEPTION 'Answer review is not released yet for this exam.';
+      END IF;
+      IF COALESCE(v_paper.review_mode, 'immediately') = 'after_close'
+         AND (v_paper.ends_at IS NULL OR now() < v_paper.ends_at) THEN
+        RAISE EXCEPTION 'Answer review will be available after the exam closes.';
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN QUERY
+  SELECT qa.question_id, qa.correct_index::integer, qa.explanation
+  FROM public.questions q
+  JOIN public.question_answers qa ON qa.question_id = q.id
+  WHERE q.paper_id = v_result.paper_id
+  ORDER BY q.position ASC, q.id ASC;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.result_review(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.result_review(text) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.pdfx_start_exam(p_exam uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -888,8 +985,10 @@ BEGIN
       'pdf_path', v_exam.pdf_path,
       'external_pdf_url', v_exam.external_pdf_url,
       'target_batches', v_exam.target_batches,
+      'starts_at', v_exam.starts_at,
       'ends_at', v_exam.ends_at,
-      'review_mode', v_exam.review_mode
+      'review_mode', v_exam.review_mode,
+      'answers_released', COALESCE(v_exam.answers_released, false)
     )
   );
 END;
@@ -954,7 +1053,8 @@ BEGIN
       'starts_at', pe.starts_at,
       'ends_at', pe.ends_at,
       'is_published', pe.is_published,
-      'review_mode', pe.review_mode
+      'review_mode', pe.review_mode,
+      'answers_released', COALESCE(pe.answers_released, false)
     ) ORDER BY pe.created_at DESC
   ), '[]'::jsonb)
   INTO v_rows
@@ -1333,6 +1433,53 @@ $$;
 
 REVOKE ALL ON FUNCTION public.pdfx_submit_exam_safe(uuid, boolean, jsonb, jsonb, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.pdfx_submit_exam_safe(uuid, boolean, jsonb, jsonb, integer) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.pdfx_get_review(p_attempt uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_attempt public.pdf_attempts%rowtype;
+  v_exam public.pdf_exams%rowtype;
+  v_key jsonb;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  SELECT * INTO v_attempt
+  FROM public.pdf_attempts
+  WHERE id = p_attempt AND student_id = auth.uid();
+
+  IF NOT FOUND OR v_attempt.submitted_at IS NULL THEN
+    RAISE EXCEPTION 'No submitted attempt found.';
+  END IF;
+
+  SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
+
+  IF NOT COALESCE(v_exam.answers_released, false) THEN
+    IF v_exam.review_mode = 'never' THEN
+      RAISE EXCEPTION 'Answer review is not released yet for this exam.';
+    END IF;
+    IF v_exam.review_mode = 'after_close'
+       AND (v_exam.ends_at IS NULL OR now() < v_exam.ends_at) THEN
+      RAISE EXCEPTION 'Answer review will be available after the exam closes.';
+    END IF;
+  END IF;
+
+  SELECT coalesce(jsonb_object_agg(q_no::text, correct), '{}'::jsonb)
+  INTO v_key
+  FROM public.pdf_exam_keys
+  WHERE exam_id = v_exam.id;
+
+  RETURN jsonb_build_object('answers', v_attempt.answers, 'correct_answers', v_key);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.pdfx_get_review(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pdfx_get_review(uuid) TO authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 5. RANKING SYSTEM TABLES, FOREIGN KEYS, RLS & RPCs

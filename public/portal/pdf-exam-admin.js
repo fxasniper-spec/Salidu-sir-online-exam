@@ -34,9 +34,14 @@
     open_pdf: ['Open PDF', 'PDF බලන්න'], quick: ['Quick fill', 'වේගයෙන් පුරවන්න'],
     quick_h: ['Type all answers in order, e.g. ABCDDA… (spaces ignored)', 'පිළිතුරු පිළිවෙලින් ටයිප් කරන්න, උදා: ABCDDA…'],
     apply: ['Apply', 'යොදන්න'], save_key: ['Save answer key', 'පිළිතුරු සුරකින්න'], set_n: ['set', 'සකසා ඇත'],
-    f_start: ['Starts at (optional)', 'ආරම්භය (විකල්ප)'], f_end: ['Ends at (optional)', 'අවසානය (විකල්ප)'],
-    f_review: ['Students may review correct answers', 'සිසුන්ට නිවැරදි පිළිතුරු බැලිය හැක්කේ'],
-    rv_immediately: ['Immediately after submitting', 'යොමු කළ වහාම'], rv_after_close: ['After the exam closes', 'විභාගය අවසන් වූ පසු'], rv_never: ['Never', 'කිසිවිටක නැත'],
+    f_start: ['Opens at (optional)', 'ආරම්භ වන වේලාව (විකල්ප)'], f_end: ['Closes at / Deadline (optional)', 'අවසන් වන වේලාව (විකල්ප)'],
+    f_review: ['When can students see answers?', 'සිසුන්ට පිළිතුරු බැලිය හැක්කේ'],
+    rv_immediately: ['Immediately after submission (View Answer Review)', 'යොමු කළ වහාම (පිළිතුරු බැලීමේ බොත්තමෙන්)'],
+    rv_after_close: ['After exam period ends / Released by Admin', 'විභාග කාලය අවසන් වූ පසු / ගුරුතුමා මුදාහැරිය පසු'],
+    rv_never: ['Hidden until Admin releases answers', 'ගුරුතුමා පිළිතුරු මුදාහරින තෙක් සඟවන්න'],
+    f_rel_now: ['Release answers to students now', 'සිසුන්ට පිළිතුරු දැන් මුදාහරින්න'],
+    rel_btn: ['Release Answers', 'පිළිතුරු මුදාහරින්න'], hide_btn: ['Hide Answers', 'පිළිතුරු සඟවන්න'],
+    ok_rel: ['Answers released to submitted students.', 'පිළිතුරු සිසුන්ට මුදාහරින ලදී.'], ok_hide: ['Answers hidden again.', 'පිළිතුරු නැවත සඟවන ලදී.'],
     copy: ['Copy', 'පිටපත්'], copied: ['Copied', 'පිටපත් කළා'], link: ['Student link', 'සිසු සබැඳිය'], code: ['Exam code', 'විභාග කේතය'],
     s_sub: ['Submitted', 'යොමු කළ'], s_prog: ['In progress', 'කරමින්'], s_avg: ['Average', 'සාමාන්‍යය'], s_top: ['Highest', 'ඉහළම'],
     rank: ['Rank', 'ස්ථානය'], student: ['Student', 'සිසුවා'], score: ['Score', 'ලකුණු'], time: ['Time', 'කාලය'], tabs: ['Tab switches', 'ටැබ් මාරු'],
@@ -45,7 +50,7 @@
     e_pdf: ['That file is not a valid PDF.', 'එය වලංගු PDF ගොනුවක් නොවේ.'], e_need: ['Please choose a PDF file or enter a valid External CDN PDF URL.', 'කරුණාකර PDF ගොනුවක් තෝරන්න හෝ වලංගු External CDN PDF URL එකක් ඇතුළත් කරන්න.'],
     e_cdn: ['External CDN PDF URL must be a valid https:// URL.', 'බාහිර CDN PDF URL එක වලංගු https:// සබැඳියක් විය යුතුය.'],
     e_key: ['Set the answer for every question first (use Answer key).', 'පළමුව සියලු ප්‍රශ්නවල පිළිතුරු සකසන්න (පිළිතුරු පත්‍රය).'],
-    e_dates: ['The end time must be after the start time.', 'අවසන් වේලාව ආරම්භයට පසුව විය යුතුයි.'], e_num: ['Please check the numbers you entered.', 'ඇතුළත් කළ සංඛ්‍යා පරීක්ෂා කරන්න.'],
+    e_dates: ['The closing time must be after the opening time.', 'අවසන් වේලාව ආරම්භයට පසුව විය යුතුයි.'], e_num: ['Please check the numbers you entered.', 'ඇතුළත් කළ සංඛ්‍යා පරීක්ෂා කරන්න.'],
     ok_saved: ['Saved.', 'සුරකින ලදී.'], ok_pub: ['Exam published.', 'විභාගය පළ කරන ලදී.'], ok_unpub: ['Exam unpublished.', 'පළ කිරීම නවත්වන ලදී.'], ok_del: ['Exam deleted.', 'විභාගය මකන ලදී.'],
     del_t: ['Delete this exam?', 'මෙම විභාගය මකන්නද?'], del_m: ['The PDF, answer key and all student results will be deleted permanently.', 'PDF, පිළිතුරු සහ සියලු ප්‍රතිඵල ස්ථිරවම මැකේ.'],
     retry: ['Retry', 'නැවත උත්සාහ කරන්න']
@@ -70,7 +75,13 @@
     return 'HIS-' + Date.now().toString(36).toUpperCase() + '-' + Array.prototype.map.call(a, function (n) { return n.toString(16).padStart(2, '0'); }).join('').toUpperCase();
   }
   function mmss(s) { s = Math.max(0, s | 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-  function toLocalInput(iso) { if (!iso) return ''; var d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+  function toLocalInput(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  }
   function genCode() { var cs = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = crypto.getRandomValues(new Uint8Array(6)); return Array.prototype.map.call(a, function (n) { return cs[n % cs.length]; }).join(''); }
   function letters(n) { return LET.slice(0, n).split('').join(''); }
   function isValidHttpsUrl(url) {
@@ -85,7 +96,7 @@
     exams: [], ov: {}, attemptStats: {}, history: [], historyMissing: false, historyError: '',
     loaded: false, loading: false, error: '', setup: false,
     view: 'list', id: null, draft: {}, saved: {}, stats: null,
-    pubBusy: false, keyBusy: false, delBusy: false, resBusy: false, cloneBusy: false
+    pubBusy: false, keyBusy: false, delBusy: false, resBusy: false, cloneBusy: false, relBusy: false
   };
   function byId(id) { return S.exams.find(function (e) { return e.id === id; }); }
   function ovOf(id) { return S.ov[id] || { keys_set: 0, submitted: 0, in_progress: 0 }; }
@@ -104,13 +115,14 @@
   var BLUE = 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC]', RED = 'border border-rose-200 text-rose-600 hover:bg-rose-50';
 
   async function fetchPdfExams(client) {
-    var cols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'created_at'];
+    var cols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'answers_released', 'created_at'];
     var activeCols = cols.slice();
     var r = await client.from('pdf_exams').select(activeCols.join(',')).order('created_at', { ascending: false });
-    for (var retry = 0; retry < 2 && r.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
+    for (var retry = 0; retry < 3 && r.error && /target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
       var msg = r.error.message || '';
       if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
       if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
+      if (/answers_released/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'answers_released'; });
       r = await client.from('pdf_exams').select(activeCols.join(',')).order('created_at', { ascending: false });
     }
     return r;
@@ -236,6 +248,34 @@
 
   function chip(t) { return '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">' + t + '</span>'; }
 
+  function getAnswerReleaseBadge(e) {
+    var mode = String((e && e.review_mode) || 'immediately').toLowerCase();
+    var released = !!(e && e.answers_released);
+    if (mode === 'immediately') {
+      return '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">Answers: Immediate</span>';
+    }
+    if (released) {
+      return '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">Answers: Released</span>';
+    }
+    if (mode === 'after_close') {
+      var closedNow = e.ends_at && Date.now() >= new Date(e.ends_at).getTime();
+      return closedNow
+        ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">Answers: Released (Closed)</span>'
+        : '<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800">Answers: After Close</span>';
+    }
+    return '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">Answers: Hidden</span>';
+  }
+
+  function renderScheduleSummaryHtml(e) {
+    if (!e || (!e.starts_at && !e.ends_at)) return '';
+    var parts = [];
+    if (e.starts_at) parts.push('Opens: ' + esc(fmtDT(e.starts_at)));
+    if (e.ends_at) parts.push('Closes: ' + esc(fmtDT(e.ends_at)));
+    return '<div class="mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 text-[11px] font-semibold text-slate-600 flex flex-wrap gap-x-3 gap-y-1">' +
+      parts.map(function (p) { return '<span>' + p + '</span>'; }).join('') +
+    '</div>';
+  }
+
   function renderPdfCardHtml(e) {
     var o = ovOf(e.id), st = status(e), ok = +o.keys_set >= e.question_count;
     var targets = resolvePdfExamTargets(e);
@@ -244,6 +284,10 @@
       : targets.map(function (t) { return chip(esc(t)); }).join('');
     var subMeta = [e.subject, e.grade].filter(Boolean).join(' \u00b7 ');
     var totalMarks = Math.round(Number(e.question_count || 0) * Number(e.marks_per_question || 1) * 100) / 100;
+    var rm = String(e.review_mode || 'immediately').toLowerCase();
+    var releaseBtnHtml = rm !== 'immediately'
+      ? btn(e.answers_released ? L('hide_btn') : L('rel_btn'), "pdfx.toggleRelease('" + esc(e.id) + "')", e.answers_released ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100')
+      : '';
     return '<div class="' + CARD + ' flex flex-col justify-between hover:shadow-md transition overflow-hidden">' +
       '<div class="p-5 sm:p-6">' +
         '<div class="flex items-center justify-between gap-2 mb-3">' +
@@ -265,12 +309,14 @@
           '<div class="bg-slate-50 rounded-xl p-2"><div class="text-xs font-extrabold text-slate-900">' + totalMarks + '</div><div class="text-[10px] text-slate-500">Total Marks</div></div>' +
           '<div class="bg-slate-50 rounded-xl p-2"><div class="text-xs font-extrabold text-slate-900">' + e.duration_min + 'm</div><div class="text-[10px] text-slate-500">Duration</div></div>' +
         '</div>' +
+        renderScheduleSummaryHtml(e) +
         '<div class="flex flex-wrap gap-1.5 mt-3 text-xs font-semibold">' +
           chip('A\u2013' + LET[e.option_count - 1]) +
           (+e.negative_marks > 0 ? chip('\u2212' + +e.negative_marks + ' ' + L('neg')) : '') +
           chip(L('code') + ': <span class="font-mono">' + esc(e.exam_code) + '</span>') +
           (e.external_pdf_url ? '<span class="px-2.5 py-1 rounded-lg bg-[#E4EBDD] text-[#1F3D2B]">CDN PDF</span>' : '') +
           '<span class="px-2.5 py-1 rounded-lg ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '">' + L('keyp') + ' ' + o.keys_set + '/' + e.question_count + '</span>' +
+          getAnswerReleaseBadge(e) +
           chip(o.submitted + ' ' + L('submitted')) +
         '</div>' +
       '</div>' +
@@ -278,6 +324,7 @@
         btn(L('key'), "pdfx.key('" + esc(e.id) + "')", BLUE) +
         btn(L('results'), "pdfx.results('" + esc(e.id) + "')") +
         btn(e.is_published ? L('unpublish') + ' / ' + L('share') : L('publish'), "pdfx.pub('" + esc(e.id) + "')") +
+        releaseBtnHtml +
         btn(L('edit'), "pdfx.edit('" + esc(e.id) + "')") +
         btn(L('clone'), "pdfx.clone('" + esc(e.id) + "')") +
         btn(L('del'), "pdfx.del('" + esc(e.id) + "')", RED) +
@@ -395,6 +442,34 @@
       '</div>' + body + '</div>';
   }
 
+  function renderScheduleAndReleaseSection(startsIso, endsIso, reviewMode, answersReleased) {
+    var rm = String(reviewMode || 'immediately').toLowerCase();
+    var sel = function (val) { return rm === val ? ' selected' : ''; };
+    var showRel = rm !== 'immediately';
+    return '<div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">' +
+      '<div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Availability Window &amp; Answer Release</div>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+        '<div><label class="' + LAB + '">' + L('f_start') + '</label><input id="px-st" type="datetime-local" value="' + toLocalInput(startsIso) + '" class="' + INP + '" /></div>' +
+        '<div><label class="' + LAB + '">' + L('f_end') + '</label><input id="px-en" type="datetime-local" value="' + toLocalInput(endsIso) + '" class="' + INP + '" /></div>' +
+      '</div>' +
+      '<div>' +
+        '<label class="' + LAB + '">' + L('f_review') + '</label>' +
+        '<select id="px-rv" onchange="var w=document.getElementById(\'px-rel-wrap\');if(w)w.classList.toggle(\'hidden\',this.value===\'immediately\');" class="' + INP + '">' +
+          '<option value="immediately"' + sel('immediately') + '>' + L('rv_immediately') + '</option>' +
+          '<option value="after_close"' + sel('after_close') + '>' + L('rv_after_close') + '</option>' +
+          '<option value="never"' + sel('never') + '>' + L('rv_never') + '</option>' +
+        '</select>' +
+        '<p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Choosing <strong>After exam period ends</strong> unlocks answers automatically once the closing time passes, or anytime you click <strong>Release Answers</strong> on the exam card.</p>' +
+      '</div>' +
+      '<div id="px-rel-wrap" class="' + (showRel ? '' : 'hidden ') + 'pt-1">' +
+        '<label class="inline-flex items-center gap-2 text-xs font-bold text-[#1F3D2B] cursor-pointer">' +
+          '<input id="px-rel" type="checkbox" ' + (answersReleased ? 'checked ' : '') + 'class="w-4 h-4 accent-[#1F3D2B] rounded" />' +
+          '<span>' + L('f_rel_now') + '</span>' +
+        '</label>' +
+      '</div>' +
+    '</div>';
+  }
+
   /* ----- create / edit modal ----- */
   function edit(id) {
     var e = id ? byId(id) : null, lk = e && locked(e.id), dis = lk ? ' disabled' : '';
@@ -442,6 +517,7 @@
       f(L('f_opt'), '<select id="px-opt" class="' + INP + '"' + dis + '>' + oopts + '</select>') + '</div>' +
       f(L('f_neg'), num('negative_marks', 'neg', '0', 'min="0" step="0.25"')) +
       '<div>' + targetPickerHtml + '</div>' +
+      renderScheduleAndReleaseSection(e && e.starts_at, e && e.ends_at, e && e.review_mode, e && e.answers_released) +
       f(L('f_pdf'), '<input id="px-file" type="file" accept="application/pdf,.pdf" ' + dis + ' class="' + INP + '" />' + (e ? '<p class="text-[11px] text-slate-500 mt-1">' + L('f_pdf_keep') + '</p>' : '')) +
       f(L('f_cdn'), '<input id="px-cdn" type="url" maxlength="500" placeholder="https://cdn.yoursite.lk/papers/exam.pdf" value="' + v('external_pdf_url', '') + '" class="' + INP + '" />' +
         '<p class="text-[11px] text-slate-500 mt-1">' + L('f_cdn_h') + '</p>') +
@@ -567,7 +643,28 @@
     ev.preventDefault();
     setModalError('');
     var e = id ? byId(id) : null, lk = e && locked(e.id), g = function (k) { var el = $('px-' + k); return el ? el.value.trim() : ''; };
-    var row = { title: g('title'), subject: g('subject') || null, grade: g('grade') || null, duration_min: +g('dur'), exam_year_id: null };
+    var st = g('st'), en = g('en');
+    if (st && en && new Date(en) <= new Date(st)) {
+      setModalError(L('e_dates'));
+      showToast(L('e_dates'), 'error');
+      return;
+    }
+    var reviewMode = g('rv') || 'immediately';
+    if (['immediately', 'after_close', 'never'].indexOf(reviewMode) < 0) reviewMode = 'immediately';
+    var relEl = $('px-rel');
+    var answersReleased = reviewMode === 'immediately' ? false : !!(relEl && relEl.checked);
+
+    var row = {
+      title: g('title'),
+      subject: g('subject') || null,
+      grade: g('grade') || null,
+      duration_min: +g('dur'),
+      exam_year_id: null,
+      starts_at: st ? new Date(st).toISOString() : null,
+      ends_at: en ? new Date(en).toISOString() : null,
+      review_mode: reviewMode,
+      answers_released: answersReleased
+    };
     if (window.__classproExamTargets && document.querySelector('input[name="px-targets"]')) {
       var chosenTargets = window.__classproExamTargets.collectValues('px-targets');
       if (!chosenTargets.length) {
@@ -600,6 +697,7 @@
     var r2Key = null;
     var r2PublicUrl = null;
     var warnedTargetColMissing = false;
+    var warnedReleaseColMissing = false;
     try {
       if (file) {
         var r2Res = await uploadPdfToR2(file);
@@ -621,19 +719,23 @@
 
       async function writeExamRow(payloadObj, existingId) {
         var p = Object.assign({}, payloadObj);
-        for (var attempt = 0; attempt < 3; attempt++) {
+        for (var attempt = 0; attempt < 4; attempt++) {
           var qRes = existingId
             ? await sb().from('pdf_exams').update(p).eq('id', existingId).select('id').single()
             : await sb().from('pdf_exams').insert(p).select('id').single();
           if (!qRes.error) return qRes;
           var emsg = qRes.error.message || '';
-          if (/target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(emsg)) {
+          if (/target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(emsg)) {
             if (/target_batches/i.test(emsg) && Object.prototype.hasOwnProperty.call(p, 'target_batches')) {
               delete p.target_batches;
               warnedTargetColMissing = true;
             }
             if (/external_pdf_url/i.test(emsg) && Object.prototype.hasOwnProperty.call(p, 'external_pdf_url')) {
               delete p.external_pdf_url;
+            }
+            if (/answers_released/i.test(emsg) && Object.prototype.hasOwnProperty.call(p, 'answers_released')) {
+              if (p.answers_released) warnedReleaseColMissing = true;
+              delete p.answers_released;
             }
             continue;
           }
@@ -668,8 +770,8 @@
         }
       }
       closeCustomModal();
-      if (warnedTargetColMissing) {
-        showToast('Saved! Run exam-targeting-upgrade.sql in Supabase to enable Institute-level PDF targeting.', 'warning');
+      if (warnedTargetColMissing || warnedReleaseColMissing) {
+        showToast('Saved! Run consolidated-portal-fix.sql in Supabase to enable full targeting & manual answer-release support.', 'warning');
       } else {
         showToast(L('ok_saved'));
       }
@@ -709,6 +811,7 @@
         pdf_size: orig.pdf_size || 0,
         external_pdf_url: orig.external_pdf_url || null,
         review_mode: orig.review_mode || 'immediately',
+        answers_released: false,
         is_published: false
       };
 
@@ -717,9 +820,11 @@
         row.exam_code = genCode();
         var payload = Object.assign({}, row);
         insRes = await sb().from('pdf_exams').insert(payload).select('id').single();
-        if (insRes.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(insRes.error.message || '')) {
-          if (/target_batches/i.test(insRes.error.message || '')) delete payload.target_batches;
-          if (/external_pdf_url/i.test(insRes.error.message || '')) delete payload.external_pdf_url;
+        for (var cRetry = 0; cRetry < 3 && insRes.error && /target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(insRes.error.message || ''); cRetry++) {
+          var cMsg = insRes.error.message || '';
+          if (/target_batches/i.test(cMsg)) delete payload.target_batches;
+          if (/external_pdf_url/i.test(cMsg)) delete payload.external_pdf_url;
+          if (/answers_released/i.test(cMsg)) delete payload.answers_released;
           insRes = await sb().from('pdf_exams').insert(payload).select('id').single();
         }
         if (!insRes.error || insRes.error.code !== '23505') break;
@@ -884,16 +989,14 @@
   /* ----- publish / share ----- */
   function link(e) { return location.origin + location.pathname + '?exam=' + encodeURIComponent(e.exam_code); }
   function pub(id) {
-    var e = byId(id), o = ovOf(id), sel = function (v) { return e.review_mode === v ? ' selected' : ''; };
+    var e = byId(id), o = ovOf(id);
     var share = e.is_published ? '<div class="rounded-xl bg-[#FBF7EC] border border-[#E4EBDD] p-3 space-y-2">' +
       '<div><div class="' + LAB + '">' + L('link') + '</div><div class="flex gap-2"><input readonly id="px-link" value="' + esc(link(e)) + '" class="' + INP + ' text-xs" />' + btn(L('copy'), "pdfx.copy('px-link')") + '</div></div>' +
       '<div><div class="' + LAB + '">' + L('code') + '</div><div class="flex gap-2"><input readonly id="px-codev" value="' + esc(e.exam_code) + '" class="' + INP + ' font-mono tracking-widest text-lg font-extrabold" />' + btn(L('copy'), "pdfx.copy('px-codev')") + '</div></div></div>' : '';
     openCustomModal('<div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-3.5">' +
       '<h3 class="text-lg font-extrabold text-slate-900">' + esc(e.title) + '</h3>' +
       (+o.keys_set < e.question_count ? '<p class="text-xs font-semibold text-rose-700 bg-rose-50 rounded-xl p-3">' + L('e_key') + '</p>' : '') + share +
-      '<div class="grid grid-cols-2 gap-3"><div><label class="' + LAB + '">' + L('f_start') + '</label><input id="px-st" type="datetime-local" value="' + toLocalInput(e.starts_at) + '" class="' + INP + '" /></div>' +
-      '<div><label class="' + LAB + '">' + L('f_end') + '</label><input id="px-en" type="datetime-local" value="' + toLocalInput(e.ends_at) + '" class="' + INP + '" /></div></div>' +
-      '<div><label class="' + LAB + '">' + L('f_review') + '</label><select id="px-rv" class="' + INP + '"><option value="immediately"' + sel('immediately') + '>' + L('rv_immediately') + '</option><option value="after_close"' + sel('after_close') + '>' + L('rv_after_close') + '</option><option value="never"' + sel('never') + '>' + L('rv_never') + '</option></select></div>' +
+      renderScheduleAndReleaseSection(e.starts_at, e.ends_at, e.review_mode, e.answers_released) +
       '<div id="px-pub-actions" class="pt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100">' + btn(L('cancel'), 'closeCustomModal()') +
       (e.is_published ? btn(L('unpublish'), "pdfx.setPub('" + esc(id) + "',false)", RED) + btn(L('save'), "pdfx.setPub('" + esc(id) + "',true)", BLUE) : btn(L('publish'), "pdfx.setPub('" + esc(id) + "',true)", BLUE)) + '</div></div>');
   }
@@ -904,11 +1007,25 @@
     if (st && en && new Date(en) <= new Date(st)) { showToast(L('e_dates'), 'error'); return; }
     if (on && +ovOf(id).keys_set < e.question_count) { showToast(L('e_key'), 'error'); return; }
     var wasPublished = !!e.is_published;
+    var rvMode = $('px-rv') ? $('px-rv').value : 'immediately';
+    var relEl = $('px-rel');
+    var relVal = rvMode === 'immediately' ? false : !!(relEl && relEl.checked);
     S.pubBusy = true;
     var act = $('px-pub-actions');
     if (act) Array.prototype.forEach.call(act.querySelectorAll('button'), function (b) { b.disabled = true; });
     try {
-      var r = await sb().from('pdf_exams').update({ is_published: on, starts_at: st ? new Date(st).toISOString() : null, ends_at: en ? new Date(en).toISOString() : null, review_mode: $('px-rv').value }).eq('id', id);
+      var upd = {
+        is_published: on,
+        starts_at: st ? new Date(st).toISOString() : null,
+        ends_at: en ? new Date(en).toISOString() : null,
+        review_mode: rvMode,
+        answers_released: relVal
+      };
+      var r = await sb().from('pdf_exams').update(upd).eq('id', id);
+      if (r.error && /answers_released|column.*does not exist|schema cache/i.test(r.error.message || '')) {
+        delete upd.answers_released;
+        r = await sb().from('pdf_exams').update(upd).eq('id', id);
+      }
       if (r.error) { showToast(r.error.message, 'error'); return; }
       var toastMsg = on ? L('ok_pub') : L('ok_unpub');
       var toastType = 'success';
@@ -947,6 +1064,27 @@
       S.pubBusy = false;
       var actAfter = $('px-pub-actions');
       if (actAfter) Array.prototype.forEach.call(actAfter.querySelectorAll('button'), function (b) { b.disabled = false; });
+    }
+  }
+  async function toggleRelease(id) {
+    if (S.relBusy) return;
+    var e = byId(id); if (!e) return;
+    var nextVal = !e.answers_released;
+    S.relBusy = true;
+    try {
+      var r = await sb().from('pdf_exams').update({ answers_released: nextVal }).eq('id', id);
+      if (r.error) {
+        if (/answers_released|column.*does not exist|schema cache/i.test(r.error.message || '')) {
+          showToast('Run consolidated-portal-fix.sql in Supabase SQL Editor to enable manual Answer Release.', 'error');
+        } else {
+          showToast(r.error.message || 'Could not update answer release setting.', 'error');
+        }
+        return;
+      }
+      showToast(nextVal ? L('ok_rel') : L('ok_hide'), nextVal ? 'success' : 'info');
+      await load(true);
+    } finally {
+      S.relBusy = false;
     }
   }
   function copy(inputId) {
@@ -1017,7 +1155,7 @@
 
   window.pdfx = {
     edit: edit, save: save, clone: clone, del: del, key: key, pick: pick, fill: fill, saveKey: saveKey, openPdf: openPdf,
-    pub: pub, setPub: setPub, copy: copy, results: results, csv: csv,
+    pub: pub, setPub: setPub, toggleRelease: toggleRelease, copy: copy, results: results, csv: csv,
     reload: function () { S.error = ''; S.setup = false; load(); refreshAdminRoute(); },
     back: function () { S.view = 'list'; S.id = null; load(true); refreshAdminRoute(); scrollTopPortal(); },
     ensureLoaded: function () {

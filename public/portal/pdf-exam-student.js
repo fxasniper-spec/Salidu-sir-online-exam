@@ -486,7 +486,7 @@
 
   function examListSignature(list) {
     return (Array.isArray(list) ? list : []).map(function (e) {
-      return [e.id, e.title, e.duration_min, e.question_count, e.starts_at || '', e.ends_at || ''].join(':');
+      return [e.id, e.title, e.duration_min, e.question_count, e.starts_at || '', e.ends_at || '', e.review_mode || '', e.answers_released ? '1' : '0'].join(':');
     }).join('|');
   }
 
@@ -521,7 +521,7 @@
         var r = listPair[0];
 
         if (r && r.error && /could not find the function|schema cache|pdfx_list_student_exams/i.test(r.error.message || '')) {
-          var activeCols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'created_at'];
+          var activeCols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'answers_released', 'created_at'];
           var runQuery = function () {
             var q = sb().from('pdf_exams').select(activeCols.join(',')).eq('is_published', true);
             if (studentYearId) {
@@ -530,10 +530,11 @@
             return q.order('created_at', { ascending: false });
           };
           r = await resilient(runQuery, 2);
-          for (var retry = 0; retry < 2 && r.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
+          for (var retry = 0; retry < 3 && r.error && /target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
             var msg = r.error.message || '';
             if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
             if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
+            if (/answers_released/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'answers_released'; });
             r = await resilient(runQuery, 2);
           }
         }
@@ -586,10 +587,17 @@
       var badgesHtml = (targets.length && window.renderExamTargetBadgesHtml)
         ? '<div class="flex flex-wrap gap-1.5">' + window.renderExamTargetBadgesHtml(targets) + '</div>'
         : '';
+      var schedParts = [];
+      if (e.starts_at) schedParts.push('Opens: ' + esc(new Date(e.starts_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
+      if (e.ends_at) schedParts.push('Deadline: ' + esc(new Date(e.ends_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
+      var schedHtml = schedParts.length
+        ? '<div class="text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 flex flex-wrap gap-x-3 gap-y-1">' + schedParts.map(function (p) { return '<span>' + p + '</span>'; }).join('') + '</div>'
+        : '';
       return '<article class="' + card + ' p-5 flex flex-col gap-4">' +
         '<div class="flex items-start justify-between gap-3"><div><h2 class="font-extrabold text-slate-900 text-lg">' + esc(e.title) + '</h2><p class="text-sm text-slate-500 mt-1">' + esc([e.subject, e.grade].filter(Boolean).join(' · ')) + '</p></div>' +
         '<span class="text-xs font-bold px-3 py-1 rounded-full ' + (disabled ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700') + '">' + status + '</span></div>' +
         badgesHtml +
+        schedHtml +
         '<div class="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center"><div><b class="block text-slate-900">' + e.duration_min + '</b><small class="text-slate-500">Minutes</small></div><div><b class="block text-slate-900">' + e.question_count + '</b><small class="text-slate-500">Questions</small></div><div><b class="block text-slate-900">' + (Number(e.question_count) * Number(e.marks_per_question)) + '</b><small class="text-slate-500">Total marks</small></div></div>' +
         (+e.negative_marks > 0 ? '<div class="text-xs font-semibold text-amber-700 bg-amber-50 rounded-xl px-3 py-2">Negative marking: −' + +e.negative_marks + ' mark(s) per wrong answer</div>' : '') +
         '<button type="button" ' + (disabled ? 'disabled' : '') + ' onclick="pdfxStudent.start(\'' + esc(e.id) + '\')" class="w-full rounded-xl px-4 py-3 text-sm font-bold ' + (disabled ? 'bg-slate-200 text-slate-500' : primary) + '">' + (disabled ? status : 'Start / Continue Exam') + '</button></article>';
@@ -1700,6 +1708,7 @@
 
   function canShowReviewNow(exam) {
     if (!exam) return false;
+    if (exam.answers_released) return true;
     var mode = String(exam.review_mode || 'immediately').toLowerCase();
     if (mode === 'never') return false;
     if (mode === 'after_close') {
@@ -1737,9 +1746,9 @@
     var reviewMode = String((S.exam && S.exam.review_mode) || 'immediately').toLowerCase();
     var reviewAllowed = canShowReviewNow(S.exam);
     var unavailableMsg = reviewMode === 'never'
-      ? 'Answer review is disabled for this exam.'
+      ? 'Answer review is hidden until released by your teacher.'
       : (reviewMode === 'after_close' && !reviewAllowed
-        ? ('Answer review will be available after the exam closes' + (S.exam && S.exam.ends_at ? ' (' + esc(new Date(S.exam.ends_at).toLocaleString()) + ')' : '') + '.')
+        ? ('Answer review will be available after the exam closes' + (S.exam && S.exam.ends_at ? ' (' + esc(new Date(S.exam.ends_at).toLocaleString()) + ')' : '') + ', or once released by your teacher.')
         : 'Answer review is not available yet or is disabled for this exam.');
     var review;
     if (S.review) {
