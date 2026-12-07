@@ -7224,7 +7224,9 @@
       id: r.id, studentId: r.student_id, studentName: r.student_name, paperId: r.paper_id,
       paperTitle: r.paper_title, subject: r.subject, score: r.score, totalMarks: r.total_marks,
       percentage: r.percentage, passed: r.passed, timeTakenSec: r.time_taken_sec || 0,
-      submittedAt: fmtDate(r.submitted_at), answers: r.answers || {}, _answersLoaded: r.answers !== undefined
+      submittedAt: fmtDate(r.submitted_at),
+      answers: (r.answers && typeof r.answers === 'object') ? r.answers : {},
+      _answersLoaded: r.answers !== undefined && r.answers !== null
     };
   }
   function mapPapers(papers, questions, answers) {
@@ -7457,7 +7459,7 @@
     // Selective fallback: NEVER eager-fetch all questions upfront
     var r = await Promise.all([
       sb.from('papers').select('id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at').eq('status', 'Published').order('created_at', { ascending: false }).order('id'),
-      sb.from('results').select('id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at,answers').eq('student_id', me.id).order('submitted_at', { ascending: true }),
+      sb.from('results').select('id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at').eq('student_id', me.id).order('submitted_at', { ascending: true }),
       loadSettings()
     ]);
     if (r[0].error) throw r[0].error;
@@ -8279,26 +8281,52 @@
     var r = state.data.results.find(function (x) { return x.id === resultId; });
     if (!r) return;
     var paper = state.data.papers.find(function (p) { return p.id === r.paperId; });
-    if (!paper) return;
-    if (!paper.questions || paper.questions.length === 0) {
-      var qRes = await resilientCall(function () {
-        return sb.from('questions').select('id,paper_id,position,text,options,marks').eq('paper_id', paper.id).order('position', { ascending: true }).order('id', { ascending: true });
-      }, 2);
-      if (!qRes.error && qRes.data) {
-        paper.questions = qRes.data.map(function (q) {
-          return { id: q.id, text: q.text, options: q.options, marks: q.marks, explanation: '' };
-        });
-      }
+    var tasks = [];
+    if (!r._answersLoaded) {
+      tasks.push(
+        resilientCall(function () {
+          return sb.from('results').select('id,answers').eq('id', resultId).maybeSingle();
+        }, 2).then(function (ansRes) {
+          if (ansRes && ansRes.error) throw ansRes.error;
+          if (ansRes && ansRes.data) {
+            r.answers = ansRes.data.answers || {};
+            r._answersLoaded = true;
+          }
+        })
+      );
     }
-    if (paper._reviewed) return;
-    var res = await resilientCall(function () { return sb.rpc('result_review', { p_result: resultId }); }, 2);
-    if (res.error) throw res.error;
-    var by = new Map((res.data || []).map(function (x) { return [x.question_id, x]; }));
-    paper.questions.forEach(function (q) {
-      var a = by.get(q.id);
-      if (a) { q.correctIndex = a.correct_index; q.explanation = a.explanation || ''; }
-    });
-    paper._reviewed = true;
+    if (paper && (!paper.questions || paper.questions.length === 0)) {
+      tasks.push(
+        resilientCall(function () {
+          return sb.from('questions').select('id,paper_id,position,text,options,marks').eq('paper_id', paper.id).order('position', { ascending: true }).order('id', { ascending: true });
+        }, 2).then(function (qRes) {
+          if (qRes && qRes.error) throw qRes.error;
+          if (qRes && qRes.data) {
+            paper.questions = qRes.data.map(function (q) {
+              return { id: q.id, text: q.text, options: q.options, marks: q.marks, explanation: '' };
+            });
+          }
+        })
+      );
+    }
+    var revPromise = (paper && !paper._reviewed)
+      ? resilientCall(function () { return sb.rpc('result_review', { p_result: resultId }); }, 2).then(function (revRes) {
+          if (revRes && revRes.error) throw revRes.error;
+          return revRes.data || [];
+        })
+      : Promise.resolve(null);
+    tasks.push(revPromise);
+
+    var results = await Promise.all(tasks);
+    var revData = results[results.length - 1];
+    if (paper && !paper._reviewed && Array.isArray(revData)) {
+      var by = new Map(revData.map(function (x) { return [x.question_id, x]; }));
+      paper.questions.forEach(function (q) {
+        var a = by.get(q.id);
+        if (a) { q.correctIndex = a.correct_index; q.explanation = a.explanation || ''; }
+      });
+      paper._reviewed = true;
+    }
   }
 
   var originalViewResult = window.viewResultDetail;
@@ -8390,7 +8418,11 @@
     if (!state.data.results.some(function (x) { return x.id === result.id; })) {
       state.data.results.push(result);
     }
-    try { await ensureReview(result.id); } catch (err) { /* review can be loaded later */ }
+    var rm = String(paper.reviewMode || paper.review_mode || '').toLowerCase();
+    var canAutoReview = rm !== 'never' && !(rm === 'after_close' && (!paper.endsAt || getServerNow() < new Date(paper.endsAt).getTime()));
+    if (canAutoReview) {
+      try { await ensureReview(result.id); } catch (err) { /* review can be loaded later */ }
+    }
     state.activeExam = null;
     state.activeRoute = 'my-results';
     state.viewingResultId = result.id;
@@ -9925,7 +9957,7 @@
 })();
 </script>
 <script src="/portal/pdf-exam-admin.js?v=20261207k"></script>
-<script src="/portal/pdf-exam-student.js?v=20261207l"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207m"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
 <script src="/portal/pdf-mcq-extractor.js?v=20261207f"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>

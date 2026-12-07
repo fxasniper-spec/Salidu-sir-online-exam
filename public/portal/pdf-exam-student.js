@@ -423,6 +423,18 @@
   }
 
   /* ---------- Exam List & Start ---------- */
+  function resolveStudentYearId(user, examYears) {
+    var yrId = user && user.examYearId ? String(user.examYearId).trim() : '';
+    if (!yrId && user && user.batch && Array.isArray(examYears) && examYears.length) {
+      var norm = String(user.batch).trim().toLowerCase();
+      var found = examYears.find(function (y) {
+        return (String(y.year) + ' a/l') === norm || String(y.year).toLowerCase() === norm;
+      });
+      if (found && found.id) yrId = String(found.id).trim();
+    }
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(yrId) ? yrId : '';
+  }
+
   async function loadExams() {
     S.loading = true;
     S.message = '';
@@ -431,24 +443,35 @@
       if (typeof window.__classproEnsureServerClock === 'function') {
         window.__classproEnsureServerClock().catch(function () {});
       }
-      var activeCols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode'];
+      var st = getState();
+      var user = st && st.currentUser;
+      var examYears = (st && st.data && st.data.examYears) || [];
+      var studentYearId = resolveStudentYearId(user, examYears);
+
       var r = await resilient(function () {
-        return sb().from('pdf_exams').select(activeCols.join(',')).eq('is_published', true).order('created_at', { ascending: false });
+        return sb().rpc('pdfx_list_student_exams');
       }, 2);
-      for (var retry = 0; retry < 2 && r.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
-        var msg = r.error.message || '';
-        if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
-        if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
-        r = await resilient(function () {
-          return sb().from('pdf_exams').select(activeCols.join(',')).eq('is_published', true).order('created_at', { ascending: false });
-        }, 2);
+
+      if (r && r.error && /could not find the function|schema cache|pdfx_list_student_exams/i.test(r.error.message || '')) {
+        var activeCols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode'];
+        var runQuery = function () {
+          var q = sb().from('pdf_exams').select(activeCols.join(',')).eq('is_published', true);
+          if (studentYearId) {
+            q = q.or('exam_year_id.eq.' + studentYearId + ',exam_year_id.is.null');
+          }
+          return q.order('created_at', { ascending: false });
+        };
+        r = await resilient(runQuery, 2);
+        for (var retry = 0; retry < 2 && r.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
+          var msg = r.error.message || '';
+          if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
+          if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
+          r = await resilient(runQuery, 2);
+        }
       }
       if (r.error) { S.message = r.error.message; S.exams = []; }
       else {
-        var raw = r.data || [];
-        var st = getState();
-        var user = st && st.currentUser;
-        var examYears = (st && st.data && st.data.examYears) || [];
+        var raw = Array.isArray(r.data) ? r.data : [];
         if (user && typeof window.canStudentMatchExamTargets === 'function') {
           S.exams = raw.filter(function (ex) {
             return window.canStudentMatchExamTargets(user, ex.target_batches, examYears, ex.exam_year_id, true);
@@ -1209,7 +1232,7 @@
             '<div id="pdfx-clock" class="text-base sm:text-xl font-extrabold text-slate-900 tabular-nums leading-tight">--:--</div>' +
           '</div>' +
           '<button type="button" onclick="pdfxStudent.toggleMobileOmr(true)" class="lg:hidden px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-extrabold text-slate-700">OMR <span id="pdfx-mob-omr-count" class="text-[#2F5A40]">' + answered + '/' + total + '</span></button>' +
-          '<button type="button" id="pdfx-submit-btn" onclick="pdfxStudent.submit(false)" class="rounded-xl px-3.5 sm:px-5 py-2 sm:py-2.5 font-bold text-xs sm:text-sm ' + primary + ' shadow-sm">Submit</button>' +
+          '<button type="button" id="pdfx-submit-btn" ' + (S.busy ? 'disabled ' : '') + 'onclick="pdfxStudent.submit(false)" class="rounded-xl px-3.5 sm:px-5 py-2 sm:py-2.5 font-bold text-xs sm:text-sm ' + primary + ' shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">' + (S.busy ? 'Submitting…' : 'Submit') + '</button>' +
         '</div>' +
       '</header>' +
 
@@ -1247,7 +1270,7 @@
           '<div id="pdfx-omr-list" class="flex-1 overflow-y-auto p-3"></div>' +
           '<div class="p-3 border-t border-slate-100 bg-slate-50/70 flex items-center gap-2 shrink-0">' +
             '<button type="button" onclick="pdfxStudent.jumpUnanswered()" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">Next blank</button>' +
-            '<button type="button" id="pdfx-submit-side-btn" onclick="pdfxStudent.submit(false)" class="flex-1 py-2.5 rounded-xl text-sm font-bold ' + primary + ' shadow-sm">Submit Exam</button>' +
+            '<button type="button" id="pdfx-submit-side-btn" ' + (S.busy ? 'disabled ' : '') + 'onclick="pdfxStudent.submit(false)" class="flex-1 py-2.5 rounded-xl text-sm font-bold ' + primary + ' shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">' + (S.busy ? 'Submitting…' : 'Submit Exam') + '</button>' +
           '</div>' +
         '</aside>' +
       '</div>' +
@@ -1268,7 +1291,7 @@
           '<div id="pdfx-mobile-omr-list" class="flex-1 overflow-y-auto p-3"></div>' +
           '<div class="p-3 border-t border-slate-100 flex gap-2 shrink-0 bg-slate-50">' +
             '<button type="button" onclick="pdfxStudent.jumpUnanswered();pdfxStudent.toggleMobileOmr(false)" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">Next blank</button>' +
-            '<button type="button" onclick="pdfxStudent.submit(false)" class="flex-1 py-2.5 rounded-xl text-sm font-bold ' + primary + '">Submit Exam</button>' +
+            '<button type="button" id="pdfx-submit-mobile-btn" ' + (S.busy ? 'disabled ' : '') + 'onclick="pdfxStudent.submit(false)" class="flex-1 py-2.5 rounded-xl text-sm font-bold ' + primary + ' disabled:opacity-60 disabled:cursor-not-allowed">' + (S.busy ? 'Submitting…' : 'Submit Exam') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1280,9 +1303,10 @@
     S.busy = true;
     S.submitFailed = false;
     clearTimeout(flushTimer);
-    var sb1 = $('pdfx-submit-btn'), sb2 = $('pdfx-submit-side-btn');
+    var sb1 = $('pdfx-submit-btn'), sb2 = $('pdfx-submit-side-btn'), sb3 = $('pdfx-submit-mobile-btn');
     if (sb1) { sb1.disabled = true; sb1.textContent = 'Submitting…'; }
     if (sb2) { sb2.disabled = true; sb2.textContent = 'Submitting…'; }
+    if (sb3) { sb3.disabled = true; sb3.textContent = 'Submitting…'; }
     var offBanner = $('pdfx-offline-banner');
     if (offBanner) offBanner.classList.add('hidden');
     saveCheckpoint();
@@ -1330,9 +1354,10 @@
       toast((e && e.message) ? e.message + ' — Answers saved locally, press Retry Submit.' : 'Network error during submit. Answers saved locally.', 'error');
     } finally {
       S.busy = false;
-      var s1 = $('pdfx-submit-btn'), s2 = $('pdfx-submit-side-btn');
+      var s1 = $('pdfx-submit-btn'), s2 = $('pdfx-submit-side-btn'), s3 = $('pdfx-submit-mobile-btn');
       if (s1) { s1.disabled = false; s1.textContent = 'Submit'; }
       if (s2) { s2.disabled = false; s2.textContent = 'Submit Exam'; }
+      if (s3) { s3.disabled = false; s3.textContent = 'Submit Exam'; }
     }
   }
 
@@ -1359,7 +1384,22 @@
     performSubmit(!!auto);
   }
 
+  function canShowReviewNow(exam) {
+    if (!exam) return false;
+    var mode = String(exam.review_mode || 'immediately').toLowerCase();
+    if (mode === 'never') return false;
+    if (mode === 'after_close') {
+      if (!exam.ends_at) return false;
+      return getServerNow() >= new Date(exam.ends_at).getTime();
+    }
+    return true;
+  }
+
   async function getReview() {
+    if (!canShowReviewNow(S.exam)) {
+      S.review = null;
+      return;
+    }
     try {
       var r = await resilient(function () { return sb().rpc('pdfx_get_review', { p_attempt: S.attempt.id }); }, 2);
       if (!r.error) S.review = r.data;
@@ -1368,11 +1408,17 @@
 
   function resultPage() {
     var r = S.result || {};
+    var reviewMode = String((S.exam && S.exam.review_mode) || 'immediately').toLowerCase();
+    var unavailableMsg = reviewMode === 'never'
+      ? 'Answer review is disabled for this exam.'
+      : (reviewMode === 'after_close' && !canShowReviewNow(S.exam)
+        ? ('Answer review will be available after the exam closes' + (S.exam && S.exam.ends_at ? ' (' + esc(new Date(S.exam.ends_at).toLocaleString()) + ')' : '') + '.')
+        : 'Answer review is not available yet or is disabled for this exam.');
     var review = S.review ? '<div class="' + card + ' p-5"><h2 class="font-extrabold mb-3">Answer review</h2><div class="grid grid-cols-4 sm:grid-cols-8 gap-2">' +
       Object.keys(S.review.correct_answers || {}).sort(function (a, b) { return Number(a) - Number(b); }).map(function (q) {
         var your = S.review.answers[q], correct = S.review.correct_answers[q];
         return '<div class="rounded-xl p-2 text-center ' + (Number(your) === Number(correct) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '"><div class="text-[10px] font-bold">Q' + q + '</div><b>' + (your ? LETTERS[Number(your) - 1] : '—') + ' / ' + LETTERS[Number(correct) - 1] + '</b></div>';
-      }).join('') + '</div></div>' : '<p class="text-sm text-slate-500">Answer review is not available yet or is disabled for this exam.</p>';
+      }).join('') + '</div></div>' : '<p class="text-sm text-slate-500">' + unavailableMsg + '</p>';
     return '<div class="max-w-3xl mx-auto space-y-5"><div class="' + card + ' p-7 text-center"><div class="text-4xl mb-2">✓</div><h1 class="text-2xl font-extrabold text-slate-900">Exam submitted</h1><p class="text-sm text-slate-500 mt-1">' + (r.auto_submitted ? 'Your time ended and the exam was submitted automatically.' : 'Your answers have been submitted successfully.') + '</p><div class="text-4xl font-extrabold text-[#2F5A40] mt-5">' + esc(r.score) + '</div><div class="text-xs text-slate-500">Score</div><div class="grid grid-cols-3 gap-3 mt-6"><div class="bg-emerald-50 rounded-xl p-3"><b class="text-xl text-emerald-700">' + (r.correct_count || 0) + '</b><div class="text-xs text-slate-500">Correct</div></div><div class="bg-rose-50 rounded-xl p-3"><b class="text-xl text-rose-700">' + (r.wrong_count || 0) + '</b><div class="text-xs text-slate-500">Wrong</div></div><div class="bg-slate-100 rounded-xl p-3"><b class="text-xl text-slate-700">' + (r.skipped_count || 0) + '</b><div class="text-xs text-slate-500">Skipped</div></div></div><div class="text-sm font-bold mt-4">' + esc(r.percentage) + '%</div></div>' + review + '<button type="button" onclick="pdfxStudent.back()" class="rounded-xl px-5 py-3 font-bold text-sm ' + primary + '">Back to exams</button></div>';
   }
 

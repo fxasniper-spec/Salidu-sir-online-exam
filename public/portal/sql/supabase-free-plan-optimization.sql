@@ -217,7 +217,7 @@ BEGIN
       )
   ) sub;
 
-  SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.submitted_at ASC, r.id ASC), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg((to_jsonb(r) - 'answers') ORDER BY r.submitted_at ASC, r.id ASC), '[]'::jsonb)
   INTO v_results
   FROM public.results r
   WHERE r.student_id = v_student.id;
@@ -525,7 +525,7 @@ BEGIN
   IF v_attempt.submitted_at IS NOT NULL THEN RAISE EXCEPTION 'This exam has already been submitted.'; END IF;
 
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
-  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) THEN
+  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
     RAISE EXCEPTION 'Time is over. Your exam will be submitted automatically.';
   END IF;
 

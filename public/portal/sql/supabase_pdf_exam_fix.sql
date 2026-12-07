@@ -253,7 +253,7 @@ BEGIN
   IF p_choice < 1 OR p_choice > v_exam.option_count THEN
     RAISE EXCEPTION 'Invalid answer option.';
   END IF;
-  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) THEN
+  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
     RAISE EXCEPTION 'Time is over. Your exam will be submitted automatically.';
   END IF;
 
@@ -374,7 +374,7 @@ BEGIN
   END IF;
 
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
-  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) THEN
+  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
     RAISE EXCEPTION 'Time is over. Your exam will be submitted automatically.';
   END IF;
 

@@ -534,7 +534,7 @@ BEGIN
       )
   ) sub;
 
-  SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.submitted_at ASC, r.id ASC), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg((to_jsonb(r) - 'answers') ORDER BY r.submitted_at ASC, r.id ASC), '[]'::jsonb)
   INTO v_results
   FROM public.results r
   WHERE r.student_id = v_student.id;
@@ -891,6 +891,84 @@ $$;
 REVOKE ALL ON FUNCTION public.pdfx_start_exam(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.pdfx_start_exam(uuid) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.pdfx_list_student_exams()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_student public.students%rowtype;
+  v_year_label text := '';
+  v_rows jsonb := '[]'::jsonb;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  SELECT * INTO v_student
+  FROM public.students
+  WHERE auth_id = v_uid AND status = 'Active'
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN '[]'::jsonb;
+  END IF;
+
+  IF v_student.exam_year_id IS NOT NULL THEN
+    SELECT (ey.year::text || ' A/L') INTO v_year_label
+    FROM public.exam_years ey
+    WHERE ey.id = v_student.exam_year_id
+    LIMIT 1;
+  END IF;
+  IF COALESCE(v_year_label, '') = '' THEN
+    v_year_label := COALESCE(v_student.batch, '');
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id', pe.id,
+      'title', pe.title,
+      'subject', pe.subject,
+      'grade', pe.grade,
+      'duration_min', pe.duration_min,
+      'question_count', pe.question_count,
+      'marks_per_question', pe.marks_per_question,
+      'negative_marks', pe.negative_marks,
+      'option_count', pe.option_count,
+      'exam_year_id', pe.exam_year_id,
+      'target_batches', pe.target_batches,
+      'exam_code', pe.exam_code,
+      'pdf_path', pe.pdf_path,
+      'pdf_size', pe.pdf_size,
+      'external_pdf_url', pe.external_pdf_url,
+      'starts_at', pe.starts_at,
+      'ends_at', pe.ends_at,
+      'is_published', pe.is_published,
+      'review_mode', pe.review_mode
+    ) ORDER BY pe.created_at DESC
+  ), '[]'::jsonb)
+  INTO v_rows
+  FROM public.pdf_exams pe
+  WHERE pe.is_published = true
+    AND (
+      v_student.exam_year_id IS NULL
+      OR pe.exam_year_id IS NULL
+      OR pe.exam_year_id = v_student.exam_year_id
+    )
+    AND public.classpro_student_matches_targets(
+      pe.target_batches, v_year_label, v_student.institute, pe.exam_year_id, v_student.exam_year_id, true
+    );
+
+  RETURN v_rows;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.pdfx_list_student_exams() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pdfx_list_student_exams() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.pdfx_save_answers_batch(
   p_attempt uuid,
   p_answers jsonb DEFAULT '{}'::jsonb,
@@ -921,7 +999,7 @@ BEGIN
   IF v_attempt.submitted_at IS NOT NULL THEN RAISE EXCEPTION 'This exam has already been submitted.'; END IF;
 
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
-  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) THEN
+  IF now() > v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
     RAISE EXCEPTION 'Time is over. Your exam will be submitted automatically.';
   END IF;
 
