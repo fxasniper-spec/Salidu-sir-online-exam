@@ -914,6 +914,7 @@
       .replace(/\u00A0/g, ' ')
       .replace(/[\u200B\uFEFF\u200E\u200F]/g, '')
       .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ')
+      .replace(/\s*\[\s*Note\s*:\s*Bold\s+words[^\]]*\]/gi, ' ')
       .replace(/<\/?(?:p|br|div|span|b|strong|i|em|u|font|o:p|sup|sub)\b[^>]*>/gi, ' ')
       .replace(/[\uFF08]/g, '(').replace(/[\uFF09]/g, ')')
       .replace(/\s*\r?\n\s*/g, ' ')
@@ -1477,7 +1478,7 @@
       if (inQ) {
         if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
         else cell += c;
-      } else if (c === '"') inQ = true;
+      } else if (c === '"' && !cell.trim()) { cell = ''; inQ = true; }
       else if (c === ',') { row.push(cell); cell = ''; }
       else if (c === '\n' || c === '\r') {
         if (c === '\r' && t[i + 1] === '\n') i++;
@@ -1674,7 +1675,8 @@
             '<input type="file" id="pmx-pdf" accept="application/pdf,.pdf" data-pmx="pdf" class="w-full text-xs" /></div>' +
           '<div class="rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-[#1F3D2B] mb-1.5">…or load a question CSV (UTF-8)</div>' +
             '<input type="file" id="pmx-csv" accept=".csv,text/csv" data-pmx="csv" class="w-full text-xs" />' +
-            '<button type="button" data-pmx="sample" class="mt-1.5 text-[11px] font-bold text-[#2F5A40] underline">Download sample CSV template</button></div>' +
+            '<button type="button" data-pmx="sample" class="mt-1.5 text-[11px] font-bold text-[#2F5A40] underline">Download sample CSV template</button>' +
+            '<p class="mt-1.5 text-[11px] text-slate-600 leading-snug">Use <code class="px-1 py-0.5 rounded bg-slate-100 font-mono text-[10px]">**word**</code> inside a CSV cell to show bold text (e.g., <code class="px-1 py-0.5 rounded bg-slate-100 font-mono text-[10px]">**මහාධිකරණයේදී**</code>).</p></div>' +
           '<div class="rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-[#1F3D2B] mb-1.5">Defaults &amp; optional answer key</div>' +
             '<div class="flex items-center gap-2"><label class="text-[11px] font-semibold text-slate-600">Marks for all</label>' +
             '<input type="number" id="pmx-defmarks" min="1" max="100" value="' + esc(S.defaultMarks) + '" class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs" />' +
@@ -1912,7 +1914,7 @@
 
   function sampleCsv() {
     var rows = [
-      { text: 'ශ්‍රී ලංකාවේ අගනුවර කුමක්ද?', options: ['කොළඹ', 'ශ්‍රී ජයවර්ධනපුර කෝට්ටේ', 'මහනුවර', 'ගාල්ල', 'යාපනය'], correct: 1, marks: 1 },
+      { text: '**ශ්‍රී ලංකාවේ** අගනුවර කුමක්ද?', options: ['කොළඹ', '**ශ්‍රී ජයවර්ධනපුර කෝට්ටේ**', 'මහනුවර', 'ගාල්ල', 'යාපනය'], correct: 1, marks: 1 },
       { text: 'Which of the following is a prime number?', options: ['4', '6', '7', '9', '12'], correct: 2, marks: 1 }
     ];
     downloadCsv('mcq-questions-sample.csv', buildCsv(rows, 'digits'));

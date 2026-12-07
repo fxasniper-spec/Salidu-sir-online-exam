@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Busboy from 'busboy';
@@ -223,6 +224,7 @@ function parseMultipartPdf(req: Request): Promise<{ buffer: Buffer; filename: st
 
 async function startServer(): Promise<void> {
   const app = express();
+  const httpServer = http.createServer(app);
   app.disable('x-powered-by');
 
   const rawPdfParser = express.raw({ type: 'application/pdf', limit: '11mb' });
@@ -774,15 +776,34 @@ async function startServer(): Promise<void> {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
   } else {
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    if (hmrDisabled) {
+      app.get('/@vite/client', (_req: Request, res: Response) => {
+        res.type('application/javascript').send(
+          [
+            'export class ErrorOverlay {}',
+            'export function createHotContext() {',
+            '  return { accept(){}, dispose(){}, prune(){}, invalidate(){}, decline(){}, on(){}, off(){}, send(){}, data: {} };',
+            '}',
+            'export function injectQuery(url) { return url; }',
+            'export function updateStyle() {}',
+            'export function removeStyle() {}',
+          ].join('\n')
+        );
+      });
+    }
     const { createServer } = await import('vite');
     const vite = await createServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: hmrDisabled ? false : { server: httpServer },
+      },
       appType: 'mpa',
     });
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
   });
 }
