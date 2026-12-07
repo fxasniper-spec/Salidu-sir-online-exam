@@ -7,7 +7,7 @@
    - Parses numbered questions with options (1)-(5), 1)-5), (A)-(E), or (අ)-(ඉ).
    - Detects legacy non-Unicode Sinhala font encodings (e.g. FM / FMAbhaya /
      Wijesekara) and replacement characters (\uFFFD / \uFFFC), showing a clear
-     Sinhala + English warning banner with an optional Legacy → Unicode assist.
+     Sinhala + English warning banner advising Unicode PDF or UTF-8 CSV.
    - Shows an editable preview table (question, options 1-5, correct answer, marks).
    - "Download CSV (UTF-8)" writes a BOM-prefixed UTF-8 CSV (Sinhala-safe).
    - "Import Questions to Exam" pushes the rows into the open paper using the
@@ -80,7 +80,6 @@
     fmPatternScore += countMatches(str, /\s(?:h|fõ|fha|ls|y|o)'(?:\s|$)/g) * 2; // FM period "'" after particle
 
     var legacyScore = fmAccentedCount + fmPatternScore;
-    var hasBrokenChars = replacementCount > 0 || puaCount > 3;
 
     // Trigger when replacement/PUA chars appear, or strong FM legacy signature with little/no Unicode Sinhala
     var isLegacy = false;
@@ -113,261 +112,6 @@
       legacyScore: legacyScore,
       reason: reason
     };
-  }
-
-  /* ------------------------------------------------------------------
-     Optional Legacy FM / FMAbhaya / Wijesekara -> Unicode Sinhala helper
-     - Never alters already-valid Unicode Sinhala characters (\u0D80-\u0DFF).
-     - Preserves common English headers/words, numbers, and (1)/(A) markers.
-     ------------------------------------------------------------------ */
-  var FM_SINGLE_MAP = {
-    'w': '\u0D85', // අ
-    'b': '\u0D89', // ඉ
-    'B': '\u0D8A', // ඊ
-    'W': '\u0D8B', // උ
-    'R': '\u0D8D', // ඍ
-    't': '\u0D91', // එ
-    'T': '\u0D94', // ඔ
-    '\u00B4': '\u0D95', // ´ -> ඕ
-
-    'l': '\u0D9A', // ක
-    'L': '\u0D9B', // ඛ
-    '.': '\u0D9C', // ග
-    '>': '\u0D9D', // ඝ
-    '\u00D5': '\u0D9F', // Õ -> ඟ
-
-    'p': '\u0DA0', // ච
-    'P': '\u0DA1', // ඡ
-    'c': '\u0DA2', // ජ
-    'C': '\u0DA3', // ඣ
-    'Z': '\u0DA5', // ඥ
-    '\\': '\u0DA4', // ඤ
-    'G': '\u0DA8', // ඨ
-    'g': '\u0DA7', // ට
-    'v': '\u0DA9', // ඩ
-    'V': '\u0DAA', // ඪ
-    'K': '\u0DAB', // ණ
-    '~': '\u0DAC', // ඬ
-
-    ';': '\u0DAD', // ත
-    ':': '\u0DAE', // ථ
-    'o': '\u0DAF', // ද
-    'O': '\u0DB0', // ධ
-    'k': '\u0DB1', // න
-    '|': '\u0DB3', // ඳ
-
-    'm': '\u0DB4', // ප
-    'M': '\u0DB5', // ඵ
-    'n': '\u0DB6', // බ
-    'N': '\u0DB7', // භ
-    'u': '\u0DB8', // ම
-    'U': '\u0DB9', // ඹ
-
-    'h': '\u0DBA', // ය
-    'r': '\u0DBB', // ර
-    ',': '\u0DBD', // ල
-    '<': '\u0DC5', // ළ
-    'j': '\u0DC0', // ව
-    'Y': '\u0DC1', // ශ
-    'I': '\u0DC2', // ෂ
-    'i': '\u0DC3', // ස
-    'y': '\u0DC4', // හ
-    'F': '\u0DC6', // ෆ
-
-    'x': '\u0D82', // ං
-    'd': '\u0DCF', // ා
-    'e': '\u0DD0', // ැ
-    'E': '\u0DD1', // ෑ
-    's': '\u0DD2', // ි
-    'S': '\u0DD3', // ී
-    'q': '\u0DD4', // ු
-    '=': '\u0DD4', // ු
-    'Q': '\u0DD6', // ූ
-    '+': '\u0DD6', // ූ
-    'D': '\u0DD8', // ෘ
-    'a': '\u0DCA', // ්
-    'A': '\u0DCA', // ්
-    '!': '\u0DDF', // ෟ
-
-    // Conjunct / joiner marks
-    'H': '\u0DCA\u200D\u0DBA', // ්‍ය (yansaya)
-    '%': '\u0DCA\u200D\u0DBB', // ්‍ර (rakaaraanshaya)
-    '\u00BE': '\u0DBB\u0DCA\u200D', // ¾ -> ර්‍ (repaya)
-
-    // Pre-composed FM-Abhaya consonant + vowel glyphs
-    '\u00FA': '\u0DC0\u0DD2', // ú -> වි
-    '\u00F9': '\u0DC0\u0DD3', // ù -> වී
-    '\u00F5': '\u0DC0\u0DCA', // õ -> ව්
-    '\u00F1': '\u0DB8\u0DD2', // ñ -> මි
-    '\u00F3': '\u0DB8\u0DD3', // ó -> මී
-    '\u00EF': '\u0DB8\u0DCA', // ï -> ම්
-    '\u00C8': '\u0DAF\u0DD2', // È -> දි
-    '\u00A7': '\u0DAF\u0DD3', // § -> දී
-    '\u00FF': '\u0DAF\u0DD4', // ÿ -> දු
-    '\u00A5': '\u0DAF\u0DD6', // ¥ -> දූ
-    '\u00B1': '\u0DAF\u0DD0', // ± -> දැ
-    '\u00F7': '\u0DB3\u0DD4', // ÷ -> ඳු
-    '\u00A3': '\u0DB3\u0DD2', // £ -> ඳි
-    '\u00A4': '\u0DB3\u0DD3', // ¤ -> ඳී
-    '\u00EA': '\u0DB0\u0DD2', // ê -> ධි
-    '\u00EB': '\u0DB0\u0DD3', // ë -> ධී
-    '\u00DF': '\u0DBB\u0DD2', // ß -> රි
-    '\u00CD': '\u0DBB\u0DD3', // Í -> රී
-    '\u00EC': '\u0DB6\u0DD2', // ì -> බි
-    '\u00EE': '\u0DB6\u0DD3', // î -> බී
-    '\u00E1': '\u0DA7\u0DD2', // á -> ටි
-    '\u00E0': '\u0DA7\u0DD3', // à -> ටී
-    '\u00DC': '\u0DA7\u0DCA', // Ü -> ට්
-    '\u00E4': '\u0DA9\u0DD2', // ä -> ඩි
-    '\u00E5': '\u0DA9\u0DD3', // å -> ඩී
-    '\u00E2': '\u0DA9\u0DCA', // â -> ඩ්
-    '\u00D3': '\u0DAE\u0DD2', // Ó -> ථි
-    '\u00D4': '\u0DAE\u0DD3', // Ô -> ථී
-    '\u00A8': '\u0DBD\u0DD4', // ¨ -> ලු
-    '\u00BF': '\u0DC5\u0DD4', // ¿ -> ළු
-    '\u00F6': '\u0DB9\u0DD2', // ö -> ඹි
-    '\u00F8': '\u0DB9\u0DD3', // ø -> ඹී
-    '\u00FC': '\u0DC4\u0DD2', // ü -> හි
-    '\u00FD': '\u0DC4\u0DD3', // ý -> හී
-    '\u00FE': '\u0DC4\u0DD4', // þ -> හු
-
-    // FM punctuation remaps
-    "'": '.',
-    '"': ',',
-    '^': '(',
-    '&': ')',
-    '@': '?',
-    '$': '/'
-  };
-
-  function convertLegacySegment(segment) {
-    if (!segment) return '';
-    // If segment already has Unicode Sinhala and no FM legacy markers, leave untouched
-    var segInfo = detectLegacySinhala(segment);
-    if (/[\u0D80-\u0DFF]/.test(segment) && !segInfo.isLegacy) {
-      return toNfc(segment);
-    }
-
-    var saved = [];
-    function stash(match) {
-      var idx = saved.length;
-      saved.push(match);
-      return '\uE000' + idx + '\uE001';
-    }
-
-    var s = String(segment);
-    // Preserve URLs and emails
-    s = s.replace(/https?:\/\/\S+|www\.\S+/gi, stash);
-    // Preserve standard digit-period question numbers like "1. " or "30."
-    s = s.replace(/(^|\s)(\d{1,3}\.)(?=\s|$)/gm, function (_, sp, tok) { return sp + stash(tok); });
-    // Preserve common English headers/phrases in bilingual exam papers
-    s = s.replace(
-      /\b(?:National|Institute|of|Education|Department|Examinations|Ministry|University|School|College|Page|Question|Answer|Marking|Scheme|Paper|Part|PDF|MCQ|Grade)\b(?:\s+\b(?:National|Institute|of|Education|Department|Examinations|Ministry|University|School|College|of|and|the|for|in|on|to|PDF|MCQ|Paper|Part|Grade)\b)*/g,
-      stash
-    );
-    // Preserve option markers like (1), (A), (අ), 1)
-    s = s.replace(/\(\s*(?:[1-5A-Ea-e]|[අආඇඈඉ])\s*\)/g, stash);
-    s = s.replace(/(^|\s)([1-5]\))(?=\s|$)/gm, function (_, sp, tok) { return sp + stash(tok); });
-    // Preserve fill-in blanks like (………) or (....)
-    s = s.replace(/\(\s*(?:\.{2,}|…+|_+)\s*\)/g, stash);
-    // Preserve currency or standalone numbers with digits
-    s = s.replace(/\$\d[\d,.]*/g, stash);
-    // Preserve standalone English column/list labels like X, Y, A., B., i., ii., iii., iv.
-    s = s.replace(/(^|\s)((?:[A-E]|X|Y)\.|(?:i{1,3}|iv|v)\.|[XY])(?=\s|$)/gm, function (_, sp, tok) {
-      return sp + stash(tok);
-    });
-
-    var out = '';
-    for (var i = 0; i < s.length; i++) {
-      var ch = s[i];
-      if (ch === '\uE000') {
-        var end = s.indexOf('\uE001', i);
-        if (end >= 0) {
-          out += s.slice(i, end + 1);
-          i = end;
-          continue;
-        }
-      }
-      // Leave existing Unicode Sinhala untouched
-      if (ch >= '\u0D80' && ch <= '\u0DFF') {
-        out += ch;
-        continue;
-      }
-      // Kombuwa markers (f / ff) stored temporarily as private markers for reordering
-      if (ch === 'f' && s[i + 1] === 'f') { out += '\uE011'; i++; continue; }
-      if (ch === 'f') { out += '\uE010'; continue; }
-
-      // Multi-char FM ligatures
-      if (ch === 'C' && s[i + 1] === 'I') { out += '\u0D9A\u0DCA\u200D\u0DC2'; i++; continue; } // ක්‍ෂ
-      if (ch === 'r' && s[i + 1] === 'e') { out += '\u0DBB\u0DD4'; i++; continue; } // රු
-      if (ch === 'r' && s[i + 1] === 'E') { out += '\u0DBB\u0DD6'; i++; continue; } // රූ
-      if (ch === 'w' && s[i + 1] === 'd') { out += '\u0D86'; i++; continue; } // ආ
-      if (ch === 'w' && s[i + 1] === 'e') { out += '\u0D87'; i++; continue; } // ඇ
-      if (ch === 'w' && s[i + 1] === 'E') { out += '\u0D88'; i++; continue; } // ඈ
-      if (ch === 't' && s[i + 1] === 'a') { out += '\u0D92'; i++; continue; } // ඒ
-      if (ch === 'W' && s[i + 1] === ']') { out += '\u0D8C'; i++; continue; } // ඌ
-      if (ch === 'D' && s[i + 1] === 'D') { out += '\u0DF2'; i++; continue; } // ෲ
-
-      out += (FM_SINGLE_MAP[ch] !== undefined ? FM_SINGLE_MAP[ch] : ch);
-    }
-
-    // Fix typing order where vowel signs (e.g. ි/ී) were typed before yansaya/rakaaraanshaya (e.g. ls% -> ක්‍රි)
-    out = out.replace(/([\u0D9A-\u0DC6])([\u0DD0-\u0DD4\u0DD6\u0DD8])(\u0DCA\u200D[\u0DBA\u0DBB])/g, '$1$3$2');
-
-    // Reorder double kombuwa (\uE011 -> ෛ) after base consonant cluster
-    out = out.replace(
-      /\uE011([\u0D9A-\u0DC6](?:\u0DCA\u200D[\u0DBA\u0DBB\u0DC2])*)/g,
-      '$1\u0DDB'
-    );
-
-    // Reorder single kombuwa (\uE010) with එ -> ඓ, or across consonant cluster + optional ා / ් / ෟ
-    out = out.replace(/\uE010\u0D91/g, '\u0D93');
-    out = out.replace(
-      /\uE010([\u0D9A-\u0DC6](?:\u0DCA\u200D[\u0DBA\u0DBB\u0DC2])*)(\u0DCF)?(\u0DCA)?(\u0DDF)?/g,
-      function (_, base, aa, hal, au) {
-        if (aa && hal) return base + '\u0DDD'; // ෝ
-        if (aa) return base + '\u0DDC';        // ො
-        if (au) return base + '\u0DDE';        // ෞ
-        if (hal) return base + '\u0DDA';       // ේ
-        return base + '\u0DD9';                // ෙ
-      }
-    );
-
-    // Fallback for any unmatched kombuwa markers
-    out = out.replace(/\uE010/g, '\u0DD9').replace(/\uE011/g, '\u0DDB');
-
-    // Vowel cleanup: ඔ + ෟ -> ඖ, collapse accidental duplicate virama
-    out = out.replace(/\u0D94\u0DDF/g, '\u0D96');
-    out = out.replace(/\u0DCA{2,}/g, '\u0DCA');
-
-    // Restore preserved English/markers
-    out = out.replace(/\uE000(\d+)\uE001/g, function (_, idx) {
-      return saved[Number(idx)] || '';
-    });
-
-    return toNfc(out);
-  }
-
-  function convertLegacySinhalaToUnicode(text) {
-    var src = String(text == null ? '' : text);
-    if (!src) return '';
-    // Never silently alter already-valid Unicode Sinhala or clean English text
-    if (!detectLegacySinhala(src).isLegacy) {
-      return toNfc(src);
-    }
-    // Split around existing Unicode Sinhala runs so valid Unicode Sinhala is never touched
-    var parts = src.split(/([\u0D80-\u0DFF]+)/);
-    for (var i = 0; i < parts.length; i++) {
-      if (!parts[i]) continue;
-      if (/^[\u0D80-\u0DFF]+$/.test(parts[i])) {
-        parts[i] = toNfc(parts[i]);
-      } else if (!/[A-Za-z±¾¿¼½¡-ÿ]/.test(parts[i])) {
-        parts[i] = toNfc(parts[i]);
-      } else {
-        parts[i] = convertLegacySegment(parts[i]);
-      }
-    }
-    return toNfc(parts.join(''));
   }
 
   /* ------------------------------------------------------------------
@@ -477,11 +221,10 @@
     };
   }
 
-  /** Pre-split merged lines where a fill-in blank "(……)" or page footer sits right before "05' ..." */
+  /** Pre-split merged lines where a fill-in blank "(……)" sits right before the next question number */
   function expandMergedQuestionLines(rawText) {
     return toNfc(String(rawText || ''))
-      .replace(/(\(\s*(?:\.{2,}|…+|_+)\s*\))\s+(?=0*\d{1,3}\s*['.\-:)])/g, '$1\n')
-      .replace(/([^\n]*?w'fmd'i'[^\n]*?fY%aKsh)\s+(?=0*\d{1,3}\s*['.\-:)])/g, '$1\n');
+      .replace(/(\(\s*(?:\.{2,}|…+|_+)\s*\))\s+(?=0*\d{1,3}\s*['.\-:)])/g, '$1\n');
   }
 
   /** Main parser: plain text (lines separated by \n) -> question objects. */
@@ -743,9 +486,7 @@
       busy: false,
       importing: false,
       error: '',
-      legacyInfo: null,
-      legacyConverted: false,
-      preConvertBackup: null
+      legacyInfo: null
     };
   }
   function esc(v) {
@@ -796,29 +537,19 @@
 
   function legacyBannerHtml() {
     if (!S.legacyInfo || !S.legacyInfo.isLegacy) return '';
-    var hasRowsOrText = S.rows.length > 0 || !!S.rawText;
-    var actionBtn = '';
-    if (hasRowsOrText && !S.legacyConverted) {
-      actionBtn = '<button type="button" data-pmx="convertlegacy" class="px-3 py-1.5 rounded-lg bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold shadow-sm">Convert Legacy Sinhala → Unicode (FM Assist)</button>';
-    } else if (S.legacyConverted && S.preConvertBackup) {
-      actionBtn = '<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[11px] font-bold">✓ Legacy → Unicode Applied (Please review &amp; edit below)</span>' +
-        '<button type="button" data-pmx="undolegacy" class="px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 text-xs font-bold">Undo Conversion</button>';
-    }
-
     return (
       '<div id="pmx-legacy-warn" class="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">' +
         '<div class="font-extrabold flex items-center gap-1.5 text-amber-900">' +
           '<span>⚠ Legacy / Non-Unicode Sinhala Font Detected · පැරණි සිංහල අකුරු රටාවක් හඳුනාගෙන ඇත</span>' +
         '</div>' +
         '<p class="mt-1 leading-relaxed">' +
-          'This file appears to use a legacy non-Unicode Sinhala font (such as <strong>FM / FMAbhaya / Wijesekara</strong>' +
-          (S.legacyInfo.hasReplacementChars ? ' or broken font mappings' : '') +
-          '), so extracted text may look garbled. Try the optional <strong>Legacy → Unicode</strong> converter below, review and edit directly in the table, or use the <strong>UTF-8 CSV</strong> template.' +
+          'This file appears to use a <strong>non-Unicode / legacy Sinhala font</strong> (such as FM / FMAbhaya / Wijesekara' +
+          (S.legacyInfo.hasReplacementChars ? ' or broken character mappings' : '') +
+          '), so extracted characters cannot be read accurately. Please upload a <strong>Unicode Sinhala PDF</strong>, edit the text manually in the table below, or use the <strong>UTF-8 CSV template</strong>.' +
         '</p>' +
         '<p class="mt-1 leading-relaxed text-amber-900">' +
-          'මෙම ගොනුවේ පැරණි (non-Unicode / FM / FMAbhaya) සිංහල අකුරු භාවිතා වී ඇති බව පෙනේ. පහත <strong>Convert Legacy Sinhala → Unicode</strong> බොත්තම උත්සාහ කර වගුවේ පෙළ පරීක්ෂා කර සංස්කරණය කරන්න, නැතහොත් <strong>UTF-8 CSV</strong> අච්චුව භාවිතා කරන්න.' +
+          'මෙම ගොනුවේ <strong>Unicode නොවන පැරණි සිංහල අකුරු</strong> (FM / FMAbhaya / Wijesekara වැනි) භාවිතා වී ඇති බව පෙනේ. කරුණාකර <strong>Unicode සිංහල PDF</strong> ගොනුවක් උඩුගත කරන්න, නැතහොත් <strong>UTF-8 CSV අච්චුව</strong> භාවිතා කරන්න.' +
         '</p>' +
-        (actionBtn ? '<div class="mt-2.5 flex flex-wrap items-center gap-2">' + actionBtn + '</div>' : '') +
       '</div>'
     );
   }
@@ -923,67 +654,6 @@
     return 'digits';
   }
 
-  function snapshotForLegacyUndo() {
-    return {
-      rawText: S.rawText,
-      style: S.style,
-      rows: S.rows.map(function (r) {
-        return { text: r.text, options: r.options.slice(), correct: r.correct, marks: r.marks };
-      })
-    };
-  }
-
-  function applyLegacyConversion() {
-    if (!S || S.legacyConverted) return;
-    S.preConvertBackup = snapshotForLegacyUndo();
-
-    if (S.rawText) {
-      var convertedRaw = convertLegacySinhalaToUnicode(S.rawText);
-      S.rawText = convertedRaw;
-      // Re-parse rawText if rows were originally empty or came from PDF text, keeping any already-set answers/marks by index
-      var reparsed = parseQuestionsFromText(convertedRaw);
-      if (reparsed.length >= S.rows.length && reparsed.length > 0) {
-        var prevRows = S.rows;
-        S.style = detectDominantStyle(reparsed);
-        S.rows = reparsed.map(function (q, idx) {
-          var prev = prevRows[idx];
-          return {
-            text: toNfc(q.text),
-            options: q.options.slice(0, MAX_OPTIONS).map(toNfc),
-            correct: prev ? prev.correct : -1,
-            marks: prev ? prev.marks : S.defaultMarks
-          };
-        });
-      } else {
-        S.rows.forEach(function (r) {
-          r.text = convertLegacySinhalaToUnicode(r.text);
-          r.options = r.options.map(convertLegacySinhalaToUnicode);
-        });
-      }
-    } else {
-      S.rows.forEach(function (r) {
-        r.text = convertLegacySinhalaToUnicode(r.text);
-        r.options = r.options.map(convertLegacySinhalaToUnicode);
-      });
-    }
-
-    S.legacyConverted = true;
-    S.error = '';
-    render();
-    toast('Converted legacy Sinhala text to Unicode. Please review & edit in the table.', 'info');
-  }
-
-  function undoLegacyConversion() {
-    if (!S || !S.preConvertBackup) return;
-    S.rawText = S.preConvertBackup.rawText;
-    S.style = S.preConvertBackup.style;
-    S.rows = S.preConvertBackup.rows;
-    S.preConvertBackup = null;
-    S.legacyConverted = false;
-    render();
-    toast('Restored original extracted text.', 'info');
-  }
-
   async function onPdfSelected(input) {
     var file = input.files && input.files[0];
     input.value = '';
@@ -1005,8 +675,6 @@
       S.rawText = text;
       S.fileName = file.name;
       S.legacyInfo = legacyInfo;
-      S.legacyConverted = false;
-      S.preConvertBackup = null;
       if (!parsed.length) {
         S.rows = []; render();
         setError('Text was read, but no numbered questions with (1)–(5) / 1)–5) / (A)–(E) / (අ)–(ඈ) options were recognised. Use "View extracted text" to check the layout, or load a CSV instead.');
@@ -1016,7 +684,7 @@
       S.rows = toRows(parsed);
       render();
       if (legacyInfo.isLegacy) {
-        toast('Legacy Sinhala font detected — review the warning banner above or try Convert Legacy → Unicode.', 'info');
+        toast('Legacy/non-Unicode Sinhala font detected — upload a Unicode PDF or use the UTF-8 CSV template.', 'info');
       } else {
         toast('Extracted ' + S.rows.length + ' question(s). Review, set correct answers & marks.', 'info');
       }
@@ -1051,11 +719,9 @@
       S.rawText = '';
       S.style = 'digits';
       S.legacyInfo = legacyInfo;
-      S.legacyConverted = false;
-      S.preConvertBackup = null;
       render();
       if (legacyInfo.isLegacy) {
-        toast('Legacy Sinhala encoding detected in CSV — you can use the converter above.', 'info');
+        toast('Legacy/non-Unicode Sinhala text detected in CSV — please review or use a UTF-8 Unicode CSV.', 'info');
       } else {
         toast('Loaded ' + rows.length + ' question(s) from CSV.', 'info');
       }
@@ -1197,8 +863,6 @@
     else if (kind === 'addrow') { S.rows.push({ text: '', options: ['', '', '', '', ''], correct: -1, marks: S.defaultMarks }); render(); }
     else if (kind === 'del') { S.rows.splice(parseInt(t.getAttribute('data-r'), 10), 1); render(); }
     else if (kind === 'raw') { var rb = $('pmx-rawbox'); if (rb) rb.classList.toggle('hidden'); }
-    else if (kind === 'convertlegacy') applyLegacyConversion();
-    else if (kind === 'undolegacy') undoLegacyConversion();
   }
   document.addEventListener('input', onInput);
   document.addEventListener('change', onChange);
@@ -1222,7 +886,6 @@
     buildCsv: buildCsv,
     csvToRows: csvToRows,
     answerToIndex: answerToIndex,
-    detectLegacySinhala: detectLegacySinhala,
-    convertLegacySinhalaToUnicode: convertLegacySinhalaToUnicode
+    detectLegacySinhala: detectLegacySinhala
   };
 })();
