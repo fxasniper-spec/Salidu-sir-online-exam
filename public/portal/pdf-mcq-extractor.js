@@ -662,22 +662,60 @@
     return marks;
   }
 
-  /** Split one question block into stem + options for a given label style.
-      Supported styles:
-        - 'digits':            (1)–(5)
-        - 'digits_dot_rparen': 1.)–5.)
-        - 'digits_rparen':     1)–5)
-        - 'digits_dot':        1.–5.
-        - 'letters':           (A)–(E)
-        - 'letters_rparen':    A)–E)
-        - 'sinhala':           (අ)–(ඉ) (covers (අ)–(ඈ))
-      Tries every index-0 marker as a possible start and keeps the longest
-      sequential run (ties go to the later start), so "(1) and (2)" inside
-      a question stem is ignored. */
-  function splitOptions(block, style) {
-    var src = toNfc(String(block || ''));
-    var marks = collectOptionMarks(src, style);
+  /** De-interleave vertical 2-column option blocks where e.g. options 1-3 are on the left
+      and options 4-5 sit on the right on the same horizontal lines. */
+  function deinterleaveColumnLinesForStyle(lines, style) {
+    var out = [];
+    var i = 0;
+    while (i < lines.length) {
+      var m0 = collectOptionMarks(lines[i], style);
+      if (m0.length >= 2 && m0[0].atLineStart && m0[0].idx === 0 && m0[1].idx >= 2 && m0[1].start > m0[0].end) {
+        var rightStartIdx = m0[1].idx;
+        var leftLines = [], rightLines = [];
+        var leftExp = 0, rightExp = rightStartIdx, j = i;
+        while (j < lines.length) {
+          var jm = collectOptionMarks(lines[j], style);
+          if (jm.length >= 2 && jm[0].atLineStart && jm[0].idx === leftExp && jm[1].idx === rightExp && jm[1].start > jm[0].end) {
+            leftLines.push(lines[j].slice(0, jm[1].start).trim());
+            rightLines.push(lines[j].slice(jm[1].start).trim());
+            leftExp++;
+            rightExp++;
+            j++;
+          } else if (jm.length >= 1 && jm[0].atLineStart && jm[0].idx === leftExp && leftExp < rightStartIdx) {
+            leftLines.push(lines[j]);
+            leftExp++;
+            j++;
+          } else if (jm.length >= 1 && jm[0].atLineStart && jm[0].idx === rightExp) {
+            rightLines.push(lines[j]);
+            rightExp++;
+            j++;
+          } else {
+            break;
+          }
+        }
+        if (leftExp >= 2 && rightExp > rightStartIdx) {
+          for (var li = 0; li < leftLines.length; li++) out.push(leftLines[li]);
+          for (var ri = 0; ri < rightLines.length; ri++) out.push(rightLines[ri]);
+          i = j;
+          continue;
+        }
+      }
+      out.push(lines[i]);
+      i++;
+    }
+    return out;
+  }
 
+  function deinterleaveColumnOptionLines(lines) {
+    var cur = lines;
+    for (var sIdx = 0; sIdx < ALL_OPTION_STYLES.length; sIdx++) {
+      cur = deinterleaveColumnLinesForStyle(cur, ALL_OPTION_STYLES[sIdx]);
+    }
+    return cur;
+  }
+
+  function runSequentialOptionScan(src, style) {
+    var marks = collectOptionMarks(src, style);
     var best = [];
     for (var a = 0; a < marks.length; a++) {
       if (marks[a].idx !== 0) continue;
@@ -690,7 +728,6 @@
       }
       if (run.length >= best.length) best = run;
     }
-
     if (!best.length) return { stem: src, options: [] };
     var stem = src.slice(0, best[0].start);
     var options = best.map(function (f, i) {
@@ -698,6 +735,32 @@
       return src.slice(f.end, to);
     });
     return { stem: stem, options: options };
+  }
+
+  /** Split one question block into stem + options for a given label style.
+      Supported styles:
+        - 'digits':            (1)–(5)
+        - 'digits_dot_rparen': 1.)–5.)
+        - 'digits_rparen':     1)–5)
+        - 'digits_dot':        1.–5.
+        - 'letters':           (A)–(E)
+        - 'letters_rparen':    A)–E)
+        - 'sinhala':           (අ)–(ඉ) (covers (අ)–(ඈ))
+      Tries every index-0 marker as a possible start and keeps the longest
+      sequential run (ties go to the later start), so "(1) and (2)" inside
+      a question stem is ignored. If options were interleaved in 2 columns
+      (e.g. 1-3 left and 4-5 right), de-interleaves them cleanly first. */
+  function splitOptions(block, style) {
+    var src = toNfc(String(block || ''));
+    var res = runSequentialOptionScan(src, style);
+    if (res.options.length < MAX_OPTIONS && src.indexOf('\n') >= 0) {
+      var deint = deinterleaveColumnLinesForStyle(src.split(/\r?\n/), style).join('\n');
+      if (deint !== src) {
+        var res2 = runSequentialOptionScan(deint, style);
+        if (res2.options.length > res.options.length) return res2;
+      }
+    }
+    return res;
   }
 
   var ALL_OPTION_STYLES = ['digits', 'digits_dot_rparen', 'digits_rparen', 'digits_dot', 'sinhala', 'letters', 'letters_rparen'];
@@ -960,6 +1023,7 @@
       return ln && !isPageNoise(ln);
     });
     lines = stripDocumentRepeatedLines(lines);
+    lines = deinterleaveColumnOptionLines(lines);
     var paperStructure = detectPaperStructure(lines);
     var preferredRawStyle = paperStructure.dominantRawStyle;
     var questions = [], cur = null, lastNum = 0, stopped = false;
@@ -1048,7 +1112,105 @@
     return pdfjsPromise;
   }
 
-  /** Rebuild reading-order lines from PDF.js text items (groups by Y, sorts by X). */
+  function matchLineChoiceMarker(text) {
+    var s = String(text || '').trim();
+    if (!s) return null;
+    var m;
+    if ((m = /^\(\s*([1-5])\s*\)/.exec(s)) || (m = /^\^\s*([1-5])\s*&/.exec(s))) {
+      return { family: 'digits', idx: DIGITS.indexOf(m[1]) };
+    }
+    if ((m = /^([1-5])\s?\.\s?\)/.exec(s)) || (m = /^([1-5])\s?'\s?&/.exec(s))) {
+      return { family: 'digits_dot_rparen', idx: DIGITS.indexOf(m[1]) };
+    }
+    if ((m = /^([1-5])\s?\)/.exec(s)) || (m = /^([1-5])\s?&/.exec(s))) {
+      return { family: 'digits_rparen', idx: DIGITS.indexOf(m[1]) };
+    }
+    if ((m = /^([1-5])\s?\.(?!\)|\d|\.)(?:\s|$|[A-Za-z\u0D80-\u0DFF("'\u201C\u2018])/.exec(s)) ||
+        (m = /^([1-5])\s?'(?!&|\d|\.)(?:\s|$|[A-Za-z\u0D80-\u0DFF("'\u201C\u2018])/.exec(s))) {
+      return { family: 'digits_dot', idx: DIGITS.indexOf(m[1]) };
+    }
+    if ((m = /^\(\s*([A-Ea-e])\s*\)/.exec(s)) || (m = /^\^\s*([A-Ea-e])\s*&/.exec(s))) {
+      return { family: 'letters', idx: LETTERS.indexOf(m[1].toUpperCase()) };
+    }
+    if ((m = /^([A-Ea-e])\s?\)\s/.exec(s)) || (m = /^([A-Ea-e])\s?&\s/.exec(s))) {
+      return { family: 'letters_rparen', idx: LETTERS.indexOf(m[1].toUpperCase()) };
+    }
+    if ((m = /^\(\s*([අආඇඈඉ])\s*\)/.exec(s))) {
+      return { family: 'sinhala', idx: SINHALA_LABELS.indexOf(m[1]) };
+    }
+    return null;
+  }
+
+  function joinLineParts(parts) {
+    var out = '', prev = null;
+    parts.forEach(function (p) {
+      if (!p.str) return;
+      if (prev) {
+        var gap = p.x - (prev.x + prev.w);
+        var needSpace = gap > Math.max(1.2, p.h * 0.22);
+        if (needSpace && !/\s$/.test(out) && !/^\s/.test(p.str)) out += ' ';
+      }
+      out += p.str;
+      prev = p;
+    });
+    return toNfc(out);
+  }
+
+  function splitLinePartsByColumns(parts, lineH) {
+    if (!parts.length) return [];
+    var groups = [];
+    var cur = [];
+    var prevVisible = null;
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (!p.str) continue;
+      if (/^\s+$/.test(p.str)) {
+        if (cur.length) cur.push(p);
+        continue;
+      }
+      if (prevVisible) {
+        var gap = p.x - (prevVisible.x + prevVisible.w);
+        var wideGutter = gap > Math.max(18, lineH * 2.2);
+        var markerBreak = false;
+        if (!wideGutter && gap > Math.max(9, lineH * 0.95)) {
+          var peek = p.str;
+          var pkPrev = p;
+          for (var k = i + 1; k < parts.length && peek.length < 14; k++) {
+            var np = parts[k];
+            if (!np.str) continue;
+            var pkGap = np.x - (pkPrev.x + pkPrev.w);
+            if (pkGap > Math.max(4, lineH * 0.45)) peek += ' ';
+            peek += np.str;
+            pkPrev = np;
+          }
+          if (matchLineChoiceMarker(peek)) markerBreak = true;
+        }
+        if (wideGutter || markerBreak) {
+          groups.push(cur);
+          cur = [p];
+          prevVisible = p;
+          continue;
+        }
+      }
+      cur.push(p);
+      prevVisible = p;
+    }
+    if (cur.length) groups.push(cur);
+
+    return groups.map(function (grp) {
+      var vis = grp.filter(function (g) { return g.str && !/^\s+$/.test(g.str); });
+      var first = vis[0] || grp[0];
+      var last = vis[vis.length - 1] || grp[grp.length - 1];
+      return {
+        x0: first.x,
+        x1: last.x + (last.w || 0),
+        text: joinLineParts(grp).trim()
+      };
+    }).filter(function (s) { return !!s.text; });
+  }
+
+  /** Rebuild reading-order lines from PDF.js text items (groups by Y, sorts by X,
+      and splits side-by-side 2-column MCQ options so left-column choices precede right-column choices). */
   function itemsToLines(items) {
     var rows = [];
     items.forEach(function (it) {
@@ -1065,21 +1227,119 @@
       }
       line.parts.push(r);
     });
-    return lines.map(function (ln) {
+
+    var linesData = lines.map(function (ln) {
       ln.parts.sort(function (a, b) { return a.x - b.x; });
-      var out = '', prev = null;
-      ln.parts.forEach(function (p) {
-        if (!p.str) return;
-        if (prev) {
-          var gap = p.x - (prev.x + prev.w);
-          var needSpace = gap > Math.max(1.2, p.h * 0.22);
-          if (needSpace && !/\s$/.test(out) && !/^\s/.test(p.str)) out += ' ';
-        }
-        out += p.str;
-        prev = p;
-      });
-      return toNfc(out);
+      return {
+        y: ln.y,
+        h: ln.h,
+        segs: splitLinePartsByColumns(ln.parts, ln.h),
+        fullText: joinLineParts(ln.parts)
+      };
     });
+
+    var out = [];
+    var idx = 0;
+    while (idx < linesData.length) {
+      var row = linesData[idx];
+      if (row.segs.length === 2) {
+        var leftMark = matchLineChoiceMarker(row.segs[0].text);
+        var rightMark = matchLineChoiceMarker(row.segs[1].text);
+
+        // Case 1: Vertical 2-column options (e.g. 1-3 left, 4-5 right)
+        if (leftMark && rightMark && leftMark.family === rightMark.family && rightMark.idx - leftMark.idx >= 2) {
+          var fam = leftMark.family;
+          var rightStartIdx = rightMark.idx;
+          var rightX = row.segs[1].x0;
+          var splitX = (row.segs[0].x1 + row.segs[1].x0) / 2;
+          var leftLines = [row.segs[0].text];
+          var rightLines = [row.segs[1].text];
+          var leftLastIdx = leftMark.idx;
+          var rightLastIdx = rightMark.idx;
+          var j = idx + 1;
+
+          while (j < linesData.length) {
+            var nr = linesData[j];
+            if (!nr.segs.length || isPageNoise(nr.fullText)) break;
+            if (nr.segs.length === 2) {
+              var lm = matchLineChoiceMarker(nr.segs[0].text);
+              var rm = matchLineChoiceMarker(nr.segs[1].text);
+              var leftOk = !lm || (lm.family === fam && lm.idx === leftLastIdx + 1 && lm.idx < rightStartIdx);
+              var rightOk = !rm || (rm.family === fam && rm.idx === rightLastIdx + 1);
+              if (nr.segs[1].x0 >= rightX - 28 && leftOk && rightOk) {
+                leftLines.push(nr.segs[0].text);
+                rightLines.push(nr.segs[1].text);
+                if (lm) leftLastIdx = lm.idx;
+                if (rm) rightLastIdx = rm.idx;
+                j++;
+                continue;
+              }
+              break;
+            }
+            if (nr.segs.length === 1) {
+              var seg = nr.segs[0];
+              var sm = matchLineChoiceMarker(seg.text);
+              // Single line belonging to right column (e.g., wrapped continuation of option 4 or 5)
+              if (seg.x0 >= Math.max(splitX, rightX - 28) && (!sm || (sm.family === fam && sm.idx === rightLastIdx + 1))) {
+                rightLines.push(seg.text);
+                if (sm) rightLastIdx = sm.idx;
+                j++;
+                continue;
+              }
+              // Left column option marker (< rightStartIdx, advancing sequentially)
+              if (sm && sm.family === fam && sm.idx === leftLastIdx + 1 && sm.idx < rightStartIdx) {
+                leftLines.push(seg.text);
+                leftLastIdx = sm.idx;
+                j++;
+                continue;
+              }
+              // Unmarked wrapped continuation of a left-column option
+              if (!sm && !Q_START_RE.test(seg.text) && seg.x0 < splitX && seg.x1 <= rightX + 12) {
+                leftLines.push(seg.text);
+                j++;
+                continue;
+              }
+              break;
+            }
+            break;
+          }
+
+          for (var li = 0; li < leftLines.length; li++) out.push(leftLines[li]);
+          for (var ri = 0; ri < rightLines.length; ri++) out.push(rightLines[ri]);
+          idx = j;
+          continue;
+        }
+
+        // Case 2: Horizontal sequential options on the same row (e.g. (1) ... (2) ...)
+        if (leftMark && rightMark && leftMark.family === rightMark.family && rightMark.idx === leftMark.idx + 1) {
+          out.push(row.segs[0].text);
+          out.push(row.segs[1].text);
+          idx++;
+          continue;
+        }
+      } else if (row.segs.length > 2) {
+        var allSeq = true;
+        var prevM = null;
+        for (var si = 0; si < row.segs.length; si++) {
+          var cm = matchLineChoiceMarker(row.segs[si].text);
+          if (!cm || (prevM && (cm.family !== prevM.family || cm.idx !== prevM.idx + 1))) {
+            allSeq = false;
+            break;
+          }
+          prevM = cm;
+        }
+        if (allSeq) {
+          for (var sk = 0; sk < row.segs.length; sk++) out.push(row.segs[sk].text);
+          idx++;
+          continue;
+        }
+      }
+
+      out.push(row.fullText);
+      idx++;
+    }
+
+    return out;
   }
 
   async function extractPdfText(file, onProgress) {
