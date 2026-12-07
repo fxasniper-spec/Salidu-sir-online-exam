@@ -2394,7 +2394,17 @@
       e.preventDefault();
       const studentId = document.getElementById('student-id').value.trim().replace(/\s+/g, '').toUpperCase();
       const password = document.getElementById('login-password').value;
-      const user = state.data.users.find(u => u.role === 'student' && String(u.id).toUpperCase() === studentId && u.password === password);
+      const trimmedPw = password.trim();
+      const user = state.data.users.find(u => {
+        if (u.role !== 'student' || String(u.id).toUpperCase() !== studentId) return false;
+        if (u.password === password || u.password === trimmedPw) return true;
+        if (u.birthday) {
+          const bIso = String(u.birthday).trim();
+          const bCompact = bIso.replace(/-/g, '');
+          if (trimmedPw === bCompact || trimmedPw === bIso) return true;
+        }
+        return false;
+      });
       if (!user) {
         showToast("Invalid Student ID or password. Please check your assigned credentials.", "error");
         return;
@@ -7009,7 +7019,8 @@
     if (loggingIn) return;
     var raw = document.getElementById('student-id').value.trim();
     var rawPassword = document.getElementById('login-password').value;
-    var password = /^\s*\d{8}\s*$/.test(rawPassword) ? rawPassword.trim() : rawPassword;
+    var trimmedPw = rawPassword.trim();
+    var password = /^\s*\d{8}\s*$/.test(rawPassword) ? trimmedPw : rawPassword;
     var isEmail = raw.indexOf('@') !== -1;
     var email = isEmail ? raw.toLowerCase() : studentEmail(raw);
     var loginBtn = document.getElementById('login-submit-btn');
@@ -7019,6 +7030,40 @@
       var res = await resilientCall(function () {
         return sb.auth.signInWithPassword({ email: email, password: password });
       }, 3);
+      var usedLegacyHyphenated = false;
+      var normIso = !isEmail ? normalizeBirthdayValue(trimmedPw) : '';
+      var normCompact = normIso ? normIso.replace(/-/g, '') : '';
+
+      if (res.error && !isEmail && !/429|rate limit|too many/i.test(String(res.error.message || '')) && !isTransientError(res.error)) {
+        var fallbacks = [];
+        if (normCompact && normCompact.length >= 6 && normCompact !== password && fallbacks.indexOf(normCompact) === -1) {
+          fallbacks.push(normCompact);
+        }
+        if (normIso && normIso.length >= 6 && normIso !== password && fallbacks.indexOf(normIso) === -1) {
+          fallbacks.push(normIso);
+        }
+        if (trimmedPw.length >= 6 && trimmedPw !== password && fallbacks.indexOf(trimmedPw) === -1) {
+          fallbacks.push(trimmedPw);
+        }
+        for (var fi = 0; fi < fallbacks.length; fi++) {
+          var cand = fallbacks[fi];
+          var retryRes = await resilientCall(function () {
+            return sb.auth.signInWithPassword({ email: email, password: cand });
+          }, 2);
+          if (!retryRes.error && retryRes.data && retryRes.data.user) {
+            res = retryRes;
+            if (cand === normIso && normCompact && normCompact !== normIso) {
+              usedLegacyHyphenated = true;
+            }
+            break;
+          }
+          if (retryRes.error && /429|rate limit|too many/i.test(String(retryRes.error.message || ''))) {
+            res = retryRes;
+            break;
+          }
+        }
+      }
+
       if (res.error) {
         var msg = String(res.error.message || '');
         if (/429|rate limit|too many/i.test(msg)) {
@@ -7029,6 +7074,13 @@
         return;
       }
       await enterSession(res.data.user);
+      if (usedLegacyHyphenated && normCompact && normCompact.length >= 6) {
+        try {
+          await sb.auth.updateUser({ password: normCompact });
+        } catch (_upgradeErr) {
+          // Non-fatal: student is already signed in
+        }
+      }
       showToast('Welcome back, ' + state.currentUser.name + '!');
     } catch (err) {
       showToast((err && err.message) || 'Login failed. Please try again.', 'error');
@@ -7311,6 +7363,9 @@
       } else if (/^\d{8}$/.test(s)) {
         if (s.indexOf('19') === 0 || s.indexOf('20') === 0) {
           y = parseInt(s.slice(0, 4), 10); m = parseInt(s.slice(4, 6), 10); d = parseInt(s.slice(6, 8), 10);
+          if (!isValidCalendarDateStr(y, m, d)) {
+            d = parseInt(s.slice(0, 2), 10); m = parseInt(s.slice(2, 4), 10); y = parseInt(s.slice(4, 8), 10);
+          }
         } else {
           d = parseInt(s.slice(0, 2), 10); m = parseInt(s.slice(2, 4), 10); y = parseInt(s.slice(4, 8), 10);
         }
@@ -7411,7 +7466,11 @@
             '<div><label class="' + labelCls + '">Student ID (login username)</label>' +
               '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(initialAutoId) + '" data-last-auto="' + escAttr(initialAutoId) + '" data-auto-generated="' + (existing ? '0' : '1') + '" oninput="this.dataset.manualEdit = (this.value.trim() && this.value.trim().toUpperCase() !== (this.dataset.lastAuto || \'\').toUpperCase()) ? \'1\' : \'0\'" placeholder="e.g. SM28001" class="' + inputCls + ' font-mono" /></div>' +
             '<div><label class="' + labelCls + '">' + (existing ? 'New Password (leave empty to keep)' : 'Password *') + '</label>' +
-              '<input type="text" id="stu-password" ' + (existing ? '' : 'required') + ' minlength="6" autocomplete="off" placeholder="YYYYMMDD e.g. 20070118 (auto from Birthday)" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" class="' + inputCls + ' font-mono" /></div>' +
+              '<input type="text" id="stu-password" ' + (existing ? '' : 'required') + ' minlength="6" autocomplete="off" placeholder="YYYYMMDD e.g. 20070118 (auto from Birthday)" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" class="' + inputCls + ' font-mono" />' +
+              (existing && defaultPasswordFromBirthday(existing.birthday)
+                ? '<button type="button" onclick="var el=document.getElementById(\'stu-password\');if(el){el.value=\'' + escAttr(defaultPasswordFromBirthday(existing.birthday)) + '\';el.dataset.manualEdit=\'1\';}" class="mt-1 text-[11px] font-bold text-[#2F5A40] hover:underline">Reset to Birthday (' + escAttr(defaultPasswordFromBirthday(existing.birthday)) + ')</button>'
+                : '') +
+            '</div>' +
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
             '<div><label class="' + labelCls + '">Full Name *</label>' +
