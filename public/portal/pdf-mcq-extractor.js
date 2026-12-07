@@ -122,11 +122,11 @@
   function stripInlineHeadersFooters(rawText) {
     var s = toNfc(String(rawText == null ? '' : rawText));
     if (!s) return '';
-    // Normalize Symbol-font bullet glyphs
-    s = s.replace(/\uF0B7/g, '•');
-    // Standalone or footer-glued "National Institute of Education" (preserves mid-sentence mentions like "...of Education publishes...")
+    // Normalize Symbol-font bullet glyphs and invisible spaces
+    s = s.replace(/\uF0B7/g, '•').replace(/\u00A0/g, ' ').replace(/[\u200B\uFEFF\u200E\u200F]/g, '');
+    // Standalone or footer-glued "National Institute of Education" (+ optional trailing page number)
     s = s.replace(/^[ \t]*National\s+Institute\s+of\s+Education(?:[ \t]+\d{1,3})?[ \t]*$/gim, '');
-    s = s.replace(/\s*National\s+Institute\s+of\s+Education(?=[ \t]*(?:\(\s*[1-5A-Ea-e]\s*\)|w'fmd'i'|\d{1,3}(?:\s|$)|$))/gi, '\n');
+    s = s.replace(/\s*National\s+Institute\s+of\s+Education(?:[ \t]+\d{1,3}(?=[ \t]*(?:\r?\n|$)))?(?=[ \t]*(?:\(\s*[1-5A-Ea-e]\s*\)|w'fmd'i'|\d{1,3}(?:\s|$)|$))/gi, '\n');
     // Standalone Department of Examinations / Ministry of Education lines
     s = s.replace(/^[ \t]*(?:Department\s+of\s+Examinations(?:,?\s*Sri\s*Lanka)?|Ministry\s+of\s+Education)(?:[ \t]+\d{1,3})?[ \t]*$/gim, '');
     // FM-Abhaya exam footer e.g. "2 w'fmd'i' ^W'fm'&jHdmdr wOHhkh - 12 fY%aKsh" (inline or standalone)
@@ -157,9 +157,12 @@
   function stripRepeatingPageLines(pagesLines) {
     if (!Array.isArray(pagesLines) || pagesLines.length < 2) return pagesLines;
     var sigCounts = {};
+    var edgeNumPages = { top: 0, bottom: 0 };
     pagesLines.forEach(function (lines) {
       var seenOnPage = {};
       var len = lines.length;
+      if (len > 0 && /^\d{1,3}$/.test(String(lines[0] || '').trim())) edgeNumPages.top++;
+      if (len > 1 && /^\d{1,3}$/.test(String(lines[len - 1] || '').trim())) edgeNumPages.bottom++;
       for (var i = 0; i < len; i++) {
         if (i >= 3 && i < len - 3) continue; // only top 3 and bottom 3 lines per page
         var ln = String(lines[i] || '').trim();
@@ -173,6 +176,8 @@
     return pagesLines.map(function (lines) {
       var len = lines.length;
       return lines.filter(function (ln, idx) {
+        if (idx === 0 && edgeNumPages.top >= 2 && /^\d{1,3}$/.test(String(ln || '').trim())) return false;
+        if (idx === len - 1 && edgeNumPages.bottom >= 2 && /^\d{1,3}$/.test(String(ln || '').trim())) return false;
         if (idx >= 3 && idx < len - 3) return true;
         var trimmed = String(ln || '').trim();
         if (!trimmed || isProtectedContentLine(trimmed)) return true;
@@ -379,11 +384,23 @@
         return sp + stash(convertFmPunct(tok));
       }
     );
+    // Preserve comma-separated uppercase letter lists like "A, B, C, D" or "P, Q, R"
+    s = s.replace(
+      /(^|[\s(\[^"'/\-\uE001])([A-Z](?:\s*,\s+[A-Z])+|[A-Z](?:\s*,\s*[A-Z]){2,})(?=$|[\s)\]"'/\-\uE000])/g,
+      function (_, sp, tok) {
+        return sp + stash(tok);
+      }
+    );
+    // Preserve standalone English acronyms (3-8 uppercase letters like GDP, ATM, VAT, SWOT, CSR, ICT)
+    s = s.replace(/(^|[\s(\[^"'/\-\uE001])([A-Z]{3,8})(?=$|[\s)\]"'/\-.,:\uE000])/g, function (_, sp, tok) {
+      return sp + stash(tok);
+    });
     // Preserve English letter option sequences like "a, b, c, d", "c, a, d, b", "a" b" c"d", "b"d"
     s = s.replace(
       /(^|[\s(\[^"'/\-\uE001])([a-g](?:\s*"\s*[a-g])+)(?=$|[\s)\]"'/\-\uE000]|yd(?:\s|$))/g,
-      function (_, sp, tok) {
-        return sp + stash(convertFmPunct(tok));
+      function (full, sp, tok, offset) {
+        var after = s.slice(offset + full.length);
+        return sp + stash(convertFmPunct(tok)) + (/^yd(?:\s|$)/.test(after) ? ' ' : '');
       }
     );
     s = s.replace(
@@ -392,9 +409,24 @@
         return sp + stash(tok);
       }
     );
-    // Preserve standalone column/option letters A-E, X, Y, Z (and Y glued before FM ";Sre" = තීරු)
-    s = s.replace(/(^|[\s(\[^"'/\-\uE001])([XY])(?=;Sre)/g, function (_, sp, tok) {
-      return sp + stash(tok);
+    // Preserve lowercase letters glued before FM "yd" (හා) or "h." (ය.) in answer choices e.g. "d" fyd gh.", "b"cydeh."
+    s = s.replace(/(^|[\s(\["',\uE001])([a-g])(?=yd(?:[a-g]h['.]?|\s|$))/g, function (full, sp, letter, offset) {
+      if (letter === 'c' || letter === 'b' || letter === 'f' || letter === 'g') {
+        var before = s.slice(Math.max(0, offset - 40), offset + sp.length).replace(/\uE000(\d+)\uE001/g, function (_, idx) { return saved[Number(idx)] || ''; });
+        if (!/[a-g]\s*["',]\s*$/.test(before)) return full;
+      }
+      return (sp === '"' || sp === ',' ? sp + ' ' : sp) + stash(letter) + ' ';
+    });
+    s = s.replace(/(^|[\s(\["',]|yd\s+|yd)([a-g])(?=h['.]?(?=$|[\s)\]"'/\-\uE000]))/g, function (full, sp, letter, offset) {
+      if (letter === 'b' || letter === 'c' || letter === 'f' || letter === 'g') {
+        var before = s.slice(Math.max(0, offset - 50), offset + sp.length).replace(/\uE000(\d+)\uE001/g, function (_, idx) { return saved[Number(idx)] || ''; });
+        if (!/(?:[a-g]\s*["',]\s*|yd\s*)$/.test(before)) return full;
+      }
+      return (sp === 'yd' ? 'yd ' : sp) + stash(letter) + ' ';
+    });
+    // Preserve standalone column/option letters A-E, X, Y, Z (and X/Y glued before FM ";Sre" = තීරු, even after "yd")
+    s = s.replace(/(^|[\s(\[^"'/\-\uE001]|yd)([XY])(?=;Sre)/g, function (_, sp, tok) {
+      return (sp === 'yd' ? 'yd ' : sp) + stash(tok);
     });
     s = s.replace(
       /(^|[\s(\[^"'/\-\uE001])([A-EXYZ](?:['"$]|(?:\.(?=[\s)\]"'/\-\uE000]|$)))?)(?=$|[\s)\]"'/\-\uE000])/g,
@@ -402,6 +434,10 @@
         return sp + stash(convertFmPunct(tok));
       }
     );
+    // Preserve diagram letter "b" when PDF.js glues it right onto "...fka" (e.g. "igyfka" + "b" -> "සටහනේ b")
+    s = s.replace(/(^|\s)([A-Za-z.,;'%]*f[lLpPcCgGvVkKoOmMnNuUhr,jYIyF]a)(b)(?=\s+(?:yd|iy|wCIr)|$)/g, function (_, sp, word, letter) {
+      return sp + word + ' ' + stash(letter);
+    });
     // Preserve standalone lowercase English list labels & diagram letters a, c, d, e, f, g
     // Never use ; : . , as left-hand boundary because in FM they are Sinhala letters (ත ථ ග ල)!
     s = s.replace(
@@ -427,8 +463,8 @@
       return stash(convertFmPunct(tok));
     });
     s = s.replace(/[.…_]{2,}|…/g, stash);
-    // Preserve currency or standalone numbers with digits
-    s = s.replace(/\$\d[\d,.]*/g, stash);
+    // Preserve explicit currency (e.g. US$100); bare $ in FM is "/" so digits like $2 convert to /2
+    s = s.replace(/\b(?:US|Rs\.?|LKR)\s*\$\d[\d,.]*/gi, stash);
 
     var out = '';
     for (var i = 0; i < s.length; i++) {
@@ -449,6 +485,8 @@
       // Kombuwa markers (f / ff) stored temporarily as private markers for reordering
       if (ch === 'f' && s[i + 1] === 'f') { out += '\uE011'; i++; continue; }
       if (ch === 'f') { out += '\uE010'; continue; }
+      // Repaya (¾ -> ර්‍) stored temporarily so kombuwa doesn't treat repaya + ර as rakaaraanshaya
+      if (ch === '\u00BE') { out += '\uE012'; continue; }
 
       // Multi-char FM ligatures
       if (ch === 'C' && s[i + 1] === 'I') { out += '\u0D9A\u0DCA\u200D\u0DC2'; i++; continue; } // ක්‍ෂ
@@ -486,8 +524,8 @@
       }
     );
 
-    // Fallback for any unmatched kombuwa markers
-    out = out.replace(/\uE010/g, '\u0DD9').replace(/\uE011/g, '\u0DDB');
+    // Fallback for any unmatched kombuwa markers & restore repaya (ර්‍)
+    out = out.replace(/\uE010/g, '\u0DD9').replace(/\uE011/g, '\u0DDB').replace(/\uE012/g, '\u0DBB\u0DCA\u200D');
 
     // Vowel cleanup: ඔ + ෟ -> ඖ, collapse accidental duplicate virama
     out = out.replace(/\u0D94\u0DDF/g, '\u0D96');
@@ -601,15 +639,20 @@
   }
 
   function cleanPiece(s) {
-    return toNfc(String(s || ''))
-      .replace(/\s*\n\s*/g, ' ')
+    return toNfc(String(s == null ? '' : s))
+      .replace(/\u00A0/g, ' ')
+      .replace(/[\u200B\uFEFF\u200E\u200F]/g, '')
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ')
+      .replace(/<\/?(?:p|br|div|span|b|strong|i|em|u|font|o:p|sup|sub)\b[^>]*>/gi, ' ')
+      .replace(/[\uFF08]/g, '(').replace(/[\uFF09]/g, ')')
+      .replace(/\s*\r?\n\s*/g, ' ')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
   }
 
   function cleanOptionPiece(s) {
     return cleanPiece(s)
-      .replace(/\s*\(\s*(?:\.{3,}|…{2,}|_{3,})\s*\)\s*$/, '')
+      .replace(/\s*\(\s*(?:\.{3,}|…{2,}|_{3,})\s*\)(?:\s+\d{1,3})?\s*$/, '')
       .trim();
   }
 
@@ -632,8 +675,10 @@
     if (opts.length >= 2) {
       var lastIdx = opts.length - 1;
       opts[lastIdx] = opts[lastIdx]
-        .replace(/\s*[•*]\s*(?:පහත|ඉහත|Read\s+the\s+following|Study\s+the\s+following|Answer\s+questions?).*$/i, '')
-        .replace(/\s*\(\s*(?:\.{3,}|…{2,}|_{3,})\s*\)\s*$/, '')
+        .replace(/\s*[•*]\s*(?:පහත|ඉහත|මෙම|Read\s+the\s+following|Study\s+the\s+following|Answer\s+questions?).*$/i, '')
+        .replace(/\s*(?:(?:\(\s*(?:\.{2,}|…+|_+)\s*\)|[.?!])\s*)?(?:පහත|ඉහත|මෙම)\s+(?:දැක්වෙන|සඳහන්|ඡේදය|සිද්ධිය|වගුව|රූප|සටහන|තොරතුරු)[^.\n]*?(?:ප්‍රශ්නවලට|ප්‍රශ්න\s+සඳහා|ප්‍රශ්න\s+වලට)\s+පිළිතුරු\s+(?:සපයන්න|ලියන්න).*$/i, '')
+        .replace(/\s*(?:(?:\(\s*(?:\.{2,}|…+|_+)\s*\)|[.?!])\s*)?(?:Read\s+the\s+following|Study\s+the\s+following|Use\s+the\s+following).*?(?:answer\s+(?:the\s+)?questions?|questions?\s+\d).*$/i, '')
+        .replace(/\s*\(\s*(?:\.{3,}|…{2,}|_{3,})\s*\)(?:\s+\d{1,3})?\s*$/, '')
         .trim();
     }
     return {
@@ -652,7 +697,7 @@
       .replace(/((?:පිළිතුරු\s+(?:සපයන්න|ලියන්න)|answer\s+(?:the\s+)?questions?[^.\n]*)[.'](?:[^()\n]{0,40}?))\s+(?=0*\d{1,3}\s*['.\-:]\s*\S)/gi, '$1\n');
   }
 
-  var GROUP_INSTRUCTION_RE = /^\s*(?:[•*]\s*(?:පහත|ඉහත|Read\s+the\s+following|Study\s+the\s+following|Answer\s+questions?|Use\s+the\s+following)|(?:පහත|ඉහත|Read\s+the\s+following|Study\s+the\s+following).*(?:පිළිතුරු\s+(?:සපයන්න|ලියන්න)|answer\s+(?:the\s+)?questions?\s+\d))/i;
+  var GROUP_INSTRUCTION_RE = /^\s*(?:[•*]\s*(?:පහත|ඉහත|මෙම|Read\s+the\s+following|Study\s+the\s+following|Answer\s+questions?|Use\s+the\s+following)|(?:පහත|ඉහත|මෙම|Questions?\s+\d+\s*(?:to|-|–)\s*\d+|\d+\s*(?:,|හා|සහ|සිට|–|-)\s*\d+|Read\s+the\s+following|Study\s+the\s+following).*(?:පිළිතුරු\s+(?:සපයන්න|ලියන්න)|answer\s+(?:the\s+)?questions?))/i;
 
   function stripDocumentRepeatedLines(lines) {
     var counts = {};
@@ -835,8 +880,8 @@
   function buildCsv(rows, style) {
     var out = [CSV_HEADER.join(',')];
     rows.forEach(function (r) {
-      var cells = [r.text];
-      for (var i = 0; i < MAX_OPTIONS; i++) cells.push(r.options[i] || '');
+      var cells = [cleanPiece(r.text)];
+      for (var i = 0; i < MAX_OPTIONS; i++) cells.push(cleanPiece(r.options[i] || ''));
       var ans = '';
       if (r.correct >= 0 && r.correct < MAX_OPTIONS) {
         ans = (style === 'letters') ? LETTERS[r.correct] : String(r.correct + 1);
@@ -904,11 +949,11 @@
     var rows = [];
     for (var r = 1; r < m.length && rows.length < MAX_QUESTIONS; r++) {
       var rec = m[r];
-      var opts = cOpt.map(function (ci) { return ci >= 0 ? toNfc(String(rec[ci] || '').trim()) : ''; });
+      var opts = cOpt.map(function (ci) { return ci >= 0 ? cleanPiece(rec[ci] || '') : ''; });
       while (opts.length && !opts[opts.length - 1]) opts.pop();
       var mk = cMk >= 0 ? parseInt(rec[cMk], 10) : NaN;
       rows.push({
-        text: toNfc(String(rec[cQ] || '').trim()),
+        text: cleanPiece(rec[cQ] || ''),
         options: opts,
         correct: cAns >= 0 ? answerToIndex(rec[cAns]) : -1,
         marks: (mk >= 1 && mk <= 100) ? mk : defaultMarks
@@ -1160,8 +1205,8 @@
       }
     } else {
       S.rows.forEach(function (r) {
-        r.text = convertLegacySinhalaToUnicode(cleanPiece(r.text));
-        r.options = r.options.map(function (opt) { return convertLegacySinhalaToUnicode(cleanOptionPiece(opt)); });
+        r.text = cleanPiece(convertLegacySinhalaToUnicode(cleanPiece(r.text)));
+        r.options = r.options.map(function (opt) { return cleanOptionPiece(convertLegacySinhalaToUnicode(cleanOptionPiece(opt))); });
       });
     }
 
@@ -1335,11 +1380,11 @@
     var before = (paper.questions || []).slice();
     var stamp = Date.now().toString(36).toUpperCase();
     var added = S.rows.map(function (r, i) {
-      var opts = r.options.map(function (o) { return toNfc(String(o || '').trim()); });
+      var opts = r.options.map(function (o) { return cleanOptionPiece(o); });
       while (opts.length && !opts[opts.length - 1]) opts.pop();
       return {
         id: 'Q-' + stamp + '-' + (i + 1) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
-        text: toNfc(String(r.text).trim()),
+        text: cleanPiece(r.text),
         options: opts,
         correctIndex: r.correct,
         marks: Math.min(100, Math.max(1, parseInt(r.marks, 10) || 1)),
@@ -1352,8 +1397,8 @@
       else if (typeof saveData === 'function') saveData();
       S.importing = false;
       var count = added.length;
-      if (typeof closeCustomModal === 'function') closeCustomModal();
       S = null;
+      if (typeof closeCustomModal === 'function') closeCustomModal();
       toast('Imported ' + count + ' question(s) into the exam.', 'success');
       if (typeof window.render === 'function') window.render();
     } catch (err) {
@@ -1396,7 +1441,7 @@
     var t = e.target && e.target.closest ? e.target.closest('[data-pmx]') : null;
     if (!t) return;
     var kind = t.getAttribute('data-pmx');
-    if (kind === 'close') { if (typeof closeCustomModal === 'function') closeCustomModal(); S = null; }
+    if (kind === 'close') { S = null; if (typeof closeCustomModal === 'function') closeCustomModal(); }
     else if (kind === 'download') download();
     else if (kind === 'import') doImport();
     else if (kind === 'sample') sampleCsv();
@@ -1411,6 +1456,10 @@
   document.addEventListener('input', onInput);
   document.addEventListener('change', onChange);
   document.addEventListener('click', onClick);
+
+  window.__pmxCleanup = function () {
+    if (S && !S.importing) S = null;
+  };
 
   window.openPdfMcqImportModal = function (paperId) {
     var st = getAppState();
@@ -1433,6 +1482,8 @@
     detectLegacySinhala: detectLegacySinhala,
     convertLegacySinhalaToUnicode: convertLegacySinhalaToUnicode,
     stripInlineHeadersFooters: stripInlineHeadersFooters,
-    stripRepeatingPageLines: stripRepeatingPageLines
+    stripRepeatingPageLines: stripRepeatingPageLines,
+    cleanPiece: cleanPiece,
+    cleanOptionPiece: cleanOptionPiece
   };
 })();

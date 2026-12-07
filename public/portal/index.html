@@ -981,6 +981,7 @@
     }
 
     function closeCustomModal() {
+      if (typeof window.__pmxCleanup === 'function') window.__pmxCleanup();
       const modalRoot = document.getElementById('modal-root');
       if (!modalRoot) return;
       modalRoot.classList.add('hidden');
@@ -3925,11 +3926,19 @@
       const paper = state.data.papers.find(p => p.id === paperId);
       if (!paper) return;
 
-      const nfc = s => (typeof s.normalize === 'function' ? s.normalize('NFC') : s);
-      const text = nfc(document.getElementById('q-text').value.trim());
+      const cleanText = s => {
+        const str = String(s == null ? '' : s)
+          .replace(/\u00A0/g, ' ')
+          .replace(/[\u200B\uFEFF]/g, '')
+          .replace(/\s*\r?\n\s*/g, ' ')
+          .replace(/[ \t]{2,}/g, ' ')
+          .trim();
+        return typeof str.normalize === 'function' ? str.normalize('NFC') : str;
+      };
+      const text = cleanText(document.getElementById('q-text').value);
       const rawOptions = [0, 1, 2, 3, 4].map(i => {
         const el = document.getElementById(`q-opt-${i}`);
-        return el ? nfc(el.value.trim()) : '';
+        return el ? cleanText(el.value) : '';
       });
       const checkedRadio = document.querySelector('input[name="q-correct"]:checked');
       const correctIndex = checkedRadio ? parseInt(checkedRadio.value, 10) : 0;
@@ -3946,7 +3955,7 @@
         options.pop();
       }
       const marks = parseInt(document.getElementById('q-marks').value, 10) || 5;
-      const explanation = nfc(document.getElementById('q-exp').value.trim());
+      const explanation = cleanText(document.getElementById('q-exp').value);
 
       if (questionId) {
         const idx = paper.questions.findIndex(item => item.id === questionId);
@@ -9017,7 +9026,7 @@
 <script src="/portal/pdf-exam-admin.js?v=20261205f"></script>
 <script src="/portal/pdf-exam-student.js?v=20261206b"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
-<script src="/portal/pdf-mcq-extractor.js?v=20261207b"></script>
+<script src="/portal/pdf-mcq-extractor.js?v=20261207c"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
