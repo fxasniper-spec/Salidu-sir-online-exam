@@ -3883,13 +3883,16 @@
 
             <div class="space-y-2.5">
               <label class="block text-xs font-bold uppercase text-slate-600">Answer Options (Select the correct radio button)</label>
-              ${[0, 1, 2, 3].map(idx => {
+              ${[0, 1, 2, 3, 4].map(idx => {
                 const letter = String.fromCharCode(65 + idx);
+                const val = q && Array.isArray(q.options) ? (q.options[idx] || '') : '';
+                const isReq = idx < 4 ? 'required' : '';
+                const ph = idx < 4 ? `Option ${letter}` : `Option ${letter} (Optional — for 5-option MCQs)`;
                 return `
                   <div class="flex items-center gap-2.5">
                     <input type="radio" name="q-correct" value="${idx}" ${(!q && idx === 0) || (q && q.correctIndex === idx) ? 'checked' : ''} class="w-4 h-4 text-[#2F5A40] focus:ring-[#C9953A] cursor-pointer" />
                     <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">${letter}</span>
-                    <input type="text" id="q-opt-${idx}" required value="${escHtml(q ? q.options[idx] : '')}" placeholder="Option ${letter}" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
+                    <input type="text" id="q-opt-${idx}" ${isReq} value="${escHtml(val)}" placeholder="${ph}" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
                   </div>
                 `;
               }).join('')}
@@ -3922,11 +3925,28 @@
       const paper = state.data.papers.find(p => p.id === paperId);
       if (!paper) return;
 
-      const text = document.getElementById('q-text').value.trim();
-      const options = [0, 1, 2, 3].map(i => document.getElementById(`q-opt-${i}`).value.trim());
-      const correctIndex = parseInt(document.querySelector('input[name="q-correct"]:checked').value, 10);
+      const nfc = s => (typeof s.normalize === 'function' ? s.normalize('NFC') : s);
+      const text = nfc(document.getElementById('q-text').value.trim());
+      const rawOptions = [0, 1, 2, 3, 4].map(i => {
+        const el = document.getElementById(`q-opt-${i}`);
+        return el ? nfc(el.value.trim()) : '';
+      });
+      const checkedRadio = document.querySelector('input[name="q-correct"]:checked');
+      const correctIndex = checkedRadio ? parseInt(checkedRadio.value, 10) : 0;
+
+      if (!rawOptions[correctIndex]) {
+        showToast(`Option ${String.fromCharCode(65 + correctIndex)} cannot be empty if selected as the correct answer.`, 'error');
+        const optEl = document.getElementById(`q-opt-${correctIndex}`);
+        if (optEl) optEl.focus();
+        return;
+      }
+
+      const options = rawOptions.slice();
+      while (options.length > 4 && !options[options.length - 1]) {
+        options.pop();
+      }
       const marks = parseInt(document.getElementById('q-marks').value, 10) || 5;
-      const explanation = document.getElementById('q-exp').value.trim();
+      const explanation = nfc(document.getElementById('q-exp').value.trim());
 
       if (questionId) {
         const idx = paper.questions.findIndex(item => item.id === questionId);
