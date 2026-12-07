@@ -4640,7 +4640,31 @@
             <!-- Question-by-Question Answer Breakdown -->
             <div>
               <h3 class="text-base font-extrabold text-slate-900 mb-4">Question-by-Question Script Review</h3>
-              ${!paper || !Array.isArray(paper.questions) || paper.questions.length === 0 ? `
+              ${!paper ? `
+                <p class="text-sm text-slate-500">Original question paper details are archived or loading.</p>
+              ` : (!isAdminUser() && (!paper._reviewed || !result._answersLoaded || !Array.isArray(paper.questions) || paper.questions.length === 0)) ? (() => {
+                const rm = String(paper.reviewMode || paper.review_mode || 'immediately').toLowerCase();
+                if (rm === 'never') {
+                  return `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Answer review is disabled for this exam.</div>`;
+                }
+                const endsIso = paper.endsAt || paper.ends_at;
+                const nowMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
+                if (rm === 'after_close' && (!endsIso || nowMs < new Date(endsIso).getTime())) {
+                  return `<div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Answer review will be available after the exam closes${endsIso ? ' (' + escHtml(new Date(endsIso).toLocaleString()) + ')' : ''}.</div>`;
+                }
+                return `
+                  <div class="rounded-2xl border border-slate-200 bg-slate-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-900">Detailed Answer Review</div>
+                      <p class="text-xs text-slate-500 mt-0.5">Load correct answers, your selections, and explanations when you are ready to review.</p>
+                    </div>
+                    <button type="button" onclick="window.__classproLoadMcqReview('${escHtml(result.id)}', this)" class="px-4 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-extrabold inline-flex items-center justify-center gap-2 shrink-0 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                      <i data-lucide="eye" class="w-4 h-4"></i>
+                      <span>View Answer Review</span>
+                    </button>
+                  </div>
+                `;
+              })() : (!Array.isArray(paper.questions) || paper.questions.length === 0) ? `
                 <p class="text-sm text-slate-500">Original question paper details are archived or loading.</p>
               ` : `
                 <div class="space-y-4">
@@ -6720,11 +6744,17 @@
                 </div>
               </div>
 
-              <button id="mcq-submit-top-btn" onclick="promptSubmitExam()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition">
-                ${t('submitExam')}
+              <button id="mcq-submit-top-btn" ${exam._submitting ? 'disabled' : ''} onclick="promptSubmitExam()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed">
+                ${exam._submitting ? 'Submitting…' : t('submitExam')}
               </button>
             </div>
           </header>
+
+          <!-- Submission Lock Status Banner (shown immediately while submitting/queuing) -->
+          <div id="mcq-submitting-banner" class="${exam._submitting ? '' : 'hidden '}bg-[#1F3D2B] text-[#FBF7EC] px-4 py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2.5 shadow-sm">
+            <span class="w-4 h-4 rounded-full border-2 border-[#FBF7EC]/35 border-t-[#FBF7EC] animate-spin shrink-0"></span>
+            <span id="mcq-submitting-banner-text">${exam._autoSubmitting ? 'Submitting answers... Time is up — your submission is queued safely. Please stay on this page.' : 'Submitting answers... Please stay on this page.'}</span>
+          </div>
 
           <!-- Offline / Retry Banner (only shown if a submit fails on bad internet) -->
           <div id="exam-offline-banner" class="${exam.submitFailed ? '' : 'hidden '}bg-rose-600 text-white px-4 py-2.5 text-xs font-bold flex flex-wrap items-center justify-center gap-3">
@@ -6733,7 +6763,7 @@
           </div>
 
           <!-- Main Exam Body -->
-          <div class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div id="mcq-exam-body-lock" class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6${exam._submitting ? ' pointer-events-none opacity-60 select-none' : ''}">
             <div id="exam-question-host" class="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col justify-between">
               ${renderExamQuestionHtml(exam, paper)}
             </div>
@@ -6842,6 +6872,7 @@
     }
 
     function moveExamQuestion(delta) {
+      if (!state.activeExam || state.activeExam._submitting) return;
       const paper = state.data.papers.find(p => p.id === state.activeExam.paperId);
       const next = state.activeExam.currentIndex + delta;
       if (next >= 0 && next < paper.questions.length) {
@@ -6852,6 +6883,7 @@
     }
 
     function jumpExamQuestion(index) {
+      if (!state.activeExam || state.activeExam._submitting) return;
       const paper = state.data.papers.find(p => p.id === state.activeExam.paperId);
       if (!paper || index < 0 || index >= paper.questions.length) return;
       state.activeExam.currentIndex = index;
@@ -6860,6 +6892,7 @@
     }
 
     function promptSubmitExam() {
+      if (!state.activeExam || state.activeExam._submitting) return;
       const paper = state.data.papers.find(p => p.id === state.activeExam.paperId);
       const answered = Object.keys(state.activeExam.answers).length;
       const total = paper.questions.length;
@@ -8642,10 +8675,23 @@
   /* ---------------------------------------------------------------
      Student: review (lazy-load questions + correct answers AFTER submitting) + submit
      --------------------------------------------------------------- */
+  function canShowMcqReviewNow(paper) {
+    if (!paper) return true;
+    var rm = String(paper.reviewMode || paper.review_mode || 'immediately').toLowerCase();
+    if (rm === 'never') return false;
+    if (rm === 'after_close') {
+      var endsIso = paper.endsAt || paper.ends_at;
+      if (!endsIso) return false;
+      return getServerNow() >= new Date(endsIso).getTime();
+    }
+    return true;
+  }
+
   async function ensureReview(resultId) {
     var r = state.data.results.find(function (x) { return x.id === resultId; });
     if (!r) return;
     var paper = state.data.papers.find(function (p) { return p.id === r.paperId; });
+    if (paper && !canShowMcqReviewNow(paper)) return;
     var tasks = [];
     if (!r._answersLoaded) {
       tasks.push(
@@ -8694,6 +8740,33 @@
     }
   }
 
+  window.__classproLoadMcqReview = async function (resultId, btnEl) {
+    if (!resultId || isAdminUser()) return;
+    var r = state.data && Array.isArray(state.data.results) ? state.data.results.find(function (x) { return x.id === resultId; }) : null;
+    var paper = r && state.data && Array.isArray(state.data.papers) ? state.data.papers.find(function (p) { return p.id === r.paperId; }) : null;
+    if (paper && !canShowMcqReviewNow(paper)) {
+      showToast('Answer review is not available yet for this exam.', 'info');
+      render();
+      return;
+    }
+    if (btnEl) {
+      btnEl.disabled = true;
+      var sp = btnEl.querySelector('span');
+      if (sp) sp.textContent = 'Loading Review\u2026';
+    }
+    try {
+      await ensureReview(resultId);
+      render();
+    } catch (err) {
+      if (btnEl) {
+        btnEl.disabled = false;
+        var sp2 = btnEl.querySelector('span');
+        if (sp2) sp2.textContent = 'View Answer Review';
+      }
+      showToast('Could not load answer review: ' + ((err && err.message) || err), 'error');
+    }
+  };
+
   var originalViewResult = window.viewResultDetail;
   window.viewResultDetail = async function (resultId) {
     if (!isAdminUser()) {
@@ -8719,11 +8792,45 @@
     originalViewResult(resultId);
   };
 
+  function setMcqSubmittingLock(locked, isAuto) {
+    var topBtn = document.getElementById('mcq-submit-top-btn');
+    if (topBtn) {
+      topBtn.disabled = !!locked;
+      topBtn.textContent = locked ? 'Submitting\u2026' : t('submitExam');
+    }
+    var banner = document.getElementById('mcq-submitting-banner');
+    var bannerText = document.getElementById('mcq-submitting-banner-text');
+    if (banner) {
+      banner.classList.toggle('hidden', !locked);
+    }
+    if (bannerText && locked) {
+      bannerText.textContent = isAuto
+        ? 'Submitting answers... Time is up \u2014 your submission is queued safely. Please stay on this page.'
+        : 'Submitting answers... Please stay on this page.';
+    }
+    var lockBody = document.getElementById('mcq-exam-body-lock');
+    if (lockBody) {
+      lockBody.classList.toggle('pointer-events-none', !!locked);
+      lockBody.classList.toggle('opacity-60', !!locked);
+      lockBody.classList.toggle('select-none', !!locked);
+      var controls = lockBody.querySelectorAll('button, input, select, textarea');
+      controls.forEach(function (el) {
+        if (locked) {
+          el.setAttribute('data-prelock-disabled', el.disabled ? '1' : '0');
+          el.disabled = true;
+        } else if (el.getAttribute('data-prelock-disabled') !== '1') {
+          el.disabled = false;
+        }
+      });
+    }
+  }
+
   window.finalizeExamSubmission = async function (isAuto) {
     var exam = state.activeExam;
     if (!exam || exam._submitting) return;
     stopMcqCountdownTimer();
     clearTimeout(mcqSyncTimer);
+    if (typeof closeCustomModal === 'function') closeCustomModal();
     var paper = state.data.papers.find(function (p) { return p.id === exam.paperId; });
     if (!paper) {
       state.activeExam = null;
@@ -8733,18 +8840,18 @@
       return;
     }
     exam._submitting = true;
+    exam._autoSubmitting = !!isAuto;
     exam.submitFailed = false;
-    var topBtn = document.getElementById('mcq-submit-top-btn');
-    if (topBtn) { topBtn.disabled = true; topBtn.textContent = 'Submitting\u2026'; }
+    setMcqSubmittingLock(true, isAuto);
     var offBanner = document.getElementById('exam-offline-banner');
     if (offBanner) offBanner.classList.add('hidden');
     saveMcqCheckpoint();
 
-    // Jitter auto-submissions (0 - 3.5s) to prevent thundering herd on Supabase Free Plan Nano
+    // Widen auto-submit jitter (0 - 12s) while UI stays locked to prevent thundering herd on Supabase Free Plan Nano
     if (isAuto) {
-      await sleep(Math.floor(Math.random() * 3500));
+      await sleep(Math.floor(Math.random() * 12000));
     }
-    showToast('Submitting your answers\u2026', 'info');
+    showToast('Submitting answers\u2026', 'info');
     var timeTaken = Math.max(1, paper.duration * 60 - exam.timeLeftSec);
     var res = null;
     try {
@@ -8771,8 +8878,9 @@
 
     if (!res || res.error) {
       exam._submitting = false;
+      exam._autoSubmitting = false;
       exam.submitFailed = true;
-      if (topBtn) { topBtn.disabled = false; topBtn.textContent = t('submitExam'); }
+      setMcqSubmittingLock(false, false);
       if (offBanner) offBanner.classList.remove('hidden');
       showToast('Could not submit: ' + ((res && res.error && res.error.message) || 'Network error') + '. Your answers are saved locally — press Retry Submit.', 'error');
       return;
@@ -8782,11 +8890,6 @@
     var result = mapResult(res.data);
     if (!state.data.results.some(function (x) { return x.id === result.id; })) {
       state.data.results.push(result);
-    }
-    var rm = String(paper.reviewMode || paper.review_mode || '').toLowerCase();
-    var canAutoReview = rm !== 'never' && !(rm === 'after_close' && (!paper.endsAt || getServerNow() < new Date(paper.endsAt).getTime()));
-    if (canAutoReview) {
-      try { await ensureReview(result.id); } catch (err) { /* review can be loaded later */ }
     }
     state.activeExam = null;
     state.activeRoute = 'my-results';
@@ -10321,6 +10424,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-student.js?v=20261207o"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207p"></script>
 </body>
 </html>

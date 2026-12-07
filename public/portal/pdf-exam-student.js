@@ -34,7 +34,8 @@
     answers: {}, flagged: {}, dirtyAnswers: {}, dirtyFlagged: {}, pendingTabDelta: 0,
     currentQ: 1, prevQ: 1, page: 1, numPages: 0, pdf: null, pdfUrl: '', pdfError: '',
     zoom: 1, zoomMode: 'fit', filter: 'all', mobileOmrOpen: false, autoNext: false,
-    busy: false, starting: false, seconds: 0, timer: null, timerTick: null, review: null, result: null, message: '',
+    busy: false, starting: false, autoSubmitting: false, seconds: 0, timer: null, timerTick: null,
+    review: null, reviewLoading: false, reviewError: '', result: null, message: '',
     renderSeq: 0, pageMeta: {}, pageState: {}, pageTasks: {}, visiblePages: {}, observer: null,
     zoomTimer: null, prerenderTimer: null, lastScrollerWidth: 0, scrollDir: 1, lastScrollTop: 0,
     syncState: 'saved', submitFailed: false, batchRpcMissing: false
@@ -624,9 +625,10 @@
         S.attempt = { id: data.attempt_id, started_at: data.started_at };
         S.exam = data.exam; S.answers = data.answers || {}; S.flagged = data.flagged || {};
         S.dirtyAnswers = {}; S.dirtyFlagged = {}; S.pendingTabDelta = 0; S.submitFailed = false;
+        S.review = null; S.reviewLoading = false; S.reviewError = ''; S.autoSubmitting = false;
         S.result = { score: data.score, correct_count: data.correct_count, wrong_count: data.wrong_count,
           skipped_count: data.skipped_count, percentage: data.percentage, auto_submitted: data.auto_submitted };
-        await getReview(); render(); return;
+        render(); return;
       }
       var listMeta = S.exams.find(function (x) { return x.id === id; });
       S.attempt = { id: data.attempt_id, started_at: data.started_at };
@@ -641,7 +643,7 @@
       S.syncState = hasDirty() ? 'offline' : 'saved';
 
       S.pdfUrl = '';
-      S.pdf = null; S.pdfError = ''; S.result = null; S.review = null;
+      S.pdf = null; S.pdfError = ''; S.result = null; S.review = null; S.reviewLoading = false; S.reviewError = ''; S.autoSubmitting = false;
       S.page = 1; S.currentQ = 1; S.prevQ = 1; S.zoom = 1; S.zoomMode = 'fit'; S.filter = 'all'; S.mobileOmrOpen = false;
       saveCheckpoint();
       render();
@@ -1338,7 +1340,7 @@
   }
 
   function flag(q) {
-    if (!S.attempt || S.result) return;
+    if (S.busy || !S.attempt || S.result) return;
     var next = !S.flagged[String(q)];
     if (next) S.flagged[String(q)] = true;
     else delete S.flagged[String(q)];
@@ -1349,7 +1351,7 @@
   }
 
   function goQ(q) {
-    if (!S.exam) return;
+    if (S.busy || !S.exam) return;
     var oldQ = S.currentQ;
     S.currentQ = Math.min(Number(S.exam.question_count), Math.max(1, Number(q)));
     S.prevQ = S.currentQ;
@@ -1359,11 +1361,13 @@
   }
 
   function setFilter(f) {
+    if (S.busy) return;
     S.filter = f;
     renderOmrSheet();
   }
 
   function toggleMobileOmr(open) {
+    if (S.busy && open) return;
     S.mobileOmrOpen = typeof open === 'boolean' ? open : !S.mobileOmrOpen;
     var drawer = $('pdfx-mobile-omr');
     if (!drawer) return;
@@ -1376,6 +1380,7 @@
   }
 
   function toggleAutoNext() {
+    if (S.busy) return;
     S.autoNext = !S.autoNext;
     renderAnswerBar();
   }
@@ -1452,7 +1457,7 @@
   }
 
   function focusQ(q) {
-    if (!S.exam) return;
+    if (S.busy || !S.exam) return;
     var oldQ = S.currentQ;
     S.currentQ = Math.min(Number(S.exam.question_count), Math.max(1, Number(q)));
     S.prevQ = S.currentQ;
@@ -1460,7 +1465,7 @@
   }
 
   function jumpUnanswered() {
-    if (!S.exam) return;
+    if (S.busy || !S.exam) return;
     var total = Number(S.exam.question_count);
     for (var q = 1; q <= total; q++) {
       if (!S.answers[String(q)]) {
@@ -1574,26 +1579,54 @@
           '</div>' +
         '</div>' +
       '</div>' +
+
+      /* Submission Lock Overlay (shown immediately during submit / 0-12s auto-submit queue) */
+      '<div id="pdfx-submit-lock-overlay" class="' + (S.busy ? '' : 'hidden ') + 'fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">' +
+        '<div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-3">' +
+          '<div class="w-10 h-10 mx-auto rounded-full border-4 border-[#E4EBDD] border-t-[#1F3D2B] animate-spin"></div>' +
+          '<div class="text-base font-extrabold text-slate-900">Submitting answers...</div>' +
+          '<p id="pdfx-submit-lock-msg" class="text-xs text-slate-600 leading-relaxed">' + (S.autoSubmitting ? 'Time is up — your answers are safely locked and queued. Please stay on this page.' : 'Saving and grading your answers. Please stay on this page.') + '</p>' +
+        '</div>' +
+      '</div>' +
     '</div>';
+  }
+
+  function setPdfSubmittingLock(locked, auto) {
+    var sb1 = $('pdfx-submit-btn'), sb2 = $('pdfx-submit-side-btn'), sb3 = $('pdfx-submit-mobile-btn');
+    if (sb1) { sb1.disabled = !!locked; sb1.textContent = locked ? 'Submitting…' : 'Submit'; }
+    if (sb2) { sb2.disabled = !!locked; sb2.textContent = locked ? 'Submitting…' : 'Submit Exam'; }
+    if (sb3) { sb3.disabled = !!locked; sb3.textContent = locked ? 'Submitting…' : 'Submit Exam'; }
+    if (locked) {
+      S.mobileOmrOpen = false;
+      var drawer = $('pdfx-mobile-omr');
+      if (drawer) drawer.classList.add('hidden');
+    }
+    var lockEl = $('pdfx-submit-lock-overlay');
+    var lockMsg = $('pdfx-submit-lock-msg');
+    if (lockEl) lockEl.classList.toggle('hidden', !locked);
+    if (lockMsg && locked) {
+      lockMsg.textContent = auto
+        ? 'Time is up — your answers are safely locked and queued. Please stay on this page.'
+        : 'Saving and grading your answers. Please stay on this page.';
+    }
   }
 
   async function performSubmit(auto) {
     if (S.busy || !S.attempt) return;
+    if (typeof window.closeCustomModal === 'function') window.closeCustomModal();
     S.busy = true;
+    S.autoSubmitting = !!auto;
     S.submitFailed = false;
     clearTimeout(flushTimer);
-    var sb1 = $('pdfx-submit-btn'), sb2 = $('pdfx-submit-side-btn'), sb3 = $('pdfx-submit-mobile-btn');
-    if (sb1) { sb1.disabled = true; sb1.textContent = 'Submitting…'; }
-    if (sb2) { sb2.disabled = true; sb2.textContent = 'Submitting…'; }
-    if (sb3) { sb3.disabled = true; sb3.textContent = 'Submitting…'; }
+    setPdfSubmittingLock(true, auto);
     var offBanner = $('pdfx-offline-banner');
     if (offBanner) offBanner.classList.add('hidden');
     saveCheckpoint();
 
     try {
-      // Spread automatic end-of-exam submits across 0-3.5s so 200+ students don't spike Nano DB
+      // Spread automatic end-of-exam submits across 0-12s while UI stays locked to avoid spiking Nano DB
       if (auto) {
-        await sleep(Math.floor(Math.random() * 3500));
+        await sleep(Math.floor(Math.random() * 12000));
       }
       var res = await resilient(function () {
         return sb().rpc('pdfx_submit_exam_safe', {
@@ -1622,21 +1655,23 @@
       S.dirtyFlagged = {};
       S.pendingTabDelta = 0;
       S.mobileOmrOpen = false;
+      S.review = null;
+      S.reviewLoading = false;
+      S.reviewError = '';
+      S.autoSubmitting = false;
       S.result = res.data;
       stopTimer();
-      await getReview();
       render();
     } catch (e) {
+      S.autoSubmitting = false;
       S.submitFailed = true;
       saveCheckpoint();
+      setPdfSubmittingLock(false, false);
       if (offBanner) offBanner.classList.remove('hidden');
       toast((e && e.message) ? e.message + ' — Answers saved locally, press Retry Submit.' : 'Network error during submit. Answers saved locally.', 'error');
     } finally {
       S.busy = false;
-      var s1 = $('pdfx-submit-btn'), s2 = $('pdfx-submit-side-btn'), s3 = $('pdfx-submit-mobile-btn');
-      if (s1) { s1.disabled = false; s1.textContent = 'Submit'; }
-      if (s2) { s2.disabled = false; s2.textContent = 'Submit Exam'; }
-      if (s3) { s3.disabled = false; s3.textContent = 'Submit Exam'; }
+      setPdfSubmittingLock(false, false);
     }
   }
 
@@ -1674,30 +1709,59 @@
     return true;
   }
 
-  async function getReview() {
+  async function loadReview() {
+    if (!S.attempt || !S.exam || S.reviewLoading) return;
     if (!canShowReviewNow(S.exam)) {
       S.review = null;
+      render();
       return;
     }
+    S.reviewLoading = true;
+    S.reviewError = '';
+    render();
     try {
       var r = await resilient(function () { return sb().rpc('pdfx_get_review', { p_attempt: S.attempt.id }); }, 2);
-      if (!r.error) S.review = r.data;
-    } catch (_) {}
+      if (r && r.error) throw r.error;
+      S.review = (r && r.data) || null;
+    } catch (err) {
+      S.reviewError = (err && err.message) || 'Could not load answer review.';
+      toast(S.reviewError, 'error');
+    } finally {
+      S.reviewLoading = false;
+      render();
+    }
   }
 
   function resultPage() {
     var r = S.result || {};
     var reviewMode = String((S.exam && S.exam.review_mode) || 'immediately').toLowerCase();
+    var reviewAllowed = canShowReviewNow(S.exam);
     var unavailableMsg = reviewMode === 'never'
       ? 'Answer review is disabled for this exam.'
-      : (reviewMode === 'after_close' && !canShowReviewNow(S.exam)
+      : (reviewMode === 'after_close' && !reviewAllowed
         ? ('Answer review will be available after the exam closes' + (S.exam && S.exam.ends_at ? ' (' + esc(new Date(S.exam.ends_at).toLocaleString()) + ')' : '') + '.')
         : 'Answer review is not available yet or is disabled for this exam.');
-    var review = S.review ? '<div class="' + card + ' p-5"><h2 class="font-extrabold mb-3">Answer review</h2><div class="grid grid-cols-4 sm:grid-cols-8 gap-2">' +
-      Object.keys(S.review.correct_answers || {}).sort(function (a, b) { return Number(a) - Number(b); }).map(function (q) {
-        var your = S.review.answers[q], correct = S.review.correct_answers[q];
-        return '<div class="rounded-xl p-2 text-center ' + (Number(your) === Number(correct) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '"><div class="text-[10px] font-bold">Q' + q + '</div><b>' + (your ? LETTERS[Number(your) - 1] : '—') + ' / ' + LETTERS[Number(correct) - 1] + '</b></div>';
-      }).join('') + '</div></div>' : '<p class="text-sm text-slate-500">' + unavailableMsg + '</p>';
+    var review;
+    if (S.review) {
+      review = '<div class="' + card + ' p-5"><h2 class="font-extrabold mb-3">Answer review</h2><div class="grid grid-cols-4 sm:grid-cols-8 gap-2">' +
+        Object.keys(S.review.correct_answers || {}).sort(function (a, b) { return Number(a) - Number(b); }).map(function (q) {
+          var your = S.review.answers[q], correct = S.review.correct_answers[q];
+          return '<div class="rounded-xl p-2 text-center ' + (Number(your) === Number(correct) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '"><div class="text-[10px] font-bold">Q' + q + '</div><b>' + (your ? LETTERS[Number(your) - 1] : '—') + ' / ' + LETTERS[Number(correct) - 1] + '</b></div>';
+        }).join('') + '</div></div>';
+    } else if (!reviewAllowed) {
+      review = '<div class="' + card + ' p-4 text-sm text-slate-500">' + unavailableMsg + '</div>';
+    } else {
+      review = '<div class="' + card + ' p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+        '<div>' +
+          '<h2 class="font-extrabold text-slate-900 text-sm">Detailed Answer Review</h2>' +
+          '<p class="text-xs text-slate-500 mt-0.5">Load the question-by-question answer key and compare it with your marked choices.</p>' +
+          (S.reviewError ? '<p class="text-xs font-semibold text-rose-600 mt-1">' + esc(S.reviewError) + '</p>' : '') +
+        '</div>' +
+        '<button type="button" ' + (S.reviewLoading ? 'disabled ' : '') + 'onclick="pdfxStudent.loadReview()" class="rounded-xl px-4 py-2.5 text-xs font-extrabold shrink-0 inline-flex items-center justify-center gap-2 ' + primary + ' disabled:opacity-60 disabled:cursor-not-allowed">' +
+          (S.reviewLoading ? 'Loading Answer Review…' : 'View Answer Review') +
+        '</button>' +
+      '</div>';
+    }
     return '<div class="max-w-3xl mx-auto space-y-5"><div class="' + card + ' p-7 text-center"><div class="text-4xl mb-2">✓</div><h1 class="text-2xl font-extrabold text-slate-900">Exam submitted</h1><p class="text-sm text-slate-500 mt-1">' + (r.auto_submitted ? 'Your time ended and the exam was submitted automatically.' : 'Your answers have been submitted successfully.') + '</p><div class="text-4xl font-extrabold text-[#2F5A40] mt-5">' + esc(r.score) + '</div><div class="text-xs text-slate-500">Score</div><div class="grid grid-cols-3 gap-3 mt-6"><div class="bg-emerald-50 rounded-xl p-3"><b class="text-xl text-emerald-700">' + (r.correct_count || 0) + '</b><div class="text-xs text-slate-500">Correct</div></div><div class="bg-rose-50 rounded-xl p-3"><b class="text-xl text-rose-700">' + (r.wrong_count || 0) + '</b><div class="text-xs text-slate-500">Wrong</div></div><div class="bg-slate-100 rounded-xl p-3"><b class="text-xl text-slate-700">' + (r.skipped_count || 0) + '</b><div class="text-xs text-slate-500">Skipped</div></div></div><div class="text-sm font-bold mt-4">' + esc(r.percentage) + '%</div></div>' + review + '<button type="button" onclick="pdfxStudent.back()" class="rounded-xl px-5 py-3 font-bold text-sm ' + primary + '">Back to exams</button></div>';
   }
 
@@ -1724,10 +1788,12 @@
   }
 
   function back() {
+    if (S.busy) return;
     flushQueue();
     stopTimer();
     cleanupPdfViewer();
-    S.attempt = null; S.exam = null; S.result = null; S.review = null; S.pdf = null; S.pdfUrl = ''; S.mobileOmrOpen = false;
+    S.attempt = null; S.exam = null; S.result = null; S.review = null; S.reviewLoading = false; S.reviewError = ''; S.autoSubmitting = false;
+    S.pdf = null; S.pdfUrl = ''; S.mobileOmrOpen = false;
     S.dirtyAnswers = {}; S.dirtyFlagged = {}; S.pendingTabDelta = 0; S.submitFailed = false;
     var st = getState();
     if (st) st.activeRoute = 'available-exams';
@@ -1744,7 +1810,7 @@
         if (st) st.studentExamTypeFilter = 'PDF';
       }
       if (S.result) {
-        S.attempt = null; S.result = null; S.review = null; S.exam = null; S.mobileOmrOpen = false;
+        S.attempt = null; S.result = null; S.review = null; S.reviewLoading = false; S.reviewError = ''; S.exam = null; S.mobileOmrOpen = false;
       }
       if (targetRoute === 'available-exams' && !S.loading) {
         if (!S.loaded) {
@@ -1768,7 +1834,7 @@
 
   /* Keyboard shortcuts during active exam on PC */
   document.addEventListener('keydown', function (ev) {
-    if (!S.attempt || S.result || !S.exam || !isStudent()) return;
+    if (!S.attempt || S.result || !S.exam || !isStudent() || S.busy) return;
     var tag = ev.target && ev.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') { ev.preventDefault(); goQ(S.currentQ + 1); return; }
@@ -1827,6 +1893,9 @@
     S.exam = null;
     S.result = null;
     S.review = null;
+    S.reviewLoading = false;
+    S.reviewError = '';
+    S.autoSubmitting = false;
     S.message = '';
     S.dirtyAnswers = {};
     S.dirtyFlagged = {};
@@ -1840,6 +1909,7 @@
     changePage: changePage, setZoom: setZoom, setFilter: setFilter,
     toggleMobileOmr: toggleMobileOmr, toggleAutoNext: toggleAutoNext,
     jumpUnanswered: jumpUnanswered, submit: submit, retrySubmit: function () { performSubmit(false); },
+    loadReview: loadReview,
     retryPdf: function () {
       if (pdfLoadInFlight && pdfLoadInFlight.seq === S.renderSeq) return;
       S.pdfError = '';
