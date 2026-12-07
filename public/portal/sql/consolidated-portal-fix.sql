@@ -544,7 +544,8 @@ BEGIN
     'settings', COALESCE(v_settings, '{}'::jsonb),
     'exam_years', v_exam_years,
     'papers', v_papers,
-    'results', v_results
+    'results', v_results,
+    'server_now', now()
   );
 END;
 $$;
@@ -609,6 +610,7 @@ BEGIN
   RETURN jsonb_build_object(
     'attempt_id', v_attempt.id,
     'started_at', v_attempt.started_at,
+    'server_now', now(),
     'duration', v_paper.duration,
     'answers', COALESCE(v_attempt.answers, '{}'::jsonb),
     'flagged', COALESCE(v_attempt.flagged, '{}'::jsonb),
@@ -855,6 +857,7 @@ BEGIN
   RETURN jsonb_build_object(
     'attempt_id', v_attempt.id,
     'started_at', v_attempt.started_at,
+    'server_now', now(),
     'submitted_at', v_attempt.submitted_at,
     'answers', v_attempt.answers,
     'flagged', v_attempt.flagged,
@@ -961,6 +964,123 @@ $$;
 REVOKE ALL ON FUNCTION public.pdfx_save_answers_batch(uuid, jsonb, jsonb, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.pdfx_save_answers_batch(uuid, jsonb, jsonb, integer) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.pdfx_submit_exam(
+  p_attempt uuid,
+  p_auto boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_attempt public.pdf_attempts%rowtype;
+  v_exam public.pdf_exams%rowtype;
+  v_correct integer := 0;
+  v_wrong integer := 0;
+  v_skipped integer := 0;
+  v_score numeric(8,2) := 0;
+  v_total integer := 0;
+  v_elapsed integer;
+  v_auto boolean;
+  v_pct numeric(5,2);
+  v_submitted_at timestamptz := now();
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  SELECT * INTO v_attempt
+  FROM public.pdf_attempts
+  WHERE id = p_attempt AND student_id = auth.uid()
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Attempt not found.';
+  END IF;
+
+  IF v_attempt.submitted_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'already_submitted', true,
+      'score', v_attempt.score,
+      'correct_count', v_attempt.correct_count,
+      'wrong_count', v_attempt.wrong_count,
+      'skipped_count', v_attempt.skipped_count,
+      'percentage', v_attempt.percentage,
+      'time_taken_sec', v_attempt.time_taken_sec,
+      'auto_submitted', v_attempt.auto_submitted,
+      'submitted_at', v_attempt.submitted_at
+    );
+  END IF;
+
+  SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
+  v_elapsed := GREATEST(0, floor(extract(epoch FROM (v_submitted_at - v_attempt.started_at)))::integer);
+  v_auto := v_submitted_at >= v_attempt.started_at + make_interval(mins => v_exam.duration_min);
+
+  IF NOT v_auto
+     AND (SELECT count(*) FROM jsonb_object_keys(coalesce(v_attempt.answers, '{}'::jsonb))) < v_exam.question_count THEN
+    RAISE EXCEPTION 'Please answer every question before submitting.';
+  END IF;
+
+  -- Single set-based join & aggregation across all questions
+  SELECT
+    count(*) FILTER (WHERE choice IS NULL)::integer,
+    count(*) FILTER (WHERE choice IS NOT NULL AND key_correct IS NOT NULL AND choice = key_correct)::integer,
+    count(*) FILTER (WHERE choice IS NOT NULL AND (key_correct IS NULL OR choice <> key_correct))::integer,
+    coalesce(sum(
+      CASE
+        WHEN choice IS NULL THEN 0
+        WHEN key_correct IS NOT NULL AND choice = key_correct THEN v_exam.marks_per_question
+        ELSE -v_exam.negative_marks
+      END
+    ), 0)::numeric(8,2)
+  INTO v_skipped, v_correct, v_wrong, v_score
+  FROM (
+    SELECT
+      gs.q_no,
+      CASE
+        WHEN nullif(v_attempt.answers ->> gs.q_no::text, '') ~ '^[0-9]+$'
+        THEN (v_attempt.answers ->> gs.q_no::text)::integer
+        ELSE NULL
+      END AS choice,
+      k.correct AS key_correct
+    FROM generate_series(1, GREATEST(0, coalesce(v_exam.question_count, 0))) AS gs(q_no)
+    LEFT JOIN public.pdf_exam_keys k
+      ON k.exam_id = v_exam.id AND k.q_no = gs.q_no
+  ) graded;
+
+  v_total := v_exam.question_count;
+  v_score := GREATEST(0, v_score);
+  v_pct := round((v_correct::numeric / nullif(v_total, 0)) * 100, 2);
+
+  UPDATE public.pdf_attempts
+  SET
+    submitted_at = v_submitted_at,
+    score = v_score,
+    correct_count = v_correct,
+    wrong_count = v_wrong,
+    skipped_count = v_skipped,
+    percentage = v_pct,
+    time_taken_sec = least(v_elapsed, v_exam.duration_min * 60),
+    auto_submitted = v_auto
+  WHERE id = p_attempt;
+
+  RETURN jsonb_build_object(
+    'already_submitted', false,
+    'score', v_score,
+    'correct_count', v_correct,
+    'wrong_count', v_wrong,
+    'skipped_count', v_skipped,
+    'percentage', v_pct,
+    'time_taken_sec', least(v_elapsed, v_exam.duration_min * 60),
+    'auto_submitted', v_auto,
+    'submitted_at', v_submitted_at
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.pdfx_submit_exam(uuid, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pdfx_submit_exam(uuid, boolean) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.pdfx_submit_exam_safe(
   p_attempt uuid,
   p_auto boolean DEFAULT false,
@@ -976,10 +1096,6 @@ AS $$
 DECLARE
   v_attempt public.pdf_attempts%rowtype;
   v_exam public.pdf_exams%rowtype;
-  v_key text;
-  v_val text;
-  v_q integer;
-  v_choice integer;
   v_answers jsonb;
   v_flagged jsonb;
   v_tabs integer := GREATEST(0, LEAST(COALESCE(p_tab_delta, 0), 20));
@@ -1013,27 +1129,35 @@ BEGIN
 
     IF now() <= v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
       IF p_answers IS NOT NULL AND jsonb_typeof(p_answers) = 'object' THEN
-        FOR v_key, v_val IN SELECT key, value FROM jsonb_each_text(p_answers) LOOP
-          IF v_key ~ '^[0-9]+$' AND v_val ~ '^[0-9]+$' THEN
-            v_q := v_key::integer;
-            v_choice := v_val::integer;
-            IF v_q >= 1 AND v_q <= v_exam.question_count AND v_choice >= 1 AND v_choice <= v_exam.option_count THEN
-              v_answers := jsonb_set(v_answers, array[v_q::text], to_jsonb(v_choice), true);
-            END IF;
-          END IF;
-        END LOOP;
+        v_answers := v_answers || COALESCE((
+          SELECT jsonb_object_agg(kv.key::integer::text, to_jsonb(kv.value::integer))
+          FROM jsonb_each_text(p_answers) AS kv(key, value)
+          WHERE kv.key ~ '^[0-9]+$'
+            AND kv.value ~ '^[0-9]+$'
+            AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+            AND kv.value::integer BETWEEN 1 AND v_exam.option_count
+        ), '{}'::jsonb);
       END IF;
 
       IF p_flagged IS NOT NULL AND jsonb_typeof(p_flagged) = 'object' THEN
-        FOR v_key, v_val IN SELECT key, value FROM jsonb_each_text(p_flagged) LOOP
-          IF v_key ~ '^[0-9]+$' AND v_val IN ('true', 'false') THEN
-            v_q := v_key::integer;
-            IF v_q >= 1 AND v_q <= v_exam.question_count THEN
-              IF v_val = 'true' THEN v_flagged := v_flagged || jsonb_build_object(v_q::text, true);
-              ELSE v_flagged := v_flagged - v_q::text; END IF;
-            END IF;
-          END IF;
-        END LOOP;
+        WITH parsed_flags AS (
+          SELECT kv.key::integer::text AS qk, kv.value AS fv
+          FROM jsonb_each_text(p_flagged) AS kv(key, value)
+          WHERE kv.key ~ '^[0-9]+$'
+            AND kv.value IN ('true', 'false')
+            AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+        ),
+        to_add AS (
+          SELECT COALESCE(jsonb_object_agg(qk, true), '{}'::jsonb) AS obj
+          FROM parsed_flags WHERE fv = 'true'
+        ),
+        to_del AS (
+          SELECT COALESCE(array_agg(qk), ARRAY[]::text[]) AS keys
+          FROM parsed_flags WHERE fv = 'false'
+        )
+        SELECT (v_flagged - to_del.keys) || to_add.obj
+        INTO v_flagged
+        FROM to_add, to_del;
       END IF;
     END IF;
 
@@ -1147,6 +1271,9 @@ CREATE TRIGGER ranking_groups_touch_trg
 ALTER TABLE public.ranking_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ranking_group_exams ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS ranking_groups_student_read_published ON public.ranking_groups;
+DROP POLICY IF EXISTS ranking_group_exams_student_read_published ON public.ranking_group_exams;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -1158,33 +1285,11 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'ranking_groups' AND policyname = 'ranking_groups_student_read_published'
-  ) THEN
-    CREATE POLICY ranking_groups_student_read_published
-      ON public.ranking_groups FOR SELECT TO authenticated
-      USING (is_published = true AND public.pdfx_is_student());
-  END IF;
-
-  IF NOT EXISTS (
     SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'ranking_group_exams' AND policyname = 'ranking_group_exams_admin_all'
   ) THEN
     CREATE POLICY ranking_group_exams_admin_all
       ON public.ranking_group_exams FOR ALL TO authenticated
       USING (public.is_admin()) WITH CHECK (public.is_admin());
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'ranking_group_exams' AND policyname = 'ranking_group_exams_student_read_published'
-  ) THEN
-    CREATE POLICY ranking_group_exams_student_read_published
-      ON public.ranking_group_exams FOR SELECT TO authenticated
-      USING (
-        public.pdfx_is_student()
-        AND EXISTS (
-          SELECT 1 FROM public.ranking_groups rg
-          WHERE rg.id = ranking_group_exams.group_id AND rg.is_published = true
-        )
-      );
   END IF;
 END $$;
 
@@ -1225,14 +1330,12 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
 
+  IF NOT v_is_admin THEN
+    RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_group FROM public.ranking_groups WHERE id = p_group_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Ranking group not found'; END IF;
-
-  IF NOT v_is_admin THEN
-    IF NOT public.pdfx_is_student() THEN RAISE EXCEPTION 'Student or Admin access required'; END IF;
-    IF NOT v_group.is_published THEN RAISE EXCEPTION 'This ranking is currently closed'; END IF;
-    SELECT s.id INTO v_my_student_id FROM public.students s WHERE s.auth_id = v_uid LIMIT 1;
-  END IF;
 
   SELECT count(*), coalesce(sum(rge.weight), 0)
   INTO v_exam_count, v_total_weight

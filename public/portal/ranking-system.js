@@ -497,6 +497,7 @@
   }
 
   async function loadGroups(keepSelection, forceRefresh) {
+    if (!isAdmin()) return;
     R.loadingGroups = true;
     R.errorMsg = '';
     R.setupMissing = false;
@@ -507,7 +508,6 @@
         .from('ranking_groups')
         .select(GROUP_SELECT_COLS + ', ranking_group_exams(id,exam_type,exam_id,session_label,weight,position)')
         .order('created_at', { ascending: false });
-      if (!isAdmin()) q = q.eq('is_published', true);
 
       var res = await resilient(function () { return q; }, 2);
       if (res.error) {
@@ -525,7 +525,7 @@
       R.checkedGroupIds = (R.checkedGroupIds || []).filter(function (id) { return validSet.has(id); });
       if (R.checkedGroupIds.length < 2) R.multiActive = false;
 
-      if (R.multiActive && isAdmin()) {
+      if (R.multiActive) {
         await loadMultiGroupLeaderboard(forceRefresh);
       } else if (R.groups.length > 0) {
         var stillExists = keepSelection && R.groups.some(function (g) { return g.id === R.selectedGroupId; });
@@ -545,7 +545,7 @@
   }
 
   async function loadGroupLeaderboard(groupId, forceRefresh) {
-    if (!groupId) return;
+    if (!isAdmin() || !groupId) return;
     R.multiActive = false;
     R.selectedGroupId = groupId;
     var cacheKey = 'G:' + groupId + '|' + (R.filters.dateFrom || '') + '|' + (R.filters.dateTo || '');
@@ -1724,87 +1724,11 @@
     return '<div class="space-y-5">' + topBar + body + '</div>';
   }
 
-  function renderStudentPage() {
-    var snap = getActiveBoardSnapshot();
-    var grp = snap.group;
-    var my = snap.myEntry;
-    var visibleRows = applySearchFilter(snap.rows);
-
-    if (R.setupMissing) {
-      return '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">Rankings are not enabled yet. Check back soon.</div>';
-    }
-    if (R.errorMsg) {
-      return renderErrorBanner(R.errorMsg);
-    }
-    if (R.loadingGroups) {
-      return '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Loading published rankings…</div>';
-    }
-    if (!R.groups.length) {
-      return (
-        '<div class="space-y-5">' +
-          '<div><h1 class="text-2xl font-extrabold text-slate-900">' + (isSi() ? 'ශ්‍රේණිගත කිරීම් (Rankings)' : 'Published Rankings') + '</h1>' +
-          '<p class="text-sm text-slate-500 mt-0.5">Official exam leaderboards published by your instructor.</p></div>' +
-          '<div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500 text-sm">No rankings have been published yet.</div>' +
-        '</div>'
-      );
-    }
-
-    var myBanner = my
-      ? '<div class="rounded-2xl bg-gradient-to-r from-[#1F3D2B] to-[#2F5A40] text-white p-5 shadow-md flex flex-wrap items-center justify-between gap-4">' +
-          '<div>' +
-            '<div class="text-xs font-bold uppercase tracking-wider text-[#F1E2BE]">Your Official Standing</div>' +
-            '<div class="text-2xl sm:text-3xl font-extrabold mt-1">Your rank: ' + esc(my.rank) + ' / ' + esc(snap.totalParticipants) + '</div>' +
-            '<div class="text-xs text-[#E4EBDD] mt-1">' + esc(my.student_name) + (my.institute ? ' · ' + esc(my.institute) : '') + '</div>' +
-          '</div>' +
-          '<div class="flex items-center gap-4 bg-white/10 rounded-2xl px-5 py-3 backdrop-blur-xs">' +
-            '<div class="text-center"><div class="text-[10px] uppercase text-[#E4EBDD] font-bold">Marks</div><div class="text-xl font-extrabold text-[#F1E2BE]">' + esc(my.score) + (my.total_marks ? ' / ' + esc(my.total_marks) : '') + '</div></div>' +
-            '<div class="w-px h-8 bg-white/20"></div>' +
-            '<div class="text-center"><div class="text-[10px] uppercase text-[#E4EBDD] font-bold">Percentage</div><div class="text-xl font-extrabold text-white">' + esc(Number(my.percentage || 0).toFixed(1)) + '%</div></div>' +
-          '</div>' +
-        '</div>'
-      : '<div class="rounded-2xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs font-semibold text-slate-600">You have not recorded a completed attempt in this ranking group yet.</div>';
-
-    var groupSelector =
-      '<div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">' +
-        '<div class="flex-1 min-w-[220px]">' +
-          '<label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Published Ranking</label>' +
-          '<select onchange="rankingPortal.selectGroup(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-900 outline-none focus:border-[#1F3D2B]">' +
-            R.groups.map(function (g) {
-              return '<option value="' + esc(g.id) + '" ' + (g.id === R.selectedGroupId ? 'selected' : '') + '>' + esc(g.title) + '</option>';
-            }).join('') +
-          '</select>' +
-        '</div>' +
-        '<div class="flex flex-wrap gap-2">' +
-          '<button type="button" onclick="rankingPortal.exportPdf()" class="px-3.5 py-2 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs font-bold inline-flex items-center gap-1.5">' +
-            '<i data-lucide="file-down" class="w-4 h-4"></i> PDF' +
-          '</button>' +
-          '<button type="button" onclick="rankingPortal.exportPng()" class="px-3.5 py-2 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold inline-flex items-center gap-1.5">' +
-            '<i data-lucide="image-down" class="w-4 h-4"></i> Image (PNG)' +
-          '</button>' +
-        '</div>' +
-      '</div>';
-
-    return (
-      '<div class="space-y-5">' +
-        '<div>' +
-          '<h1 class="text-2xl font-extrabold text-slate-900">' + (isSi() ? 'ශ්‍රේණිගත කිරීම් (Rankings)' : 'Exam Rankings') + '</h1>' +
-          '<p class="text-sm text-slate-500 mt-0.5">' + (grp && grp.top_limit ? 'Showing Top ' + grp.top_limit + ' students · ' : '') + snap.totalParticipants + ' total participants.</p>' +
-        '</div>' +
-        groupSelector +
-        myBanner +
-        filtersBarHtml(snap.filters, visibleRows.length) +
-        (R.loadingBoard
-          ? '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Loading leaderboard…</div>'
-          : podiumHtml(visibleRows, snap.showMarks, snap.showInstitute) + leaderboardTableHtml(snap.rows, snap.showMarks, snap.showInstitute, snap.title, snap.totalParticipants)) +
-      '</div>'
-    );
-  }
-
   function renderHost() {
     var st = getState();
     var root = $('app');
-    if (!root || !st || !st.currentUser || st.activeRoute !== 'rankings') return;
-    var html = isAdmin() ? renderAdminPage() : renderStudentPage();
+    if (!root || !st || !st.currentUser || !isAdmin() || st.activeRoute !== 'rankings') return;
+    var html = renderAdminPage();
     if (typeof window.renderAppShell === 'function') {
       root.innerHTML = window.renderAppShell(html);
       if (window.lucide) window.lucide.createIcons();
@@ -1813,14 +1737,15 @@
   }
 
   /* -------------------------------------------------------------------
-     NON-INVASIVE ROUTER / NAVIGATION HOOKS
+     NON-INVASIVE ROUTER / NAVIGATION HOOKS (ADMIN ONLY)
      ------------------------------------------------------------------- */
   var oldGetNav = window.getNavItems;
   window.getNavItems = function () {
     var items = oldGetNav ? oldGetNav() : [];
+    if (!isAdmin()) return items;
     var label = isSi() ? 'ශ්‍රේණිගත කිරීම්' : 'Rankings';
     if (!items.some(function (x) { return x.id === 'rankings'; })) {
-      var targetIdx = isAdmin() ? items.findIndex(function (x) { return x.id === 'analytics'; }) : items.findIndex(function (x) { return x.id === 'performance'; });
+      var targetIdx = items.findIndex(function (x) { return x.id === 'analytics'; });
       var item = { id: 'rankings', label: label, icon: 'trophy' };
       if (targetIdx >= 0) items.splice(targetIdx + 1, 0, item);
       else items.push(item);
@@ -1833,12 +1758,15 @@
     if (route === 'rankings') {
       var st = getState();
       if (!st || !st.currentUser) return oldNavigate ? oldNavigate.apply(this, arguments) : undefined;
+      if (!isAdmin()) {
+        return oldNavigate ? oldNavigate.call(this, 'dashboard') : undefined;
+      }
       st.activeRoute = 'rankings';
       st.editingPaperId = null;
       st.viewingResultId = null;
       st.mobileSidebarOpen = false;
       st.profileMenuOpen = false;
-      if (isAdmin()) loadPdfExamsCatalog();
+      loadPdfExamsCatalog();
       loadGroups(true, false);
       return;
     }
@@ -1849,6 +1777,10 @@
   window.render = function () {
     var st = getState();
     if (st && st.currentUser && st.activeRoute === 'rankings') {
+      if (!isAdmin()) {
+        st.activeRoute = 'dashboard';
+        return oldRender ? oldRender.apply(this, arguments) : undefined;
+      }
       renderHost();
       return;
     }
@@ -1856,8 +1788,9 @@
   };
 
   function reloadActiveBoard(force) {
+    if (!isAdmin()) return;
     if (R.tab === 'groups') {
-      if (R.multiActive && isAdmin()) loadMultiGroupLeaderboard(force);
+      if (R.multiActive) loadMultiGroupLeaderboard(force);
       else if (R.selectedGroupId) loadGroupLeaderboard(R.selectedGroupId, force);
       else renderHost();
     } else if (R.tab === 'single') {
@@ -1869,6 +1802,7 @@
 
   window.rankingPortal = {
     setTab: function (tab) {
+      if (!isAdmin()) return;
       R.tab = tab;
       R.page = 1;
       if (tab === 'single') loadSingleExamLeaderboard(false);
@@ -1876,19 +1810,22 @@
       else renderHost();
     },
     reload: function () {
+      if (!isAdmin()) return;
       clearBoardCache();
       R.studentDirCache = null;
-      if (isAdmin()) loadPdfExamsCatalog();
+      loadPdfExamsCatalog();
       loadGroups(true, true);
     },
     refreshBoard: function () {
+      if (!isAdmin()) return;
       clearBoardCache();
       R.studentDirCache = null;
-      if (isAdmin()) loadPdfExamsCatalog();
+      loadPdfExamsCatalog();
       reloadActiveBoard(true);
     },
-    selectGroup: function (gid) { loadGroupLeaderboard(gid, false); },
+    selectGroup: function (gid) { if (isAdmin()) loadGroupLeaderboard(gid, false); },
     toggleCheckGroup: function (gid) {
+      if (!isAdmin()) return;
       var idx = R.checkedGroupIds.indexOf(gid);
       if (idx >= 0) R.checkedGroupIds.splice(idx, 1);
       else R.checkedGroupIds.push(gid);
@@ -1896,45 +1833,52 @@
       renderHost();
     },
     clearCheckedGroups: function () {
+      if (!isAdmin()) return;
       R.checkedGroupIds = [];
       R.multiActive = false;
       renderHost();
     },
-    activateMultiGroup: function () { loadMultiGroupLeaderboard(false); },
+    activateMultiGroup: function () { if (isAdmin()) loadMultiGroupLeaderboard(false); },
     exitMultiGroup: function () {
+      if (!isAdmin()) return;
       R.multiActive = false;
       R.page = 1;
       if (R.selectedGroupId) loadGroupLeaderboard(R.selectedGroupId, false);
       else renderHost();
     },
     setMultiOption: function (kind, val) {
+      if (!isAdmin()) return;
       if (kind === 'mode') R.multiCombineMode = val;
       else if (kind === 'rule') R.multiAttemptRule = val;
       else R.multiTieBreaker = !!val;
       loadMultiGroupLeaderboard(false);
     },
-    openGroupModal: openGroupModal,
-    closeModal: closeGroupModal,
-    toggleExam: toggleExamInModal,
+    openGroupModal: function () { if (isAdmin()) openGroupModal.apply(null, arguments); },
+    closeModal: function () { if (isAdmin()) closeGroupModal(); },
+    toggleExam: function () { if (isAdmin()) toggleExamInModal.apply(null, arguments); },
     updateModalExam: function (idx, field, val) {
+      if (!isAdmin()) return;
       if (R.modalSelectedExams[idx]) R.modalSelectedExams[idx][field] = val;
     },
     refreshModalExams: function () {
+      if (!isAdmin()) return;
       var host = $('rk-selected-exams-list');
       if (host) host.innerHTML = selectedExamsRowsHtml();
     },
-    saveGroup: saveGroup,
-    togglePublish: function (gid, next) { patchGroupFlag(gid, { is_published: !!next }); },
-    toggleFlag: function (gid, key, next) { var p = {}; p[key] = !!next; patchGroupFlag(gid, p); },
-    setTopLimit: function (gid, val) { patchGroupFlag(gid, { top_limit: val ? Number(val) : null }); },
-    deleteGroup: deleteGroup,
-    selectSingleExam: function (k) { R.singleKey = k; loadSingleExamLeaderboard(false); },
+    saveGroup: function () { if (isAdmin()) saveGroup.apply(null, arguments); },
+    togglePublish: function (gid, next) { if (isAdmin()) patchGroupFlag(gid, { is_published: !!next }); },
+    toggleFlag: function (gid, key, next) { if (isAdmin()) { var p = {}; p[key] = !!next; patchGroupFlag(gid, p); } },
+    setTopLimit: function (gid, val) { if (isAdmin()) patchGroupFlag(gid, { top_limit: val ? Number(val) : null }); },
+    deleteGroup: function () { if (isAdmin()) deleteGroup.apply(null, arguments); },
+    selectSingleExam: function (k) { if (isAdmin()) { R.singleKey = k; loadSingleExamLeaderboard(false); } },
     setSingleOption: function (kind, val) {
+      if (!isAdmin()) return;
       if (kind === 'rule') R.singleAttemptRule = val;
       else R.singleTieBreaker = !!val;
       loadSingleExamLeaderboard(false);
     },
     toggleInstitute: function (inst) {
+      if (!isAdmin()) return;
       var arr = R.filters.institutes || [];
       var idx = arr.findIndex(function (x) { return String(x).toLowerCase() === String(inst).toLowerCase(); });
       if (idx >= 0) arr.splice(idx, 1);
@@ -1944,11 +1888,13 @@
       renderHost();
     },
     clearInstitutes: function () {
+      if (!isAdmin()) return;
       R.filters.institutes = [];
       R.page = 1;
       renderHost();
     },
     toggleBatch: function (batch) {
+      if (!isAdmin()) return;
       var arr = R.filters.batches || [];
       var idx = arr.findIndex(function (x) { return String(x).toLowerCase() === String(batch).toLowerCase(); });
       if (idx >= 0) arr.splice(idx, 1);
@@ -1958,11 +1904,13 @@
       renderHost();
     },
     clearBatches: function () {
+      if (!isAdmin()) return;
       R.filters.batches = [];
       R.page = 1;
       renderHost();
     },
     setFilter: function (key, val) {
+      if (!isAdmin()) return;
       R.filters[key] = val;
       R.page = 1;
       if (key === 'dateFrom' || key === 'dateTo') {
@@ -1972,6 +1920,7 @@
       }
     },
     resetFilters: function () {
+      if (!isAdmin()) return;
       var dateChanged = !!(R.filters.dateFrom || R.filters.dateTo);
       R.filters = { institutes: [], batches: [], district: '', dateFrom: '', dateTo: '', search: '' };
       R.page = 1;
@@ -1979,15 +1928,16 @@
       else renderHost();
     },
     setSearch: function (val) {
+      if (!isAdmin()) return;
       R.filters.search = val;
       R.page = 1;
       renderHost();
       var el = $('rk-search-inp');
       if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     },
-    setPage: function (p) { R.page = Math.max(1, p); renderHost(); },
-    exportPdf: function () { exportCurrent('pdf'); },
-    exportPng: function () { exportCurrent('png'); },
-    exportCsv: function () { exportCurrent('csv'); }
+    setPage: function (p) { if (isAdmin()) { R.page = Math.max(1, p); renderHost(); } },
+    exportPdf: function () { if (isAdmin()) exportCurrent('pdf'); },
+    exportPng: function () { if (isAdmin()) exportCurrent('png'); },
+    exportCsv: function () { if (isAdmin()) exportCurrent('csv'); }
   };
 })();

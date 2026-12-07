@@ -6220,7 +6220,8 @@
                 const totalMarks = getPaperTotalMarks(paper);
                 const previousAttempt = myResults.find(r => r.paperId === paper.id);
                 const cp = loadMcqCheckpoint(paper.id);
-                const hasResume = !!(cp && cp.startedAt && ((Date.now() - cp.startedAt) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
+                const nowClockMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
+                const hasResume = !!(cp && cp.startedAt && ((nowClockMs - cp.startedAt) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
                 const targetBatches = getPaperTargetBatches(paper);
 
                 return `
@@ -6315,6 +6316,7 @@
           paperId: ex.paperId,
           attemptId: ex.attemptId || null,
           startedAt: ex.startedAt,
+          clockSynced: true,
           submissionNonce: ex.submissionNonce,
           currentIndex: ex.currentIndex,
           answers: ex.answers,
@@ -6356,16 +6358,28 @@
           showToast("This exam paper has no questions configured yet.", "error");
           return;
         }
+        if (!(serverAttempt && serverAttempt.server_now) && typeof window.__classproEnsureServerClock === 'function') {
+          await window.__classproEnsureServerClock();
+        }
+        const serverNowMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
         const cp = loadMcqCheckpoint(paper.id);
-        const startedAt = serverAttempt && serverAttempt.started_at
-          ? new Date(serverAttempt.started_at).getTime()
-          : (cp && cp.startedAt ? cp.startedAt : Date.now());
+        let startedAt;
+        if (serverAttempt && serverAttempt.started_at) {
+          startedAt = new Date(serverAttempt.started_at).getTime();
+        } else if (cp && cp.startedAt) {
+          const offsetFromLocal = serverNowMs - Date.now();
+          startedAt = (!cp.clockSynced && Math.abs(offsetFromLocal) > 60000)
+            ? (cp.startedAt + offsetFromLocal)
+            : cp.startedAt;
+        } else {
+          startedAt = serverNowMs;
+        }
         const limitSec = Number(paper.duration || 60) * 60;
         const serverAnswers = (serverAttempt && serverAttempt.answers) || {};
         const serverFlagged = (serverAttempt && serverAttempt.flagged) || {};
         const mergedAnswers = Object.assign({}, serverAnswers, (cp && cp.answers) || {});
         const mergedFlagged = Object.assign({}, serverFlagged, (cp && cp.flagged) || {});
-        const timeLeftSec = Math.max(0, limitSec - Math.floor((Date.now() - startedAt) / 1000));
+        const timeLeftSec = Math.max(0, limitSec - Math.floor((serverNowMs - startedAt) / 1000));
 
         state.activeExam = {
           paperId: paper.id,
@@ -6398,17 +6412,22 @@
     function startMcqCountdownTimer(paper) {
       if (examTimerInterval) clearInterval(examTimerInterval);
       const limitSec = Number(paper.duration || 60) * 60;
+      let lastUrgent = null;
       const tick = () => {
         if (!state.activeExam) {
           clearInterval(examTimerInterval);
           return;
         }
-        state.activeExam.timeLeftSec = Math.max(0, limitSec - Math.floor((Date.now() - state.activeExam.startedAt) / 1000));
+        const nowMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
+        state.activeExam.timeLeftSec = Math.max(0, limitSec - Math.floor((nowMs - state.activeExam.startedAt) / 1000));
         const timerEl = document.getElementById('exam-timer-display');
         if (timerEl) {
           timerEl.textContent = formatSeconds(state.activeExam.timeLeftSec);
-          if (state.activeExam.timeLeftSec <= 60) {
-            timerEl.classList.add('text-rose-400', 'animate-pulse');
+          const isUrgent = state.activeExam.timeLeftSec <= 60;
+          if (isUrgent !== lastUrgent) {
+            lastUrgent = isUrgent;
+            timerEl.classList.toggle('text-rose-400', isUrgent);
+            timerEl.classList.toggle('animate-pulse', isUrgent);
           }
         }
         if (state.activeExam.timeLeftSec <= 0) {
@@ -7115,6 +7134,46 @@
   });
   window.__classproSb = sb; // used by the Exam Year module (RLS still protects every call)
 
+  var serverClockOffsetMs = 0;
+  var hasAuthoritativeServerClock = false;
+  function syncServerClock(serverIso, tBefore, tAfter) {
+    if (!serverIso) return false;
+    var serverMs = new Date(serverIso).getTime();
+    if (!isFinite(serverMs)) return false;
+    var mid = (typeof tBefore === 'number' && typeof tAfter === 'number')
+      ? Math.round((tBefore + tAfter) / 2)
+      : Date.now();
+    serverClockOffsetMs = serverMs - mid;
+    hasAuthoritativeServerClock = true;
+    return true;
+  }
+  function getServerNow() {
+    return Date.now() + serverClockOffsetMs;
+  }
+  async function ensureServerClockSynced() {
+    if (hasAuthoritativeServerClock) return true;
+    try {
+      var t0 = Date.now();
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, 1500) : null;
+      var resp = await fetch(window.location.href, {
+        method: 'HEAD',
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (tid) clearTimeout(tid);
+      var dateHdr = resp && resp.headers && resp.headers.get ? resp.headers.get('date') : '';
+      var t1 = Date.now();
+      if (dateHdr) {
+        return syncServerClock(dateHdr, t0, t1);
+      }
+    } catch (_) {}
+    return false;
+  }
+  window.__classproSyncServerClock = syncServerClock;
+  window.__classproServerNow = getServerNow;
+  window.__classproEnsureServerClock = ensureServerClockSynced;
+
   function studentEmail(id) {
     return String(id).trim().replace(/\s+/g, '').toLowerCase() + '@students.classpro.app';
   }
@@ -7359,30 +7418,42 @@
   }
   window.__classproResilientCall = resilientCall;
 
-  async function loadStudentData(me) {
-    // Fast single-round-trip bootstrap RPC (falls back gracefully if SQL migration not yet run)
-    try {
-      var boot = await resilientCall(function () { return sb.rpc('get_student_bootstrap'); }, 2);
-      if (boot && !boot.error && boot.data) {
-        var b = boot.data;
-        var yrs = Array.isArray(b.exam_years) ? b.exam_years : [];
-        var settings = Object.assign({}, DEFAULT_SETTINGS, b.settings || {});
-        var papers = (Array.isArray(b.papers) ? b.papers : []).map(function (p) {
-          return {
-            id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
-            duration: p.duration, passMark: p.pass_mark, status: p.status,
-            targetBatches: p.target_batches || [], createdAt: (p.created_at || '').slice(0, 10),
-            questionCount: p.question_count != null ? Number(p.question_count) : null,
-            totalMarks: p.total_marks != null ? Number(p.total_marks) : null,
-            questions: []
-          };
-        });
-        var results = (Array.isArray(b.results) ? b.results : []).map(mapResult);
-        state.data = { settings: settings, users: [me], papers: papers, results: results, examYears: yrs };
-        return;
-      }
-    } catch (e) { /* fallback below */ }
+  function applyStudentBootstrap(b, user) {
+    var me = mapStudent(b.student);
+    me.avatarUrl = (user && user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)) || '';
+    var yrs = Array.isArray(b.exam_years) ? b.exam_years : [];
+    var settings = Object.assign({}, DEFAULT_SETTINGS, b.settings || {});
+    var papers = (Array.isArray(b.papers) ? b.papers : []).map(function (p) {
+      return {
+        id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
+        duration: p.duration, passMark: p.pass_mark, status: p.status,
+        targetBatches: p.target_batches || [], createdAt: (p.created_at || '').slice(0, 10),
+        questionCount: p.question_count != null ? Number(p.question_count) : null,
+        totalMarks: p.total_marks != null ? Number(p.total_marks) : null,
+        questions: []
+      };
+    });
+    var results = (Array.isArray(b.results) ? b.results : []).map(mapResult);
+    state.data = { settings: settings, users: [me], papers: papers, results: results, examYears: yrs };
+    return me;
+  }
 
+  async function tryStudentBootstrap(user) {
+    var t0 = Date.now();
+    var boot = await resilientCall(function () { return sb.rpc('get_student_bootstrap'); }, 2);
+    var t1 = Date.now();
+    if (boot && !boot.error && boot.data && boot.data.student) {
+      if (boot.data.server_now) syncServerClock(boot.data.server_now, t0, t1);
+      if (boot.data.student.status === 'Inactive') {
+        await sb.auth.signOut();
+        throw new Error('Your student account is currently inactive. Contact Admin.');
+      }
+      return applyStudentBootstrap(boot.data, user);
+    }
+    return { error: (boot && boot.error) || null };
+  }
+
+  async function loadStudentData(me) {
     // Selective fallback: NEVER eager-fetch all questions upfront
     var r = await Promise.all([
       sb.from('papers').select('id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at').eq('status', 'Published').order('created_at', { ascending: false }).order('id'),
@@ -7418,8 +7489,11 @@
   window.__classproStartMcqPaper = async function (paper) {
     if (!paper) return null;
     try {
+      var t0 = Date.now();
       var res = await resilientCall(function () { return sb.rpc('mcq_start_exam', { p_paper: paper.id }); }, 2);
+      var t1 = Date.now();
       if (res && !res.error && res.data && Array.isArray(res.data.questions)) {
+        if (res.data.server_now) syncServerClock(res.data.server_now, t0, t1);
         paper.questions = res.data.questions.map(function (q) {
           return { id: q.id, text: q.text, options: q.options, marks: q.marks, explanation: '' };
         });
@@ -7479,38 +7553,57 @@
      Session handling
      --------------------------------------------------------------- */
   var sessionLock = false;
+  async function loadFallbackStudentSession(user) {
+    var st = await resilientCall(function () {
+      return sb.from('students').select('id,auth_id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status').eq('auth_id', user.id).maybeSingle();
+    }, 2);
+    if (st && st.error && /column.*does not exist|schema cache/i.test(st.error.message || '')) {
+      st = await resilientCall(function () { return sb.from('students').select('*').eq('auth_id', user.id).maybeSingle(); }, 2);
+    }
+    if (st.error || !st.data) {
+      await sb.auth.signOut();
+      throw new Error('This account has no access to the portal. Please contact the Admin.');
+    }
+    if (st.data.status === 'Inactive') {
+      await sb.auth.signOut();
+      throw new Error('Your student account is currently inactive. Contact Admin.');
+    }
+    var me = mapStudent(st.data);
+    me.avatarUrl = (user && user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)) || '';
+    await loadStudentData(me);
+    return me;
+  }
+
   async function enterSession(user) {
     if (sessionLock) return;
     sessionLock = true;
     try {
-      var adm = await resilientCall(function () { return sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle(); }, 2);
-      if (adm.error) throw adm.error;
-      if (adm.data) {
-        await loadAdminData();
-        var adminName = (state.data && state.data.settings && state.data.settings.landing && state.data.settings.landing.teacherName) || (state.data && state.data.settings && state.data.settings.instituteName) || 'Administrator';
-        state.currentUser = {
-          id: 'ADMIN', name: adminName, email: user.email, role: 'admin',
-          department: 'Lecturer & Exam Administrator', status: 'Active'
-        };
+      var isStudentAccount = !!(user && user.email && /@students\.classpro\.app$/i.test(user.email));
+      if (isStudentAccount) {
+        var bootRes = await tryStudentBootstrap(user);
+        if (bootRes && bootRes.role === 'student') {
+          state.currentUser = bootRes;
+        } else {
+          state.currentUser = await loadFallbackStudentSession(user);
+        }
       } else {
-        var st = await resilientCall(function () {
-          return sb.from('students').select('id,auth_id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status').eq('auth_id', user.id).maybeSingle();
-        }, 2);
-        if (st && st.error && /column.*does not exist|schema cache/i.test(st.error.message || '')) {
-          st = await resilientCall(function () { return sb.from('students').select('*').eq('auth_id', user.id).maybeSingle(); }, 2);
+        var adm = await resilientCall(function () { return sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle(); }, 2);
+        if (adm.error) throw adm.error;
+        if (adm.data) {
+          await loadAdminData();
+          var adminName = (state.data && state.data.settings && state.data.settings.landing && state.data.settings.landing.teacherName) || (state.data && state.data.settings && state.data.settings.instituteName) || 'Administrator';
+          state.currentUser = {
+            id: 'ADMIN', name: adminName, email: user.email, role: 'admin',
+            department: 'Lecturer & Exam Administrator', status: 'Active'
+          };
+        } else {
+          var nonEmailBoot = await tryStudentBootstrap(user);
+          if (nonEmailBoot && nonEmailBoot.role === 'student') {
+            state.currentUser = nonEmailBoot;
+          } else {
+            state.currentUser = await loadFallbackStudentSession(user);
+          }
         }
-        if (st.error || !st.data) {
-          await sb.auth.signOut();
-          throw new Error('This account has no access to the portal. Please contact the Admin.');
-        }
-        if (st.data.status === 'Inactive') {
-          await sb.auth.signOut();
-          throw new Error('Your student account is currently inactive. Contact Admin.');
-        }
-        var me = mapStudent(st.data);
-        me.avatarUrl = (user && user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)) || '';
-        await loadStudentData(me);
-        state.currentUser = me;
       }
       var urlSection = '';
       try { urlSection = new URLSearchParams(window.location.search).get('section') || ''; } catch (e) {}
@@ -7527,10 +7620,11 @@
       render();
       if (state.currentUser && state.currentUser.role === 'student') {
         try {
+          var nowClockMs = getServerNow();
           var resumePaper = (state.data.papers || []).find(function (p) {
             if (!canStudentAccessPaper(state.currentUser, p)) return false;
             var cp = loadMcqCheckpoint(p.id);
-            return cp && cp.startedAt && ((Date.now() - cp.startedAt) < (Number(p.duration || 60) * 60000) || cp.submitFailed);
+            return cp && cp.startedAt && ((nowClockMs - cp.startedAt) < (Number(p.duration || 60) * 60000) || cp.submitFailed);
           });
           if (resumePaper) {
             showToast('Restoring your in-progress examination...', 'info');
@@ -7550,54 +7644,40 @@
     var raw = document.getElementById('student-id').value.trim();
     var rawPassword = document.getElementById('login-password').value;
     var trimmedPw = rawPassword.trim();
-    var password = /^\s*\d{8}\s*$/.test(rawPassword) ? trimmedPw : rawPassword;
     var isEmail = raw.indexOf('@') !== -1;
     var email = isEmail ? raw.toLowerCase() : studentEmail(raw);
+    var normIso = !isEmail ? normalizeBirthdayValue(trimmedPw) : '';
+    var normCompact = normIso ? normIso.replace(/-/g, '') : '';
+    var password = (!isEmail && normCompact && normCompact.length >= 6) ? normCompact : (/^\s*\d{8}\s*$/.test(rawPassword) ? trimmedPw : rawPassword);
     var loginBtn = document.getElementById('login-submit-btn');
     loggingIn = true;
     if (loginBtn) { loginBtn.disabled = true; var sp = loginBtn.querySelector('span'); if (sp) sp.textContent = 'Signing in\u2026'; }
     try {
-      var res = await resilientCall(function () {
-        return sb.auth.signInWithPassword({ email: email, password: password });
-      }, 3);
+      // Send a single Auth request (never retry 429 or wrong passwords in a loop)
+      var res = await sb.auth.signInWithPassword({ email: email, password: password });
       var usedLegacyHyphenated = false;
-      var normIso = !isEmail ? normalizeBirthdayValue(trimmedPw) : '';
-      var normCompact = normIso ? normIso.replace(/-/g, '') : '';
 
-      if (res.error && !isEmail && !/429|rate limit|too many/i.test(String(res.error.message || '')) && !isTransientError(res.error)) {
-        var fallbacks = [];
-        if (normCompact && normCompact.length >= 6 && normCompact !== password && fallbacks.indexOf(normCompact) === -1) {
-          fallbacks.push(normCompact);
-        }
-        if (normIso && normIso.length >= 6 && normIso !== password && fallbacks.indexOf(normIso) === -1) {
-          fallbacks.push(normIso);
-        }
-        if (trimmedPw.length >= 6 && trimmedPw !== password && fallbacks.indexOf(trimmedPw) === -1) {
-          fallbacks.push(trimmedPw);
-        }
-        for (var fi = 0; fi < fallbacks.length; fi++) {
-          var cand = fallbacks[fi];
-          var retryRes = await resilientCall(function () {
-            return sb.auth.signInWithPassword({ email: email, password: cand });
-          }, 2);
-          if (!retryRes.error && retryRes.data && retryRes.data.user) {
-            res = retryRes;
-            if (cand === normIso && normCompact && normCompact !== normIso) {
-              usedLegacyHyphenated = true;
-            }
-            break;
-          }
-          if (retryRes.error && /429|rate limit|too many/i.test(String(retryRes.error.message || ''))) {
-            res = retryRes;
-            break;
-          }
+      // Only allow 1 legacy hyphenated birthday fallback if standard YYYYMMDD returned invalid credentials
+      var errMsg = res && res.error ? String(res.error.message || '') : '';
+      var isRateLimited = !!(res && res.error && (res.error.status === 429 || /429|rate limit|too many/i.test(errMsg)));
+      var isInvalidCreds = !!(res && res.error && !isRateLimited && /invalid.*credentials|invalid.*grant/i.test(errMsg));
+
+      if (isInvalidCreds && !isEmail && normIso && normIso.length >= 6 && normIso !== password) {
+        var legacyRes = await sb.auth.signInWithPassword({ email: email, password: normIso });
+        if (!legacyRes.error && legacyRes.data && legacyRes.data.user) {
+          res = legacyRes;
+          usedLegacyHyphenated = true;
+        } else if (legacyRes.error && (legacyRes.error.status === 429 || /429|rate limit|too many/i.test(String(legacyRes.error.message || '')))) {
+          res = legacyRes;
         }
       }
 
       if (res.error) {
         var msg = String(res.error.message || '');
-        if (/429|rate limit|too many/i.test(msg)) {
+        if (res.error.status === 429 || /429|rate limit|too many/i.test(msg)) {
           showToast('Server is busy with many simultaneous logins. Please wait 5 seconds and press Sign In again.', 'error');
+        } else if (isTransientError(res.error)) {
+          showToast('Network connection issue. Please check your internet and try again.', 'error');
         } else {
           showToast(isEmail ? 'Invalid email or password.' : 'Invalid Student ID or password. Please check your assigned credentials.', 'error');
         }
@@ -9845,13 +9925,13 @@
 })();
 </script>
 <script src="/portal/pdf-exam-admin.js?v=20261207k"></script>
-<script src="/portal/pdf-exam-student.js?v=20261206b"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207l"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
 <script src="/portal/pdf-mcq-extractor.js?v=20261207f"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
 <script src="/portal/ranking-export.js?v=20261205d"></script>
-<script src="/portal/ranking-system.js?v=20261205d"></script>
+<script src="/portal/ranking-system.js?v=20261207l"></script>
 </body>
 </html>

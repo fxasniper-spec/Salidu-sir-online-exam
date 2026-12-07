@@ -161,6 +161,9 @@ CREATE TRIGGER ranking_groups_touch_trg
 ALTER TABLE public.ranking_groups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ranking_group_exams ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS ranking_groups_student_read_published ON public.ranking_groups;
+DROP POLICY IF EXISTS ranking_group_exams_student_read_published ON public.ranking_group_exams;
+
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -176,16 +179,6 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
-    WHERE schemaname = 'public' AND tablename = 'ranking_groups' AND policyname = 'ranking_groups_student_read_published'
-  ) THEN
-    CREATE POLICY ranking_groups_student_read_published
-      ON public.ranking_groups FOR SELECT
-      TO authenticated
-      USING (is_published = true AND public.pdfx_is_student());
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'ranking_group_exams' AND policyname = 'ranking_group_exams_admin_all'
   ) THEN
     CREATE POLICY ranking_group_exams_admin_all
@@ -193,23 +186,6 @@ BEGIN
       TO authenticated
       USING (public.is_admin())
       WITH CHECK (public.is_admin());
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies
-    WHERE schemaname = 'public' AND tablename = 'ranking_group_exams' AND policyname = 'ranking_group_exams_student_read_published'
-  ) THEN
-    CREATE POLICY ranking_group_exams_student_read_published
-      ON public.ranking_group_exams FOR SELECT
-      TO authenticated
-      USING (
-        public.pdfx_is_student()
-        AND EXISTS (
-          SELECT 1 FROM public.ranking_groups rg
-          WHERE rg.id = ranking_group_exams.group_id
-            AND rg.is_published = true
-        )
-      );
   END IF;
 END $$;
 
@@ -262,25 +238,16 @@ BEGIN
     RAISE EXCEPTION 'Authentication required';
   END IF;
 
+  IF NOT v_is_admin THEN
+    RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_group
   FROM public.ranking_groups
   WHERE id = p_group_id;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Ranking group not found';
-  END IF;
-
-  IF NOT v_is_admin THEN
-    IF NOT public.pdfx_is_student() THEN
-      RAISE EXCEPTION 'Student or Admin access required';
-    END IF;
-    IF NOT v_group.is_published THEN
-      RAISE EXCEPTION 'This ranking is currently closed';
-    END IF;
-    SELECT s.id INTO v_my_student_id
-    FROM public.students s
-    WHERE s.auth_id = v_uid
-    LIMIT 1;
   END IF;
 
   SELECT

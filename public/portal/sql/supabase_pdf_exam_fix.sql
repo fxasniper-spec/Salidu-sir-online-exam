@@ -187,6 +187,7 @@ BEGIN
   RETURN jsonb_build_object(
     'attempt_id', v_attempt.id,
     'started_at', v_attempt.started_at,
+    'server_now', now(),
     'submitted_at', v_attempt.submitted_at,
     'answers', v_attempt.answers,
     'flagged', v_attempt.flagged,
@@ -439,12 +440,10 @@ DECLARE
   v_skipped integer := 0;
   v_score numeric(8,2) := 0;
   v_total integer := 0;
-  v_q integer;
-  v_choice integer;
-  v_key integer;
   v_elapsed integer;
   v_auto boolean;
   v_pct numeric(5,2);
+  v_submitted_at timestamptz := now();
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required.';
@@ -473,27 +472,40 @@ BEGIN
   END IF;
 
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
-  v_elapsed := GREATEST(0, floor(extract(epoch FROM (now() - v_attempt.started_at)))::integer);
-  v_auto := now() >= v_attempt.started_at + make_interval(mins => v_exam.duration_min);
+  v_elapsed := GREATEST(0, floor(extract(epoch FROM (v_submitted_at - v_attempt.started_at)))::integer);
+  v_auto := v_submitted_at >= v_attempt.started_at + make_interval(mins => v_exam.duration_min);
 
   IF NOT v_auto
      AND (SELECT count(*) FROM jsonb_object_keys(coalesce(v_attempt.answers, '{}'::jsonb))) < v_exam.question_count THEN
     RAISE EXCEPTION 'Please answer every question before submitting.';
   END IF;
 
-  FOR v_q IN 1..v_exam.question_count LOOP
-    v_choice := nullif(v_attempt.answers ->> v_q::text, '')::integer;
-    SELECT correct INTO v_key FROM public.pdf_exam_keys WHERE exam_id = v_exam.id AND q_no = v_q;
-    IF v_choice IS NULL THEN
-      v_skipped := v_skipped + 1;
-    ELSIF v_choice = v_key THEN
-      v_correct := v_correct + 1;
-      v_score := v_score + v_exam.marks_per_question;
-    ELSE
-      v_wrong := v_wrong + 1;
-      v_score := v_score - v_exam.negative_marks;
-    END IF;
-  END LOOP;
+  -- Single set-based join & aggregation across all questions instead of N per-question queries
+  SELECT
+    count(*) FILTER (WHERE choice IS NULL)::integer,
+    count(*) FILTER (WHERE choice IS NOT NULL AND key_correct IS NOT NULL AND choice = key_correct)::integer,
+    count(*) FILTER (WHERE choice IS NOT NULL AND (key_correct IS NULL OR choice <> key_correct))::integer,
+    coalesce(sum(
+      CASE
+        WHEN choice IS NULL THEN 0
+        WHEN key_correct IS NOT NULL AND choice = key_correct THEN v_exam.marks_per_question
+        ELSE -v_exam.negative_marks
+      END
+    ), 0)::numeric(8,2)
+  INTO v_skipped, v_correct, v_wrong, v_score
+  FROM (
+    SELECT
+      gs.q_no,
+      CASE
+        WHEN nullif(v_attempt.answers ->> gs.q_no::text, '') ~ '^[0-9]+$'
+        THEN (v_attempt.answers ->> gs.q_no::text)::integer
+        ELSE NULL
+      END AS choice,
+      k.correct AS key_correct
+    FROM generate_series(1, GREATEST(0, coalesce(v_exam.question_count, 0))) AS gs(q_no)
+    LEFT JOIN public.pdf_exam_keys k
+      ON k.exam_id = v_exam.id AND k.q_no = gs.q_no
+  ) graded;
 
   v_total := v_exam.question_count;
   v_score := GREATEST(0, v_score);
@@ -501,7 +513,7 @@ BEGIN
 
   UPDATE public.pdf_attempts
   SET
-    submitted_at = now(),
+    submitted_at = v_submitted_at,
     score = v_score,
     correct_count = v_correct,
     wrong_count = v_wrong,
@@ -520,7 +532,7 @@ BEGIN
     'percentage', v_pct,
     'time_taken_sec', least(v_elapsed, v_exam.duration_min * 60),
     'auto_submitted', v_auto,
-    'submitted_at', now()
+    'submitted_at', v_submitted_at
   );
 END;
 $$;
@@ -540,10 +552,6 @@ AS $$
 DECLARE
   v_attempt public.pdf_attempts%rowtype;
   v_exam public.pdf_exams%rowtype;
-  v_key text;
-  v_val text;
-  v_q integer;
-  v_choice integer;
   v_answers jsonb;
   v_flagged jsonb;
   v_tabs integer := GREATEST(0, LEAST(COALESCE(p_tab_delta, 0), 20));
@@ -582,40 +590,42 @@ BEGIN
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
 
   -- Merge any remaining dirty client answers/flags within a 60s network grace window
-  -- so timer-expiry auto-submits with random jitter never fail on last-second answers.
+  -- using set-based JSONB aggregation so timer-expiry auto-submits never stall.
   IF (p_answers IS NOT NULL OR p_flagged IS NOT NULL OR v_tabs > 0) THEN
     v_answers := COALESCE(v_attempt.answers, '{}'::jsonb);
     v_flagged := COALESCE(v_attempt.flagged, '{}'::jsonb);
 
     IF now() <= v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
       IF p_answers IS NOT NULL AND jsonb_typeof(p_answers) = 'object' THEN
-        FOR v_key, v_val IN SELECT key, value FROM jsonb_each_text(p_answers)
-        LOOP
-          IF v_key ~ '^[0-9]+$' AND v_val ~ '^[0-9]+$' THEN
-            v_q := v_key::integer;
-            v_choice := v_val::integer;
-            IF v_q >= 1 AND v_q <= v_exam.question_count
-               AND v_choice >= 1 AND v_choice <= v_exam.option_count THEN
-              v_answers := jsonb_set(v_answers, array[v_q::text], to_jsonb(v_choice), true);
-            END IF;
-          END IF;
-        END LOOP;
+        v_answers := v_answers || COALESCE((
+          SELECT jsonb_object_agg(kv.key::integer::text, to_jsonb(kv.value::integer))
+          FROM jsonb_each_text(p_answers) AS kv(key, value)
+          WHERE kv.key ~ '^[0-9]+$'
+            AND kv.value ~ '^[0-9]+$'
+            AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+            AND kv.value::integer BETWEEN 1 AND v_exam.option_count
+        ), '{}'::jsonb);
       END IF;
 
       IF p_flagged IS NOT NULL AND jsonb_typeof(p_flagged) = 'object' THEN
-        FOR v_key, v_val IN SELECT key, value FROM jsonb_each_text(p_flagged)
-        LOOP
-          IF v_key ~ '^[0-9]+$' AND v_val IN ('true', 'false') THEN
-            v_q := v_key::integer;
-            IF v_q >= 1 AND v_q <= v_exam.question_count THEN
-              IF v_val = 'true' THEN
-                v_flagged := v_flagged || jsonb_build_object(v_q::text, true);
-              ELSE
-                v_flagged := v_flagged - v_q::text;
-              END IF;
-            END IF;
-          END IF;
-        END LOOP;
+        WITH parsed_flags AS (
+          SELECT kv.key::integer::text AS qk, kv.value AS fv
+          FROM jsonb_each_text(p_flagged) AS kv(key, value)
+          WHERE kv.key ~ '^[0-9]+$'
+            AND kv.value IN ('true', 'false')
+            AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+        ),
+        to_add AS (
+          SELECT COALESCE(jsonb_object_agg(qk, true), '{}'::jsonb) AS obj
+          FROM parsed_flags WHERE fv = 'true'
+        ),
+        to_del AS (
+          SELECT COALESCE(array_agg(qk), ARRAY[]::text[]) AS keys
+          FROM parsed_flags WHERE fv = 'false'
+        )
+        SELECT (v_flagged - to_del.keys) || to_add.obj
+        INTO v_flagged
+        FROM to_add, to_del;
       END IF;
     END IF;
 
