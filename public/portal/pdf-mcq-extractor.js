@@ -1242,27 +1242,43 @@
     var issues = [];
     if (!String(r.text || '').trim()) issues.push('Question text is empty');
     if (filled < 2) issues.push('Needs at least 2 options');
-    if (r.correct < 0) issues.push('Choose the correct answer');
-    else if (!String(r.options[r.correct] || '').trim()) issues.push('Correct answer points to an empty option');
+    if (r.correct >= 0 && !String(r.options[r.correct] || '').trim()) {
+      issues.push('Selected answer points to an empty option');
+    }
     return issues;
   }
 
   function rowHtml(r, i) {
     var opts = '';
     for (var k = 0; k < MAX_OPTIONS; k++) {
-      opts += '<td class="p-1.5 align-top min-w-[150px]"><textarea data-pmx="opt" data-r="' + i + '" data-k="' + k + '" rows="2" placeholder="(' + optionLabel(k) + ')" class="pmx-ta w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#C9953A]">' + esc(r.options[k] || '') + '</textarea></td>';
+      opts += '<div class="flex items-start gap-2">' +
+        '<span class="w-6 h-7 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 mt-1">' + optionLabel(k) + '</span>' +
+        '<textarea data-pmx="opt" data-r="' + i + '" data-k="' + k + '" rows="2" placeholder="Option (' + optionLabel(k) + ')" class="pmx-ta flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-sm leading-relaxed outline-none focus:border-[#C9953A] resize-y">' + esc(r.options[k] || '') + '</textarea>' +
+      '</div>';
     }
-    var sel = '<option value="-1">—</option>';
+    var sel = '<option value="-1">Add later</option>';
     for (var a = 0; a < MAX_OPTIONS; a++) sel += '<option value="' + a + '"' + (r.correct === a ? ' selected' : '') + '>' + optionLabel(a) + '</option>';
-    return '<tr id="pmx-row-' + i + '" class="border-b border-slate-100 align-top">' +
-      '<td class="p-1.5 text-xs font-bold text-slate-500 text-center">' + (i + 1) + '</td>' +
-      '<td class="p-1.5 min-w-[260px]"><textarea data-pmx="text" data-r="' + i + '" rows="3" class="pmx-ta w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#C9953A]">' + esc(r.text) + '</textarea>' +
-        '<div id="pmx-issue-' + i + '" class="text-[11px] font-semibold text-rose-600 mt-0.5"></div></td>' +
-      opts +
-      '<td class="p-1.5"><select data-pmx="ans" data-r="' + i + '" class="w-16 px-1.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold bg-white">' + sel + '</select></td>' +
-      '<td class="p-1.5"><input data-pmx="marks" data-r="' + i + '" type="number" min="1" max="100" value="' + esc(r.marks) + '" class="w-16 px-2 py-1.5 rounded-lg border border-slate-200 text-xs" /></td>' +
-      '<td class="p-1.5"><button type="button" data-pmx="del" data-r="' + i + '" title="Remove row" class="px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50">✕</button></td>' +
-      '</tr>';
+    return '<div id="pmx-row-' + i + '" class="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-2.5 shadow-sm">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#1F3D2B] text-[#FBF7EC] text-xs font-extrabold">Q' + (i + 1) + '</span>' +
+          '<span id="pmx-issue-' + i + '" class="text-xs font-semibold text-rose-600"></span>' +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-2">' +
+          '<label class="text-[11px] font-semibold text-slate-500 flex items-center gap-1">Answer (optional):' +
+            '<select data-pmx="ans" data-r="' + i + '" class="px-2 py-1 rounded-lg border border-slate-200 text-xs font-semibold bg-white outline-none focus:border-[#C9953A]">' + sel + '</select>' +
+          '</label>' +
+          '<label class="text-[11px] font-semibold text-slate-500 flex items-center gap-1">Marks:' +
+            '<input data-pmx="marks" data-r="' + i + '" type="number" min="1" max="100" value="' + esc(r.marks) + '" class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#C9953A]" />' +
+          '</label>' +
+          '<button type="button" data-pmx="del" data-r="' + i + '" title="Remove question" class="px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50">✕ Remove</button>' +
+        '</div>' +
+      '</div>' +
+      '<div>' +
+        '<textarea data-pmx="text" data-r="' + i + '" rows="3" placeholder="Question prompt…" class="pmx-ta w-full px-3 py-2 rounded-xl border border-slate-200 text-sm leading-relaxed outline-none focus:border-[#C9953A] resize-y">' + esc(r.text) + '</textarea>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + opts + '</div>' +
+    '</div>';
   }
 
   function legacyBannerHtml() {
@@ -1303,21 +1319,17 @@
   function render() {
     var paper = getPaper();
     var title = paper ? paper.title : '';
-    var head = '';
-    for (var k = 0; k < MAX_OPTIONS; k++) head += '<th class="p-2 text-left">Option ' + optionLabel(k) + '</th>';
-    var table = S.rows.length
-      ? '<div class="overflow-auto max-h-[46vh] rounded-xl border border-slate-200"><table class="w-full text-left border-collapse">' +
-        '<thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 sticky top-0 z-10"><tr><th class="p-2">#</th><th class="p-2">Question</th>' + head +
-        '<th class="p-2">Correct</th><th class="p-2">Marks</th><th class="p-2"></th></tr></thead><tbody id="pmx-tbody">' +
-        S.rows.map(rowHtml).join('') + '</tbody></table></div>'
-      : '<div class="rounded-xl border-2 border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">Upload a typed MCQ PDF (or a question CSV) to see the editable question table here.</div>';
+    var list = S.rows.length
+      ? '<div id="pmx-tbody" class="max-h-[50vh] overflow-y-auto space-y-3 pr-1">' +
+        S.rows.map(rowHtml).join('') + '</div>'
+      : '<div class="rounded-xl border-2 border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">Upload a typed MCQ PDF (or a question CSV) to preview and edit extracted questions here.</div>';
 
     var busy = S.busy ? '<div id="pmx-progress" class="text-xs font-semibold text-[#2F5A40] mt-2">Working…</div>' : '<div id="pmx-progress" class="text-xs font-semibold text-[#2F5A40] mt-2"></div>';
     var html =
       '<div class="bg-white rounded-2xl max-w-6xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">' +
         '<div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">' +
           '<div><h3 class="text-lg font-extrabold text-slate-900">Import MCQ from PDF (Auto-Extract &amp; CSV)</h3>' +
-          '<p class="text-xs text-slate-500 mt-0.5">Adding to: <strong>' + esc(title) + '</strong> · Typed PDFs only (Sinhala Unicode &amp; English). Options like (1)–(5), 1)–5), 1.)–5.), 1.–5., (A)–(E), A)–E), or (අ)–(ඈ).</p></div>' +
+          '<p class="text-xs text-slate-500 mt-0.5">Adding to: <strong>' + esc(title) + '</strong> · Typed PDFs only (Sinhala Unicode &amp; English). Options like (1)–(5), 1)–5), 1.)–5.), 1.–5., (A)–(E), A)–E), or (අ)–(ඈ). Correct answers are optional here and can be added after importing.</p></div>' +
           '<button type="button" data-pmx="close" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 text-lg leading-none">✕</button>' +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">' +
@@ -1326,11 +1338,11 @@
           '<div class="rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-[#1F3D2B] mb-1.5">…or load a question CSV (UTF-8)</div>' +
             '<input type="file" id="pmx-csv" accept=".csv,text/csv" data-pmx="csv" class="w-full text-xs" />' +
             '<button type="button" data-pmx="sample" class="mt-1.5 text-[11px] font-bold text-[#2F5A40] underline">Download sample CSV template</button></div>' +
-          '<div class="rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-[#1F3D2B] mb-1.5">Defaults &amp; quick answer key</div>' +
+          '<div class="rounded-xl border border-slate-200 p-3"><div class="text-xs font-bold text-[#1F3D2B] mb-1.5">Defaults &amp; optional answer key</div>' +
             '<div class="flex items-center gap-2"><label class="text-[11px] font-semibold text-slate-600">Marks for all</label>' +
             '<input type="number" id="pmx-defmarks" min="1" max="100" value="' + esc(S.defaultMarks) + '" class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs" />' +
             '<button type="button" data-pmx="applymarks" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold">Apply</button></div>' +
-            '<div class="flex items-center gap-2 mt-1.5"><input type="text" id="pmx-key" placeholder="e.g. 3 1 4 2 5 … or ABCDE…" class="flex-1 px-2 py-1 rounded-lg border border-slate-200 text-xs" />' +
+            '<div class="flex items-center gap-2 mt-1.5"><input type="text" id="pmx-key" placeholder="Optional: 3 1 4 2 5… or ABCDE…" class="flex-1 px-2 py-1 rounded-lg border border-slate-200 text-xs" />' +
             '<button type="button" data-pmx="applykey" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold">Apply</button></div></div>' +
         '</div>' +
         busy +
@@ -1339,7 +1351,7 @@
         '<div class="mt-3 flex flex-wrap items-center justify-between gap-2"><div id="pmx-summary" class="text-xs font-semibold text-slate-600"></div>' +
           '<div class="flex gap-2"><button type="button" data-pmx="addrow" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-slate-50">+ Add row</button>' +
           (S.rawText ? '<button type="button" data-pmx="raw" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-slate-50">View extracted text</button>' : '') + '</div></div>' +
-        '<div class="mt-2">' + table + '</div>' +
+        '<div class="mt-2">' + list + '</div>' +
         '<div id="pmx-rawbox" class="hidden mt-2"><textarea readonly rows="8" class="pmx-ta w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono bg-slate-50">' + esc(S.rawText) + '</textarea></div>' +
         '<div class="pt-4 mt-4 flex flex-wrap justify-end gap-2.5 border-t border-slate-100">' +
           '<button type="button" data-pmx="close" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>' +
@@ -1358,15 +1370,22 @@
       var box = $('pmx-issue-' + i);
       if (box) box.textContent = iss.length ? '⚠ ' + iss.join(' · ') : '';
       var tr = $('pmx-row-' + i);
-      if (tr) tr.style.background = iss.length ? '#FFF7F7' : '';
+      if (tr) {
+        tr.style.background = iss.length ? '#FFF7F7' : '';
+        tr.style.borderColor = iss.length ? '#FECDD3' : '';
+      }
       if (iss.length) bad++;
       if (r.correct < 0) noAns++;
     });
     var sum = $('pmx-summary');
     if (sum) {
-      sum.textContent = S.rows.length
-        ? S.rows.length + ' question(s)' + (S.fileName ? ' from ' + S.fileName : '') + ' · ' + (S.rows.length - bad) + ' ready · ' + bad + ' need attention' + (noAns ? ' (' + noAns + ' without a correct answer)' : '')
-        : '';
+      if (!S.rows.length) {
+        sum.textContent = '';
+      } else if (bad > 0) {
+        sum.textContent = S.rows.length + ' question(s)' + (S.fileName ? ' from ' + S.fileName : '') + ' · ' + (S.rows.length - bad) + ' ready · ' + bad + ' need text or options';
+      } else {
+        sum.textContent = S.rows.length + ' question(s)' + (S.fileName ? ' from ' + S.fileName : '') + ' · All ready to import' + (noAns ? ' · Answers optional (add now or after importing)' : ' · All answers set');
+      }
     }
   }
   function setError(msg) {
@@ -1503,9 +1522,9 @@
       }
       render();
       if (legacyInfo.isLegacy) {
-        toast('Converted ' + S.rows.length + ' legacy Sinhala question(s) to Unicode. Review & set answers, or click Undo if needed.', 'info');
+        toast('Converted ' + S.rows.length + ' legacy Sinhala question(s) to Unicode. Review and click Import — answers can be added after.', 'info');
       } else {
-        toast('Extracted ' + S.rows.length + ' question(s). Review, set correct answers & marks.', 'info');
+        toast('Extracted ' + S.rows.length + ' question(s). Review and click Import — answers can be added after.', 'info');
       }
     } catch (err) {
       S.busy = false; setProgress('');
@@ -1605,7 +1624,7 @@
     S.rows.forEach(function (r, i) { var iss = rowIssues(r); if (iss.length) problems.push((i + 1)); });
     if (!S.rows.length) return;
     if (problems.length) {
-      setError('Fix these rows before importing: ' + problems.slice(0, 20).join(', ') + (problems.length > 20 ? ' …' : '') + '. Set the correct answer, or remove rows you do not need.');
+      setError('Fix these questions before importing: ' + problems.slice(0, 20).join(', ') + (problems.length > 20 ? ' …' : '') + '. Ensure question text and at least 2 options are filled, or remove unneeded rows.');
       refreshStatus();
       var first = $('pmx-row-' + (problems[0] - 1));
       if (first && first.scrollIntoView) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1619,11 +1638,12 @@
     var added = S.rows.map(function (r, i) {
       var opts = r.options.map(function (o) { return cleanOptionPiece(o); });
       while (opts.length && !opts[opts.length - 1]) opts.pop();
+      var ci = (r.correct >= 0 && r.correct < opts.length) ? r.correct : null;
       return {
         id: 'Q-' + stamp + '-' + (i + 1) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
         text: cleanPiece(r.text),
         options: opts,
-        correctIndex: r.correct,
+        correctIndex: ci,
         marks: Math.min(100, Math.max(1, parseInt(r.marks, 10) || 1)),
         explanation: ''
       };
@@ -1634,9 +1654,10 @@
       else if (typeof saveData === 'function') saveData();
       S.importing = false;
       var count = added.length;
+      var missingAns = added.filter(function (q) { return q.correctIndex == null; }).length;
       S = null;
       if (typeof closeCustomModal === 'function') closeCustomModal();
-      toast('Imported ' + count + ' question(s) into the exam.', 'success');
+      toast('Imported ' + count + ' question(s).' + (missingAns ? ' You can add answers anytime using "Set Answer Key".' : ''), 'success');
       if (typeof window.render === 'function') window.render();
     } catch (err) {
       paper.questions = before;           // roll back local copy if the cloud save failed
