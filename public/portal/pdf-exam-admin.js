@@ -344,7 +344,16 @@
     var rows = (Array.isArray(S.history) ? S.history : [])
       .filter(function (item) { return item && item.exam_type === 'PDF'; })
       .slice()
-      .sort(function (a, b) { return new Date(b.published_at).getTime() - new Date(a.published_at).getTime(); });
+      .sort(function (a, b) {
+        var ta = new Date(a.published_at).getTime() || 0;
+        var tb = new Date(b.published_at).getTime() || 0;
+        if (ta !== tb) return ta - tb;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      })
+      .map(function (item, idx) {
+        return Object.assign({}, item, { _chronoNo: idx + 1 });
+      })
+      .reverse();
 
     var body;
     if (S.historyMissing) {
@@ -358,8 +367,9 @@
       var trs = rows.length ? rows.map(function (item, idx) {
         var matchedExam = !item.exam_year ? byId(item.exam_id) : null;
         var yrText = item.exam_year || (matchedExam ? resolvePdfExamYear(matchedExam) : '');
+        var displayNo = isFinite(item._chronoNo) ? item._chronoNo : (rows.length - idx);
         return '<tr class="hover:bg-slate-50/70 transition">' +
-          '<td class="py-3.5 px-6 font-bold text-slate-500">' + (idx + 1) + '</td>' +
+          '<td class="py-3.5 px-6 font-bold text-slate-500 tabular-nums">' + displayNo + '</td>' +
           '<td class="py-3.5 px-4 font-bold text-slate-900">' + esc(item.exam_name) + '</td>' +
           '<td class="py-3.5 px-4">' + renderYearBadges(yrText) + '</td>' +
           '<td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">' + esc(fmtDateOnly(item.published_at)) + '</td>' +
@@ -377,7 +387,7 @@
     return '<div class="' + CARD + ' overflow-hidden">' +
       '<div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
         '<div><h2 class="text-lg font-extrabold text-slate-900">PDF Published History</h2>' +
-        '<p class="text-xs text-slate-500 mt-0.5">Permanent record of published PDF examinations (newest first).</p></div>' +
+        '<p class="text-xs text-slate-500 mt-0.5">Permanent record of published PDF examinations (newest at top, numbered 1\u2013' + (rows.length || 'N') + ' from oldest at bottom to newest at top).</p></div>' +
         '<span class="self-start sm:self-auto px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">' + rows.length + ' ' + (rows.length === 1 ? 'record' : 'records') + '</span>' +
       '</div>' + body + '</div>';
   }

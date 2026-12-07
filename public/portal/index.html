@@ -3601,8 +3601,19 @@
       };
       ingest(data.mcqPublishedHistory);
       ingest(pdfData.history);
-      return Array.from(byIdMap.values())
-        .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+
+      // 1. Sort chronologically (oldest -> newest) so oldest gets #1 and newest gets #N
+      const chronological = Array.from(byIdMap.values())
+        .sort((a, b) => {
+          const ta = new Date(a.published_at).getTime() || 0;
+          const tb = new Date(b.published_at).getTime() || 0;
+          if (ta !== tb) return ta - tb;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        })
+        .map((item, idx) => Object.assign({}, item, { _chronoNo: idx + 1 }));
+
+      // 2. Display newest at the top down to oldest (#1) at the bottom
+      return chronological.reverse();
     }
 
     function renderUnifiedPublishedHistorySection() {
@@ -3619,7 +3630,7 @@
           <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900">Published History</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Unified permanent record of published MCQ and PDF examinations (newest first).</p>
+              <p class="text-xs text-slate-500 mt-0.5">Unified permanent record of published MCQ and PDF examinations (newest at top, numbered 1\u2013${rows.length || 'N'} from oldest at bottom to newest at top).</p>
             </div>
             <span class="self-start sm:self-auto px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">${rows.length} ${rows.length === 1 ? 'record' : 'records'}</span>
           </div>
@@ -3654,6 +3665,7 @@
                     </tr>
                   ` : rows.map((item, idx) => {
                     const isPdf = item.exam_type === 'PDF';
+                    const displayNo = Number.isFinite(item._chronoNo) ? item._chronoNo : (rows.length - idx);
                     let yearLabel = item.exam_year || '';
                     if (!yearLabel) {
                       if (isPdf) {
@@ -3671,7 +3683,7 @@
                       : '<span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide">MCQ</span>';
                     return `
                     <tr class="hover:bg-slate-50/70 transition">
-                      <td class="py-3.5 px-6 font-bold text-slate-500">${idx + 1}</td>
+                      <td class="py-3.5 px-6 font-bold text-slate-500 tabular-nums">${displayNo}</td>
                       <td class="py-3.5 px-4 whitespace-nowrap">${typeBadge}</td>
                       <td class="py-3.5 px-4 font-bold text-slate-900">${escHistoryHtml(item.exam_name)}</td>
                       <td class="py-3.5 px-4">${renderHistoryYearBadges(yearLabel)}</td>
@@ -9832,7 +9844,7 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-admin.js?v=20261207j"></script>
+<script src="/portal/pdf-exam-admin.js?v=20261207k"></script>
 <script src="/portal/pdf-exam-student.js?v=20261206b"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
 <script src="/portal/pdf-mcq-extractor.js?v=20261207f"></script>
