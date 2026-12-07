@@ -89,6 +89,11 @@
       .no-print {
         display: none !important;
       }
+      #app, #app > div, #app main {
+        height: auto !important;
+        overflow: visible !important;
+        padding-left: 0 !important;
+      }
     }
 
     /* =========================================================================
@@ -195,10 +200,16 @@
       border-right: 1px solid rgba(251, 247, 236, .10);
       box-shadow: 8px 0 28px rgba(30, 60, 40, .14);
     }
+    #app aside nav::-webkit-scrollbar { width: 5px; }
+    #app aside nav::-webkit-scrollbar-track { background: transparent; }
+    #app aside nav::-webkit-scrollbar-thumb { background: rgba(251, 247, 236, .22); border-radius: 9999px; }
+    #app aside nav::-webkit-scrollbar-thumb:hover { background: rgba(251, 247, 236, .38); }
     #app aside .border-slate-800 { border-color: rgba(251, 247, 236, .12) !important; }
     #app aside button:hover, #app aside a:hover { background-color: rgba(251, 247, 236, .10); }
+    #app aside button[data-nav-active="true"]:hover { background-color: #FBF7EC !important; }
     #app main { min-width: 0; }
-    #app main > div { max-width: 100%; }
+    #app main > div { min-width: 0; }
+    #app main > div > div { max-width: 100%; }
     #app main h1 { letter-spacing: -.03em; }
     #app main .grid > div.bg-white,
     #app main .bg-white.rounded-xl,
@@ -253,7 +264,6 @@
     /* Responsive behavior */
     @media (max-width: 1023px) {
       #app aside { z-index: 45; }
-      #app main { padding-left: 0; padding-right: 0; }
     }
     @media (max-width: 767px) {
       #app .max-w-7xl { max-width: 100%; }
@@ -2545,64 +2555,66 @@
       const isAdmin = user.role === 'admin';
 
       return `
-        <div class="min-h-screen flex bg-slate-50">
+        <div class="min-h-screen lg:h-screen lg:overflow-hidden flex bg-slate-50">
           <!-- Mobile Sidebar Backdrop -->
           ${state.mobileSidebarOpen ? `
-            <div onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 lg:hidden"></div>
+            <div onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-30 lg:hidden"></div>
           ` : ''}
 
-          <!-- Sidebar Navigation -->
-          <aside class="fixed lg:sticky top-0 left-0 z-40 h-screen w-68 bg-slate-900 text-slate-200 flex flex-col transition-transform duration-300 ${state.mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} w-64 shrink-0 no-print">
-            <!-- Brand Header -->
-            <div class="p-5 flex items-center justify-between border-b border-slate-800">
-              <div class="flex items-center gap-3">
-                ${getBrandEmblem(38)}
-                <div>
-                  <div class="font-extrabold text-white tracking-tight text-base">${escHtml((state.data && state.data.settings && state.data.settings.instituteName) || ((window.SITE_CONFIG && window.SITE_CONFIG.brandShort) || 'සලිදු මදුක්‍රිශාන්'))}</div>
-                  <div class="text-[11px] text-[#F1E2BE] font-semibold uppercase tracking-wider">
-                    ${isAdmin ? 'Admin Console' : 'Student Portal'}
+          <!-- Fixed Desktop Sidebar / Mobile Drawer -->
+          <aside class="fixed inset-y-0 left-0 z-40 h-screen h-[100dvh] w-64 bg-slate-900 text-slate-200 transition-transform duration-300 ${state.mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} shrink-0 no-print">
+            <div class="flex flex-col h-full min-h-0">
+              <!-- Brand Header (fixed) -->
+              <div class="shrink-0 p-5 flex items-center justify-between gap-2 border-b border-slate-800">
+                <div class="flex items-center gap-3 min-w-0">
+                  ${getBrandEmblem(38)}
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-white tracking-tight text-base truncate">${escHtml((state.data && state.data.settings && state.data.settings.instituteName) || ((window.SITE_CONFIG && window.SITE_CONFIG.brandShort) || 'සලිදු මදුක්‍රිශාන්'))}</div>
+                    <div class="text-[11px] text-[#F1E2BE] font-semibold uppercase tracking-wider">
+                      ${isAdmin ? 'Admin Console' : 'Student Portal'}
+                    </div>
                   </div>
                 </div>
+                <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1 shrink-0" aria-label="Close menu">
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
               </div>
-              <button onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
-                <i data-lucide="x" class="w-5 h-5"></i>
-              </button>
-            </div>
 
-            <!-- Navigation Links -->
-            <nav class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
-              ${navItems.map(item => {
-                const active = state.activeRoute === item.id;
-                return `
-                  <button onclick="navigate('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${active ? 'bg-[#FBF7EC] text-[#1F3D2B] shadow-lg shadow-black/20 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/80'}">
-                    <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
-                    <span>${item.label}</span>
-                  </button>
-                `;
-              }).join('')}
-            </nav>
+              <!-- Navigation Links (scrollable middle area) -->
+              <nav id="portal-sidebar-nav" class="flex-1 min-h-0 px-3 py-4 space-y-1.5 overflow-y-auto overscroll-contain">
+                ${navItems.map(item => {
+                  const active = state.activeRoute === item.id;
+                  return `
+                    <button type="button" data-nav-active="${active ? 'true' : 'false'}" onclick="navigate('${item.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left transition ${active ? 'bg-[#FBF7EC] text-[#1F3D2B] shadow-lg shadow-black/20 font-bold' : 'text-slate-300 hover:text-white hover:bg-slate-800/80'}">
+                      <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                      <span class="truncate">${item.label}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </nav>
 
-            <!-- User Profile Card in Sidebar Footer -->
-            <div class="p-4 border-t border-slate-800 bg-slate-950/40">
-              <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 rounded-xl ${isAdmin ? 'bg-[#F1E2BE] text-[#1F3D2B]' : 'bg-[#2F5A40] text-[#FBF7EC]'} font-bold flex items-center justify-center text-sm shrink-0">
-                  ${user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+              <!-- User Profile & Sign Out Footer (pinned bottom) -->
+              <div class="shrink-0 p-4 border-t border-slate-800 bg-slate-950/40">
+                <div class="flex items-center gap-3 mb-3">
+                  <div class="w-10 h-10 rounded-xl ${isAdmin ? 'bg-[#F1E2BE] text-[#1F3D2B]' : 'bg-[#2F5A40] text-[#FBF7EC]'} font-bold flex items-center justify-center text-sm shrink-0">
+                    ${user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-bold text-white truncate">${escHtml(user.name)}</div>
+                    <div class="text-xs text-slate-400 truncate">${escHtml(user.id)}</div>
+                  </div>
                 </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-sm font-bold text-white truncate">${escHtml(user.name)}</div>
-                  <div class="text-xs text-slate-400 truncate">${escHtml(user.id)}</div>
-                </div>
+                <button type="button" onclick="confirmLogout()" class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-semibold transition">
+                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i> ${t('logout')}
+                </button>
               </div>
-              <button type="button" onclick="confirmLogout()" class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-xs font-semibold transition">
-                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> ${t('logout')}
-              </button>
             </div>
           </aside>
 
-          <!-- Main Content Area -->
-          <div class="flex-1 flex flex-col min-w-0">
+          <!-- Main Content Area (independent scroll on desktop) -->
+          <div class="flex-1 flex flex-col min-w-0 lg:pl-64 lg:h-screen lg:overflow-hidden">
             <!-- Top Header Bar -->
-            <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-[#1F3D2B]/12 px-4 sm:px-8 h-16 flex items-center justify-between no-print">
+            <header class="sticky lg:static top-0 z-20 shrink-0 bg-white/95 backdrop-blur-md border-b border-[#1F3D2B]/12 px-4 sm:px-8 h-16 flex items-center justify-between no-print">
               <div class="flex items-center gap-3 min-w-0">
                 <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 shrink-0" aria-label="Open menu">
                   <i data-lucide="menu" class="w-5 h-5"></i>
@@ -2718,8 +2730,10 @@
             </header>
 
             <!-- Page Body -->
-            <main class="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
-              ${mainContentHtml}
+            <main id="portal-main-scroll" class="flex-1 min-h-0 lg:overflow-y-auto p-4 sm:p-8 w-full">
+              <div class="max-w-7xl w-full mx-auto">
+                ${mainContentHtml}
+              </div>
             </main>
           </div>
         </div>
@@ -6511,7 +6525,19 @@
         }
       }
 
+      const prevNav = document.getElementById('portal-sidebar-nav');
+      const prevMain = document.getElementById('portal-main-scroll');
+      const prevNavScroll = prevNav ? prevNav.scrollTop : 0;
+      const prevMainScroll = prevMain ? prevMain.scrollTop : 0;
+      const sameRoute = window.__classproLastRenderedRoute === state.activeRoute;
+      window.__classproLastRenderedRoute = state.activeRoute;
+
       root.innerHTML = renderAppShell(pageHtml);
+      const nextNav = document.getElementById('portal-sidebar-nav');
+      if (nextNav) nextNav.scrollTop = prevNavScroll;
+      const nextMain = document.getElementById('portal-main-scroll');
+      if (nextMain) nextMain.scrollTop = sameRoute ? prevMainScroll : 0;
+      if (!sameRoute) window.scrollTo(0, 0);
       lucide.createIcons();
       window.dispatchEvent(new CustomEvent('classpro-rendered', { detail: { route: state.activeRoute } }));
     }
