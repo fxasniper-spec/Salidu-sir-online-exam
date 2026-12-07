@@ -58,6 +58,28 @@
     return m ? m.length : 0;
   }
 
+  var FM_EXTENDED_GLYPH_RE = /[±¾¿£¤¥§¨´ÕáàâäåÜßÈÉÍÓÔêëìîïñóöøùúüýþÿ÷]/g;
+
+  function countInlineLegacyGlyphs(str) {
+    if (!str) return 0;
+    var count = 0;
+    var re = /[±¾¿£¤¥§¨´ÕáàâäåÜßÈÉÍÓÔêëìîïñóöøùúüýþÿ÷]/g;
+    var m;
+    while ((m = re.exec(str)) !== null) {
+      var idx = m.index;
+      var prev = idx > 0 ? str[idx - 1] : '';
+      var next = idx + 1 < str.length ? str[idx + 1] : '';
+      var touchesSinhala = /[\u0D80-\u0DFF]/.test(prev) || /[\u0D80-\u0DFF]/.test(next);
+      // Ignore European loanwords like Café/naïve when not touching Unicode Sinhala
+      var insideLatinWord = !touchesSinhala && /[A-Za-z]{2}/.test(str.slice(Math.max(0, idx - 2), idx)) && /[A-Za-z]/.test(next);
+      var beforeLatinWord = !touchesSinhala && /[A-Za-z]/.test(prev) && /[A-Za-z]{2}/.test(str.slice(idx + 1, idx + 3));
+      if (touchesSinhala || (!insideLatinWord && !beforeLatinWord)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   function detectLegacySinhala(text) {
     var str = String(text || '');
     var replacementCount = countMatches(str, /[\uFFFD\uFFFC]/g);
@@ -70,6 +92,8 @@
       str,
       /[±¾¿¼½¡¢£¤¥¦§¨©ª«¬®¯°²³´µ¶·¸¹º»À-ÖØ-öø-ÿ]/g
     );
+    var fmExtendedCount = countMatches(str, FM_EXTENDED_GLYPH_RE);
+    var inlineExtendedCount = fmExtendedCount > 0 ? countInlineLegacyGlyphs(str) : 0;
 
     // Distinct FM-Abhaya ASCII & punctuation patterns rarely found in English
     var fmPatternScore = 0;
@@ -83,35 +107,38 @@
 
     var legacyScore = fmAccentedCount + fmPatternScore;
 
-    // Trigger when replacement/PUA chars appear, or strong FM legacy signature with little/no Unicode Sinhala
-    var isLegacy = false;
+    var mode = 'none';
     var reason = '';
 
-    if (replacementCount > 0) {
-      isLegacy = true;
-      reason = 'replacement_chars';
-    } else if (puaCount > 3 && unicodeSinhalaCount < 10) {
-      isLegacy = true;
+    if (puaCount > 3 && unicodeSinhalaCount < 10) {
+      mode = 'full';
       reason = 'pua_glyphs';
-    } else if (unicodeSinhalaCount < 15 && (legacyScore >= 8 || (fmAccentedCount >= 3 && fmPatternScore >= 4))) {
-      isLegacy = true;
+    } else if (unicodeSinhalaCount < 15 && (legacyScore >= 8 || (fmAccentedCount >= 3 && fmPatternScore >= 4) || (inlineExtendedCount >= 2 && fmPatternScore >= 2))) {
+      mode = 'full';
       reason = 'fm_legacy_pattern';
     } else if (
       unicodeSinhalaCount > 0 &&
-      latinWordChars > 40 &&
-      legacyScore > unicodeSinhalaCount * 0.5 &&
-      fmPatternScore >= 6
+      fmPatternScore >= 6 &&
+      ((latinWordChars > 40 && legacyScore > unicodeSinhalaCount * 0.35) || fmPatternScore >= 12)
     ) {
-      isLegacy = true;
+      mode = 'full';
       reason = 'mixed_legacy_encoding';
+    } else if (inlineExtendedCount >= 1) {
+      mode = 'hybrid';
+      reason = 'inline_legacy_glyphs';
+    } else if (replacementCount > 0) {
+      mode = 'hybrid';
+      reason = 'replacement_chars';
     }
 
     return {
-      isLegacy: isLegacy,
+      isLegacy: mode !== 'none',
+      mode: mode,
       hasReplacementChars: replacementCount > 0,
       replacementCount: replacementCount,
       unicodeCount: unicodeSinhalaCount,
       legacyScore: legacyScore,
+      fmExtendedCount: fmExtendedCount,
       reason: reason
     };
   }
@@ -251,6 +278,7 @@
     'P': '\u0DA1', // ඡ
     'c': '\u0DA2', // ජ
     'C': '\u0DA3', // ඣ
+    'z': '\u0DA4', // ඤ
     'Z': '\u0DA5', // ඥ
     '\\': '\u0DA4', // ඤ
     'G': '\u0DA8', // ඨ
@@ -313,6 +341,7 @@
     '\u00F3': '\u0DB8\u0DD3', // ó -> මී
     '\u00EF': '\u0DB8\u0DCA', // ï -> ම්
     '\u00C8': '\u0DAF\u0DD2', // È -> දි
+    '\u00C9': '\u0DA0\u0DCA', // É -> ච්
     '\u00A7': '\u0DAF\u0DD3', // § -> දී
     '\u00FF': '\u0DAF\u0DD4', // ÿ -> දු
     '\u00A5': '\u0DAF\u0DD6', // ¥ -> දූ
@@ -361,12 +390,30 @@
       .replace(/&/g, ')');
   }
 
+  function mapInlineExtendedLegacyGlyphs(str) {
+    return String(str || '')
+      // Hybrid Unicode + broken CMap glyph sequences e.g. උÉවාරණ -> උච්චාරණ, උÉජාරණය -> උච්ඡාරණය
+      .replace(/([\u0D80-\u0DFF])\u00C9\u0DC0/g, '$1\u0DA0\u0DCA\u0DA0')
+      .replace(/([\u0D80-\u0DFF])\u00C9\u0DA2/g, '$1\u0DA0\u0DCA\u0DA1')
+      .replace(FM_EXTENDED_GLYPH_RE, function (ch, offset, whole) {
+        var prev = offset > 0 ? whole[offset - 1] : '';
+        var next = offset + 1 < whole.length ? whole[offset + 1] : '';
+        var touchesSinhala = /[\u0D80-\u0DFF]/.test(prev) || /[\u0D80-\u0DFF]/.test(next);
+        if (!touchesSinhala) {
+          var insideLatinWord = /[A-Za-z]{2}/.test(whole.slice(Math.max(0, offset - 2), offset)) && /[A-Za-z]/.test(next);
+          var beforeLatinWord = /[A-Za-z]/.test(prev) && /[A-Za-z]{2}/.test(whole.slice(offset + 1, offset + 3));
+          if (insideLatinWord || beforeLatinWord) return ch;
+        }
+        return FM_SINGLE_MAP[ch] !== undefined ? FM_SINGLE_MAP[ch] : ch;
+      });
+  }
+
   function convertLegacySegment(segment) {
     if (!segment) return '';
-    // If segment already has Unicode Sinhala and no FM legacy markers, leave untouched
+    // If segment already has Unicode Sinhala and no FM legacy markers, only fix inline extended glyphs
     var segInfo = detectLegacySinhala(segment);
-    if (/[\u0D80-\u0DFF]/.test(segment) && !segInfo.isLegacy) {
-      return toNfc(segment);
+    if (/[\u0D80-\u0DFF]/.test(segment) && segInfo.mode !== 'full') {
+      return toNfc(mapInlineExtendedLegacyGlyphs(segment));
     }
 
     var saved = [];
@@ -381,6 +428,12 @@
     s = s.replace(/https?:\/\/\S+|www\.\S+/gi, stash);
     // Preserve multi-part numbers like 12.5, 1,000, 10:30
     s = s.replace(/\b\d+(?:[.,:]\d+)+\b/g, stash);
+    // Preserve punctuation commas that are standalone, adjacent to Unicode Sinhala, or after digits/closing brackets
+    s = s.replace(/([\u0D80-\u0DFF]),/g, function (_, u) { return u + stash(','); });
+    s = s.replace(/,([\u0D80-\u0DFF])/g, function (_, u) { return stash(',') + u; });
+    s = s.replace(/(^|[\s(\[)\]\u201C\u201D\u2018\u20190-9]),(?=\s|$|[)\]\u201D\u2019])/g, function (_, sp) {
+      return sp + stash(',');
+    });
     // Preserve question numbers like "1.", "05'", "30." (convert FM ' -> .)
     s = s.replace(/(^|\s)(\d{1,3}['.])(?=\s|$)/gm, function (_, sp, tok) {
       return sp + stash(convertFmPunct(tok));
@@ -419,7 +472,7 @@
       }
     );
     s = s.replace(
-      /(^|[\s(\[^"'/\-…\uE001])((?:I{1,3}|IV|VI{0,3}|IX|X|i{1,3}|iv|vi{0,2}|v)(?:['"$\-]|(?:\.(?=[\s)\]"'/\-…\u00B9\uE000]|$))|,(?=\s))?)(?=$|[\s)\]"'/\-…\u00B9\uE000]|,(?=\s))/g,
+      /(^|[\s(\[^"'/\-…\uE001])((?:I{1,3}|IV|VI{0,3}|IX|X|i{1,3}|iv|vi{0,2}|v)(?:['"$\-]|(?:\.(?=[\s)\]"'/\-…\u00B9\uE000]|$)))?)(?=$|[\s)\]"'/\-…\u00B9\uE000])/g,
       function (_, sp, tok) {
         return sp + stash(convertFmPunct(tok));
       }
@@ -542,6 +595,9 @@
       out += (FM_SINGLE_MAP[ch] !== undefined ? FM_SINGLE_MAP[ch] : ch);
     }
 
+    // Collapse duplicate virama before conjunct/kombuwa reordering (e.g. pre-hal É/õ + yansaya/rakaaraanshaya)
+    out = out.replace(/\u0DCA{2,}/g, '\u0DCA');
+
     // Fix typing order where vowel signs (e.g. ි/ී) were typed before yansaya/rakaaraanshaya (e.g. ls% -> ක්‍රි)
     out = out.replace(/([\u0D9A-\u0DC6])([\u0DD0-\u0DD4\u0DD6\u0DD8])(\u0DCA\u200D[\u0DBA\u0DBB])/g, '$1$3$2');
 
@@ -582,12 +638,33 @@
   function convertLegacySinhalaToUnicode(text) {
     var src = stripInlineHeadersFooters(String(text == null ? '' : text));
     if (!src) return '';
+    var info = detectLegacySinhala(src);
     // Never silently alter already-valid Unicode Sinhala or clean English text
-    if (!detectLegacySinhala(src).isLegacy) {
+    if (!info.isLegacy) {
       return toNfc(src);
     }
+
+    // Hybrid Unicode PDF with stray legacy glyphs (e.g. උÉවාරණ / උÉජාරණය) or replacement chars:
+    // convert only stray extended FM glyphs and genuinely FM-encoded clauses without altering commas or English.
+    if (info.mode === 'hybrid') {
+      var hybrid = mapInlineExtendedLegacyGlyphs(src);
+      hybrid = hybrid.replace(/[^\u0D80-\u0DFF\r\n]+/g, function (chunk) {
+        return detectLegacySinhala(chunk).mode === 'full' ? convertLegacySegment(chunk) : chunk;
+      });
+      return toNfc(hybrid);
+    }
+
+    // Full FM-legacy text (possibly containing some Unicode Sinhala runs):
+    // First preserve hybrid É + ව/ජ and protect punctuation commas touching Unicode Sinhala or whitespace/digits
+    var pre = src
+      .replace(/([\u0D80-\u0DFF])\u00C9\u0DC0/g, '$1\u0DA0\u0DCA\u0DA0')
+      .replace(/([\u0D80-\u0DFF])\u00C9\u0DA2/g, '$1\u0DA0\u0DCA\u0DA1')
+      .replace(/([\u0D80-\u0DFF]),/g, '$1\uE002')
+      .replace(/,([\u0D80-\u0DFF])/g, '\uE002$1')
+      .replace(/(^|[\s(\[)\]\u201C\u201D\u2018\u2019\u0D80-\u0DFF0-9]),(?=\s|$|[)\]\u201D\u2019\u0D80-\u0DFF])/g, '$1\uE002');
+
     // Split around existing Unicode Sinhala runs so valid Unicode Sinhala is never touched
-    var parts = src.split(/([\u0D80-\u0DFF]+)/);
+    var parts = pre.split(/([\u0D80-\u0DFF]+)/);
     for (var i = 0; i < parts.length; i++) {
       if (!parts[i]) continue;
       if (/^[\u0D80-\u0DFF]+$/.test(parts[i])) {
@@ -598,7 +675,7 @@
         parts[i] = convertLegacySegment(parts[i]);
       }
     }
-    return toNfc(parts.join(''));
+    return toNfc(parts.join('').replace(/\uE002/g, ','));
   }
 
   /* ------------------------------------------------------------------
