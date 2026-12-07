@@ -4441,85 +4441,290 @@
       `;
     }
 
-    // 8.6 Admin Analytics Page (AdminAnalyticsPage.tsx equivalent)
-    function renderAdminAnalyticsPage() {
-      const results = state.data.results;
-      const total = results.length;
-      const passedCount = results.filter(r => r.passed).length;
-      const failedCount = total - passedCount;
-      const passRate = total ? Math.round((passedCount / total) * 100) : 0;
+    // 8.6 Admin Analytics Page
+    function shortenChartLabel(str, maxLen) {
+      const s = String(str || '').trim();
+      if (s.length <= maxLen) return s;
+      return s.slice(0, Math.max(1, maxLen - 1)).trimEnd() + '\u2026';
+    }
 
-      // Score brackets
-      const brackets = [
-        { label: '0% - 39% (Needs Support)', count: results.filter(r => r.percentage < 40).length, color: 'bg-rose-500' },
-        { label: '40% - 59% (Average)', count: results.filter(r => r.percentage >= 40 && r.percentage < 60).length, color: 'bg-[#C9953A]' },
-        { label: '60% - 79% (Merit)', count: results.filter(r => r.percentage >= 60 && r.percentage < 80).length, color: 'bg-[#1F3D2B]' },
-        { label: '80% - 100% (Distinction)', count: results.filter(r => r.percentage >= 80).length, color: 'bg-emerald-500' }
-      ];
+    window.__classproAnalyticsPoints = [];
+    window.__classproShowAnalyticsPoint = function (el, idx) {
+      const pts = window.__classproAnalyticsPoints || [];
+      const pt = pts[idx];
+      const tip = document.getElementById('analytics-participation-tooltip');
+      const wrap = document.getElementById('analytics-participation-chart-wrap');
+      if (!pt || !tip || !wrap) return;
+
+      const deltaHtml = pt.delta === null
+        ? ''
+        : (pt.delta > 0
+            ? `<span class="text-emerald-700 font-bold">+${pt.delta} vs prev</span>`
+            : pt.delta < 0
+              ? `<span class="text-rose-700 font-bold">${pt.delta} vs prev</span>`
+              : `<span class="text-slate-500 font-semibold">No change</span>`);
+
+      tip.innerHTML = `
+        <div class="font-extrabold text-[#1F2A24] text-xs leading-snug mb-1.5">${escHtml(pt.title)}</div>
+        <div class="text-[11px] text-[#6B7568] mb-2">${escHtml(pt.dateLabel)}${pt.status ? ` · ${escHtml(pt.status)}` : ''}</div>
+        <div class="space-y-1 text-xs border-t border-[#1F3D2B]/10 pt-1.5">
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-[#6B7568]">Students Faced</span>
+            <span class="font-extrabold text-[#1F3D2B] tabular-nums">${pt.students}</span>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-[#6B7568]">Total Attempts</span>
+            <span class="font-bold text-[#1F2A24] tabular-nums">${pt.attempts}</span>
+          </div>
+          <div class="flex items-center justify-between gap-4">
+            <span class="text-[#6B7568]">Avg Score</span>
+            <span class="font-bold text-[#2F5A40] tabular-nums">${pt.avgScore}%</span>
+          </div>
+          ${deltaHtml ? `<div class="flex items-center justify-between gap-4 pt-0.5 text-[11px]"><span>Trend</span>${deltaHtml}</div>` : ''}
+        </div>
+      `;
+
+      tip.classList.remove('hidden');
+
+      const wrapRect = wrap.getBoundingClientRect();
+      const targetRect = el.getBoundingClientRect();
+      const relX = (targetRect.left + targetRect.width / 2) - wrapRect.left;
+      const relY = targetRect.top - wrapRect.top;
+
+      const tipW = tip.offsetWidth || 220;
+      const tipH = tip.offsetHeight || 110;
+      const left = Math.max(8, Math.min(wrapRect.width - tipW - 8, relX - tipW / 2));
+      const top = relY - tipH - 12 >= 8 ? (relY - tipH - 12) : Math.min(wrapRect.height - tipH - 8, relY + 22);
+
+      tip.style.left = Math.round(left) + 'px';
+      tip.style.top = Math.round(top) + 'px';
+
+      const ring = document.getElementById('analytics-active-ring');
+      if (ring) {
+        ring.setAttribute('cx', pt.svgX);
+        ring.setAttribute('cy', pt.svgY);
+        ring.classList.remove('hidden');
+      }
+    };
+
+    window.__classproHideAnalyticsPoint = function () {
+      const tip = document.getElementById('analytics-participation-tooltip');
+      if (tip) tip.classList.add('hidden');
+      const ring = document.getElementById('analytics-active-ring');
+      if (ring) ring.classList.add('hidden');
+    };
+
+    function renderAdminAnalyticsPage() {
+      const results = Array.isArray(state.data.results) ? state.data.results : [];
+      const papers = Array.isArray(state.data.papers) ? state.data.papers : [];
+
+      // Build chronological exam participation series across relevant papers
+      const resultsByPaper = new Map();
+      results.forEach(r => {
+        if (!r || !r.paperId) return;
+        if (!resultsByPaper.has(r.paperId)) resultsByPaper.set(r.paperId, []);
+        resultsByPaper.get(r.paperId).push(r);
+      });
+
+      const chartPapers = papers
+        .filter(p => p && (p.status === 'Published' || resultsByPaper.has(p.id)))
+        .slice()
+        .sort((a, b) => {
+          const ta = Date.parse(a.createdAtIso || a.createdAt || '') || 0;
+          const tb = Date.parse(b.createdAtIso || b.createdAt || '') || 0;
+          if (ta !== tb) return ta - tb;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+
+      const series = chartPapers.map((p, idx) => {
+        const pRes = resultsByPaper.get(p.id) || [];
+        const uniqueStudents = new Set(pRes.map(r => r.studentId).filter(Boolean)).size;
+        const attempts = pRes.length;
+        const count = uniqueStudents || attempts;
+        const avgScore = attempts ? Math.round(pRes.reduce((s, r) => s + Number(r.percentage || 0), 0) / attempts) : 0;
+        const dateRaw = p.createdAt || (p.createdAtIso ? String(p.createdAtIso).slice(0, 10) : '');
+        return {
+          idx,
+          id: p.id,
+          title: p.title || 'Untitled Paper',
+          shortTitle: shortenChartLabel(p.title || 'Paper ' + (idx + 1), chartPapers.length > 8 ? 13 : 18),
+          dateLabel: dateRaw || 'Date N/A',
+          status: p.status || '',
+          students: count,
+          attempts,
+          avgScore,
+          delta: null
+        };
+      });
+
+      for (let i = 1; i < series.length; i++) {
+        series[i].delta = series[i].students - series[i - 1].students;
+      }
+
+      const maxVal = series.reduce((m, s) => Math.max(m, s.students), 0);
+      const yStep = maxVal <= 5 ? 1 : maxVal <= 20 ? 5 : maxVal <= 50 ? 10 : maxVal <= 100 ? 20 : Math.ceil(maxVal / 5 / 10) * 10;
+      const yMax = Math.max(4, Math.ceil(Math.max(maxVal, 1) / yStep) * yStep);
+      const yTicks = [];
+      const tickStep = Math.max(1, Math.round(yMax / 4));
+      for (let v = 0; v <= yMax; v += tickStep) yTicks.push(v);
+      if (yTicks[yTicks.length - 1] < yMax) yTicks.push(yMax);
+
+      const svgW = Math.max(720, series.length * 88);
+      const svgH = 310;
+      const padL = 56;
+      const padR = 28;
+      const padT = 26;
+      const padB = series.length > 5 ? 78 : 54;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+
+      const coords = series.map((pt, i) => {
+        const x = series.length === 1
+          ? padL + plotW / 2
+          : padL + (i / (series.length - 1)) * plotW;
+        const y = padT + plotH - (pt.students / yMax) * plotH;
+        const svgX = Math.round(x * 10) / 10;
+        const svgY = Math.round(y * 10) / 10;
+        pt.svgX = svgX;
+        pt.svgY = svgY;
+        return pt;
+      });
+
+      window.__classproAnalyticsPoints = coords;
+
+      const linePath = coords.map((p, i) => (i === 0 ? 'M' : 'L') + p.svgX + ' ' + p.svgY).join(' ');
+      const areaPath = coords.length > 1
+        ? `${linePath} L ${coords[coords.length - 1].svgX} ${padT + plotH} L ${coords[0].svgX} ${padT + plotH} Z`
+        : '';
+
+      const totalAttempts = results.length;
+      const peakStudents = series.reduce((m, s) => Math.max(m, s.students), 0);
+      const latestPoint = series.length ? series[series.length - 1] : null;
+      const hasAnyData = series.length > 0 && (totalAttempts > 0 || series.some(s => s.students > 0) || series.length > 0);
+
+      let chartInnerHtml = '';
+      if (!series.length) {
+        chartInnerHtml = `
+          <div class="py-12 px-4 text-center rounded-2xl bg-[#FBF7EC]/70 border border-dashed border-[#1F3D2B]/15">
+            <div class="w-12 h-12 rounded-2xl bg-[#F3EEDC] text-[#2F5A40] flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="line-chart" class="w-6 h-6"></i>
+            </div>
+            <div class="text-sm font-bold text-slate-800">No exam papers or student attempts yet</div>
+            <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Publish an MCQ exam paper and collect student attempts to view the participation rise-and-fall trend across papers.</p>
+          </div>
+        `;
+      } else {
+        chartInnerHtml = `
+          ${totalAttempts === 0 ? `
+            <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-[#F3EEDC] border border-[#C9953A]/35 text-xs font-semibold text-[#1F3D2B]">
+              Published exam papers are shown below with 0 student attempts recorded so far in this scope.
+            </div>
+          ` : ''}
+          <div id="analytics-participation-chart-wrap" class="relative" onmouseleave="window.__classproHideAnalyticsPoint()">
+            <div class="overflow-x-auto pb-2">
+              <svg
+                viewBox="0 0 ${svgW} ${svgH}"
+                class="w-full h-auto block select-none"
+                style="min-width: ${Math.min(svgW, Math.max(520, series.length * 72))}px;"
+                role="img"
+                aria-label="Line chart of student exam participation across exam papers"
+              >
+                <defs>
+                  <linearGradient id="analyticsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#2F5A40" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#2F5A40" stop-opacity="0.01" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Horizontal Gridlines & Y-Axis Ticks -->
+                ${yTicks.map(tick => {
+                  const ty = Math.round((padT + plotH - (tick / yMax) * plotH) * 10) / 10;
+                  return `
+                    <line x1="${padL}" y1="${ty}" x2="${svgW - padR}" y2="${ty}" stroke="rgba(31, 61, 43, 0.10)" stroke-dasharray="${tick === 0 ? '' : '4 4'}" />
+                    <text x="${padL - 10}" y="${ty + 4}" text-anchor="end" fill="#6B7568" font-size="11" font-weight="600">${tick}</text>
+                  `;
+                }).join('')}
+
+                <!-- Y-Axis & X-Axis Lines -->
+                <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(31, 61, 43, 0.18)" />
+                <line x1="${padL}" y1="${padT + plotH}" x2="${svgW - padR}" y2="${padT + plotH}" stroke="rgba(31, 61, 43, 0.22)" />
+
+                <!-- Y-Axis Label -->
+                <text x="16" y="${padT + plotH / 2}" text-anchor="middle" fill="#6B7568" font-size="11" font-weight="700" transform="rotate(-90 16 ${padT + plotH / 2})">Students</text>
+
+                <!-- Area Fill & Line -->
+                ${areaPath ? `<path d="${areaPath}" fill="url(#analyticsAreaGrad)" />` : ''}
+                ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="#1F3D2B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+
+                <!-- Active Hover Halo -->
+                <circle id="analytics-active-ring" cx="0" cy="0" r="10" fill="rgba(201, 149, 58, 0.25)" stroke="#C9953A" stroke-width="2" class="hidden pointer-events-none" />
+
+                <!-- X-Axis Labels, Markers & Hit Targets -->
+                ${coords.map(p => {
+                  const angled = series.length > 5;
+                  const labelY = padT + plotH + (angled ? 18 : 22);
+                  return `
+                    <g>
+                      <line x1="${p.svgX}" y1="${padT + plotH}" x2="${p.svgX}" y2="${padT + plotH + 5}" stroke="rgba(31, 61, 43, 0.24)" />
+                      ${angled
+                        ? `<text x="${p.svgX}" y="${labelY}" text-anchor="end" fill="#1F2A24" font-size="11" font-weight="600" transform="rotate(-26 ${p.svgX} ${labelY})">${escHtml(p.shortTitle)}</text>`
+                        : `<text x="${p.svgX}" y="${labelY}" text-anchor="middle" fill="#1F2A24" font-size="11" font-weight="600">${escHtml(p.shortTitle)}</text>`
+                      }
+                      <circle cx="${p.svgX}" cy="${p.svgY}" r="5.5" fill="#FFFDF7" stroke="#1F3D2B" stroke-width="2.75" class="pointer-events-none" />
+                      ${series.length <= 16 ? `<text x="${p.svgX}" y="${Math.max(14, p.svgY - 11)}" text-anchor="middle" fill="#2F5A40" font-size="11" font-weight="800" class="pointer-events-none">${p.students}</text>` : ''}
+                      <circle
+                        cx="${p.svgX}"
+                        cy="${p.svgY}"
+                        r="18"
+                        fill="transparent"
+                        tabindex="0"
+                        class="cursor-pointer outline-none"
+                        aria-label="${escHtml(p.title)}: ${p.students} students faced"
+                        onmouseenter="window.__classproShowAnalyticsPoint(this, ${p.idx})"
+                        onfocus="window.__classproShowAnalyticsPoint(this, ${p.idx})"
+                        onclick="window.__classproShowAnalyticsPoint(this, ${p.idx})"
+                        onblur="window.__classproHideAnalyticsPoint()"
+                      />
+                    </g>
+                  `;
+                }).join('')}
+              </svg>
+            </div>
+            <div class="text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-1">Exam Papers (Chronological Order)</div>
+
+            <!-- Interactive Floating Tooltip -->
+            <div
+              id="analytics-participation-tooltip"
+              class="hidden pointer-events-none absolute z-20 w-60 rounded-xl bg-[#FFFDF7] border border-[#C9953A]/55 shadow-xl p-3 text-left"
+              style="left: 0; top: 0;"
+            ></div>
+          </div>
+        `;
+      }
 
       return `
         <div class="space-y-6">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900">${t('analytics')}</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Exam-year based score distribution, pass rates, and subject performance breakdown.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Exam-year based student participation trends and paper-by-paper performance benchmarks.</p>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <!-- Pass vs Fail Overview -->
-            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
-              <h3 class="font-bold text-slate-900 mb-1">Overall Pass Rate</h3>
-              <p class="text-xs text-slate-500 mb-6">Based on ${total} graded exam attempts</p>
-
-              <div class="flex items-center gap-6">
-                <div class="w-28 h-28 rounded-full border-8 border-[#C9953A] flex flex-col items-center justify-center shrink-0 bg-[#F3EEDC]">
-                  <span class="text-2xl font-extrabold text-[#2F5A40]">${passRate}%</span>
-                  <span class="text-[10px] font-bold uppercase text-slate-500">Pass Rate</span>
-                </div>
-                <div class="flex-1 space-y-3">
-                  <div>
-                    <div class="flex justify-between text-xs font-bold mb-1">
-                      <span class="text-emerald-700">Passed (${passedCount})</span>
-                      <span>${passRate}%</span>
-                    </div>
-                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div class="h-full bg-emerald-500 rounded-full" style="width: ${passRate}%"></div>
-                    </div>
-                  </div>
-                  <div>
-                    <div class="flex justify-between text-xs font-bold mb-1">
-                      <span class="text-rose-700">Failed (${failedCount})</span>
-                      <span>${total ? 100 - passRate : 0}%</span>
-                    </div>
-                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div class="h-full bg-rose-500 rounded-full" style="width: ${total ? 100 - passRate : 0}%"></div>
-                    </div>
-                  </div>
-                </div>
+          <!-- Exam Participation Line Chart (by Exam Papers) -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Student Exam Participation Trend</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Number of students who faced each exam paper over time (hover or tap points for details)</p>
               </div>
+              ${hasAnyData ? `
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="px-2.5 py-1 rounded-lg bg-[#F3EEDC] text-[#1F3D2B] font-bold">Papers: ${series.length}</span>
+                  <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold">Peak: ${peakStudents}</span>
+                  ${latestPoint ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">Latest: ${latestPoint.students}</span>` : ''}
+                </div>
+              ` : ''}
             </div>
-
-            <!-- Score Distribution Chart -->
-            <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
-              <h3 class="font-bold text-slate-900 mb-1">Grade Distribution</h3>
-              <p class="text-xs text-slate-500 mb-5">Student count across performance tiers</p>
-
-              <div class="space-y-3.5">
-                ${brackets.map(b => {
-                  const pct = total ? Math.round((b.count / total) * 100) : 0;
-                  return `
-                    <div>
-                      <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                        <span>${b.label}</span>
-                        <span class="font-bold">${b.count} students (${pct}%)</span>
-                      </div>
-                      <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full ${b.color} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            </div>
+            ${chartInnerHtml}
           </div>
 
           <!-- Per-Paper Performance Summary -->
@@ -4539,20 +4744,20 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-sm">
-                  ${state.data.papers.map(p => {
+                  ${papers.length ? papers.map(p => {
                     const pResults = results.filter(r => r.paperId === p.id);
                     const avg = pResults.length ? Math.round(pResults.reduce((s, r) => s + r.percentage, 0) / pResults.length) : 0;
                     const high = pResults.length ? Math.max(...pResults.map(r => r.percentage)) : 0;
                     return `
                       <tr>
-                        <td class="py-3.5 px-6 font-bold text-slate-900">${p.title}</td>
+                        <td class="py-3.5 px-6 font-bold text-slate-900">${escHtml(p.title)}</td>
                         <td class="py-3.5 px-4 text-slate-600">${pResults.length}</td>
                         <td class="py-3.5 px-4 font-bold text-emerald-600">${high}%</td>
                         <td class="py-3.5 px-4 font-bold text-[#2F5A40]">${avg}%</td>
                         <td class="py-3.5 px-6 text-right text-slate-500">${p.passMark}%</td>
                       </tr>
                     `;
-                  }).join('')}
+                  }).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-400">No exam papers in this scope yet.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -6686,6 +6891,7 @@
         id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
         duration: p.duration, passMark: p.pass_mark, status: p.status,
         targetBatches: p.target_batches || [], createdAt: (p.created_at || '').slice(0, 10),
+        createdAtIso: p.created_at || '',
         questions: qBy.get(p.id) || []
       };
     });
