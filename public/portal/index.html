@@ -3780,6 +3780,9 @@
               <button onclick="togglePaperStatus('${escHtml(paper.id)}')" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition">
                 ${paper.status === 'Published' ? 'Unpublish to Draft' : 'Publish Exam'}
               </button>
+              <button onclick="openPdfMcqImportModal('${escHtml(paper.id)}')" class="px-4 py-2.5 rounded-xl border border-[#2F5A40] hover:bg-[#F3EEDC] text-[#1F3D2B] text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="file-up" class="w-4 h-4"></i> Upload PDF &amp; Auto-Extract Questions
+              </button>
               <button onclick="openQuestionModal('${escHtml(paper.id)}')" class="px-4 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i> Add Question
               </button>
@@ -3794,6 +3797,9 @@
               </div>
               <h3 class="text-base font-bold text-slate-900">No Questions Added Yet</h3>
               <p class="text-sm text-slate-500 max-w-md mx-auto mt-1 mb-5">Start building your examination paper by adding multiple-choice questions with options, marks, and explanations.</p>
+              <button onclick="openPdfMcqImportModal('${escHtml(paper.id)}')" class="px-5 py-2.5 rounded-xl border border-[#2F5A40] hover:bg-[#F3EEDC] text-[#1F3D2B] text-sm font-bold inline-flex items-center gap-2 mr-2">
+                <i data-lucide="file-up" class="w-4 h-4"></i> Upload PDF &amp; Auto-Extract Questions
+              </button>
               <button onclick="openQuestionModal('${escHtml(paper.id)}')" class="px-5 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-sm font-bold inline-flex items-center gap-2">
                 <i data-lucide="plus" class="w-4 h-4"></i> Add First Question
               </button>
@@ -8991,6 +8997,7 @@
 <script src="/portal/pdf-exam-admin.js?v=20261205f"></script>
 <script src="/portal/pdf-exam-student.js?v=20261206b"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
+<script src="/portal/pdf-mcq-extractor.js?v=20261207a"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
