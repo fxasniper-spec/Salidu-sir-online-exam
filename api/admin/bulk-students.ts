@@ -481,7 +481,7 @@ export async function POST(request: Request): Promise<Response> {
       existingIds.add(studentCode);
       existingNameBirthdays.add(nameBirthdayKey);
 
-      const effectivePassword = rawPassword || birthday;
+      const effectivePassword = rawPassword || birthday.replace(/-/g, '');
 
       prepared.push({
         full_name: fullName,

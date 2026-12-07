@@ -2361,12 +2361,12 @@
                   <form onsubmit="handleLogin(event)" class="space-y-4">
                     <div>
                       <label class="block text-xs font-bold uppercase tracking-wider text-[#1F2A24] mb-1.5">Student ID or Admin Email</label>
-                      <input type="text" id="student-id" required autocomplete="username" placeholder="e.g. SM26001  (Admin: your email)" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
+                      <input type="text" id="student-id" required autocomplete="username" placeholder="e.g. SM28001  (Admin: your email)" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label class="block text-xs font-bold uppercase tracking-wider text-[#1F2A24] mb-1.5">${t('passwordLabel')}</label>
-                      <input type="password" id="login-password" required placeholder="Birthday (YYYY-MM-DD) or assigned password" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
-                      <p class="text-[11px] text-[#6B7568] mt-1.5">Students: default login password is your Birthday in <span class="font-mono font-semibold text-[#1F2A24]">YYYY-MM-DD</span> format (e.g. <span class="font-mono">2007-05-14</span>).</p>
+                      <input type="password" id="login-password" required placeholder="Birthday (YYYYMMDD) or assigned password" class="w-full px-4 py-3 rounded-xl border border-[#1F3D2B]/12 outline-none text-sm transition" />
+                      <p class="text-[11px] text-[#6B7568] mt-1.5">Students: default login password is your Birthday in <span class="font-mono font-semibold text-[#1F2A24]">YYYYMMDD</span> digits without hyphens (e.g. <span class="font-mono">20070118</span>).</p>
                     </div>
                     <button type="submit" id="login-submit-btn" class="w-full py-3.5 px-4 bg-[#1F3D2B] hover:bg-[#2F5A40] disabled:opacity-60 text-[#FBF7EC] font-bold rounded-xl transition flex items-center justify-center gap-2 text-sm">
                       <i data-lucide="log-in" class="w-4 h-4"></i> <span>${t('signInBtn')}</span>
@@ -2392,7 +2392,7 @@
 
     function handleLogin(e) {
       e.preventDefault();
-      const studentId = document.getElementById('student-id').value.trim().toUpperCase();
+      const studentId = document.getElementById('student-id').value.trim().replace(/\s+/g, '').toUpperCase();
       const password = document.getElementById('login-password').value;
       const user = state.data.users.find(u => u.role === 'student' && String(u.id).toUpperCase() === studentId && u.password === password);
       if (!user) {
@@ -2911,6 +2911,7 @@
           String(s.name || '').toLowerCase().includes(q) ||
           String(s.id || '').toLowerCase().includes(q) ||
           String(s.birthday || '').toLowerCase().includes(q) ||
+          String(s.birthday || '').replace(/-/g, '').toLowerCase().includes(q) ||
           String(s.email || '').toLowerCase().includes(q) ||
           String(s.institute || '').toLowerCase().includes(q) ||
           String(s.district || '').toLowerCase().includes(q);
@@ -2983,7 +2984,7 @@
               ? `<div class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">${escHtml(s.institute)}${s.district ? ` · <span class="font-medium text-slate-500">${escHtml(s.district)}</span>` : ''}</div>`
               : (s.district ? `<div class="text-[11px] text-slate-500 mt-1">${escHtml(s.district)}</div>` : '<div class="text-[11px] text-slate-400 mt-1">No institute</div>')}
           </td>
-          <td class="py-4 px-4 text-slate-600 text-xs">${s.birthday ? `<span class="font-mono font-semibold text-slate-800">${escHtml(s.birthday)}</span>` : '<span class="text-slate-400">Not set</span>'}</td>
+          <td class="py-4 px-4 text-slate-600 text-xs">${s.birthday ? `<div><span class="font-mono font-semibold text-slate-800">${escHtml(s.birthday)}</span></div><div class="text-[11px] text-slate-500 mt-0.5">Default PW: <span class="font-mono font-bold text-[#2F5A40]">${escHtml(String(s.birthday).replace(/-/g, ''))}</span></div>` : '<span class="text-slate-400">Not set</span>'}</td>
           <td class="py-4 px-4">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${s.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
               <span class="w-1.5 h-1.5 rounded-full ${s.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
@@ -3096,7 +3097,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl font-extrabold text-slate-900">${t('students')}</h1>
-              <p class="text-sm text-slate-500 mt-0.5">Manage enrolled students by Exam Year, Institute / Class, and Birthday (YYYY-MM-DD) login credentials.</p>
+              <p class="text-sm text-slate-500 mt-0.5">Manage enrolled students by Exam Year, Institute / Class, and Birthday (<span class="font-mono">YYYYMMDD</span>, e.g. <span class="font-mono">20070118</span>) default login credentials.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 self-start">
               <button type="button" onclick="openManageInstitutesModal()" class="px-3.5 py-2.5 bg-white hover:bg-[#F3EEDC] text-[#1F3D2B] border border-slate-200 text-sm font-bold rounded-xl shadow-xs flex items-center gap-2 transition">
@@ -3117,7 +3118,7 @@
           <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input type="text" id="student-search-input" value="${escHtml(state.studentSearch)}" oninput="updateStudentSearch(this.value)" placeholder="Search by Name, Student ID, Birthday (YYYY-MM-DD), or Institute..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-[#C9953A] outline-none" />
+              <input type="text" id="student-search-input" value="${escHtml(state.studentSearch)}" oninput="updateStudentSearch(this.value)" placeholder="Search by Name, Student ID, Birthday (YYYYMMDD or YYYY-MM-DD), or Institute..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-[#C9953A] outline-none" />
             </div>
             <select onchange="state.studentFilter = this.value; render();" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white outline-none">
               <option value="All" ${state.studentFilter === 'All' ? 'selected' : ''}>All Statuses</option>
@@ -3134,7 +3135,7 @@
                   <tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/70">
                     <th class="py-3.5 px-6">Student ID & Name</th>
                     <th class="py-3.5 px-4">Exam Year & Institute</th>
-                    <th class="py-3.5 px-4">Birthday (Default Password)</th>
+                    <th class="py-3.5 px-4">Birthday &amp; Default Password (YYYYMMDD)</th>
                     <th class="py-3.5 px-4">${t('status')}</th>
                     <th class="py-3.5 px-6 text-right">${t('actions')}</th>
                   </tr>
@@ -3166,7 +3167,7 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Birthday (Default Password)</label>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Birthday (Default PW: YYYYMMDD)</label>
                 <input type="date" id="stu-birthday" required value="${existing ? existing.birthday || '' : ''}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
               </div>
               <div>
@@ -3226,6 +3227,7 @@
           return m ? Math.max(max, parseInt(m[1], 10)) : max;
         }, 0) + 1;
         while (usedStuIds.has('SM' + stuYy + String(nextStuNum).padStart(3, '0'))) nextStuNum += 1;
+        const defaultPw = birthday.replace(/-/g, '');
         const newStu = {
           id: 'SM' + stuYy + String(nextStuNum).padStart(3, '0'),
           name,
@@ -3234,10 +3236,10 @@
           batch,
           status,
           role: "student",
-          password: birthday
+          password: defaultPw
         };
         state.data.users.push(newStu);
-        showToast(`Student ${name} enrolled (Default password: ${birthday}).`);
+        showToast(`Student ${name} enrolled (Default password: ${defaultPw}).`);
       }
       saveData();
       closeCustomModal();
@@ -6581,7 +6583,7 @@
   window.__classproSb = sb; // used by the Exam Year module (RLS still protects every call)
 
   function studentEmail(id) {
-    return String(id).trim().toLowerCase() + '@students.classpro.app';
+    return String(id).trim().replace(/\s+/g, '').toLowerCase() + '@students.classpro.app';
   }
   function escAttr(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -7006,7 +7008,8 @@
     e.preventDefault();
     if (loggingIn) return;
     var raw = document.getElementById('student-id').value.trim();
-    var password = document.getElementById('login-password').value;
+    var rawPassword = document.getElementById('login-password').value;
+    var password = /^\s*\d{8}\s*$/.test(rawPassword) ? rawPassword.trim() : rawPassword;
     var isEmail = raw.indexOf('@') !== -1;
     var email = isEmail ? raw.toLowerCase() : studentEmail(raw);
     var loginBtn = document.getElementById('login-submit-btn');
@@ -7318,14 +7321,20 @@
   }
   window.__classproNormalizeBirthday = normalizeBirthdayValue;
 
+  function defaultPasswordFromBirthday(raw) {
+    var norm = normalizeBirthdayValue(raw);
+    return norm ? norm.replace(/-/g, '') : '';
+  }
+  window.__classproDefaultPasswordFromBirthday = defaultPasswordFromBirthday;
+
   window.handleStudentBirthdayInput = function (el, isExisting) {
     if (!el || isExisting) return;
     var pwEl = document.getElementById('stu-password');
     if (!pwEl) return;
     if (pwEl.dataset.manualEdit === '1') return;
-    var norm = normalizeBirthdayValue(el.value);
-    if (norm) {
-      pwEl.value = norm;
+    var defaultPw = defaultPasswordFromBirthday(el.value);
+    if (defaultPw) {
+      pwEl.value = defaultPw;
       pwEl.dataset.autoFilled = '1';
     } else if (pwEl.dataset.autoFilled === '1') {
       pwEl.value = '';
@@ -7400,16 +7409,16 @@
         '<form onsubmit="saveStudentForm(event, \'' + (existing ? existing.id : '') + '\')" class="space-y-4 mt-4">' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
             '<div><label class="' + labelCls + '">Student ID (login username)</label>' +
-              '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(initialAutoId) + '" data-last-auto="' + escAttr(initialAutoId) + '" data-auto-generated="' + (existing ? '0' : '1') + '" oninput="this.dataset.manualEdit = (this.value.trim() && this.value.trim().toUpperCase() !== (this.dataset.lastAuto || \'\').toUpperCase()) ? \'1\' : \'0\'" placeholder="e.g. SM26001" class="' + inputCls + ' font-mono" /></div>' +
+              '<input type="text" id="stu-id" ' + (existing ? 'disabled' : '') + ' value="' + escAttr(initialAutoId) + '" data-last-auto="' + escAttr(initialAutoId) + '" data-auto-generated="' + (existing ? '0' : '1') + '" oninput="this.dataset.manualEdit = (this.value.trim() && this.value.trim().toUpperCase() !== (this.dataset.lastAuto || \'\').toUpperCase()) ? \'1\' : \'0\'" placeholder="e.g. SM28001" class="' + inputCls + ' font-mono" /></div>' +
             '<div><label class="' + labelCls + '">' + (existing ? 'New Password (leave empty to keep)' : 'Password *') + '</label>' +
-              '<input type="text" id="stu-password" ' + (existing ? '' : 'required') + ' minlength="6" autocomplete="off" placeholder="YYYY-MM-DD (auto from Birthday)" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" class="' + inputCls + ' font-mono" /></div>' +
+              '<input type="text" id="stu-password" ' + (existing ? '' : 'required') + ' minlength="6" autocomplete="off" placeholder="YYYYMMDD e.g. 20070118 (auto from Birthday)" oninput="this.dataset.manualEdit = this.value.trim() ? \'1\' : \'0\'" class="' + inputCls + ' font-mono" /></div>' +
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
             '<div><label class="' + labelCls + '">Full Name *</label>' +
               '<input type="text" id="stu-name" required value="' + escAttr(existing ? existing.name : '') + '" placeholder="e.g. කවිඳු පෙරේරා" class="' + inputCls + '" /></div>' +
             '<div><label class="' + labelCls + '">Birthday (Date of Birth) ' + (existing ? '(optional)' : '*') + '</label>' +
               '<input type="date" id="stu-birthday" ' + (existing ? '' : 'required') + ' max="' + new Date().toISOString().slice(0, 10) + '" value="' + escAttr(existing ? normalizeBirthdayValue(existing.birthday) : '') + '" onchange="handleStudentBirthdayInput(this, ' + (existing ? 'true' : 'false') + ')" oninput="handleStudentBirthdayInput(this, ' + (existing ? 'true' : 'false') + ')" class="' + inputCls + ' font-mono" />' +
-              (!existing ? '<p class="text-[11px] text-slate-500 mt-1">Default password format: <span class="font-mono font-semibold">YYYY-MM-DD</span> (auto-fills Password).</p>' : '') +
+              (!existing ? '<p class="text-[11px] text-slate-500 mt-1">Default password format: <span class="font-mono font-semibold">YYYYMMDD</span> (e.g. <span class="font-mono">20070118</span>, auto-fills Password).</p>' : '') +
             '</div>' +
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
@@ -7523,7 +7532,7 @@
     });
     if (dup) { showToast('A student with the same Full Name and Birthday already exists (' + dup.id + '). No duplicate was created.', 'error'); return; }
     var pw = document.getElementById('stu-password').value.trim();
-    if (!existingId && !pw && birthday) pw = birthday;
+    if (!existingId && !pw && birthday) pw = birthday.replace(/-/g, '');
     var btn = document.getElementById('stu-save-btn');
 
     if (existingId) {
@@ -8194,7 +8203,8 @@
     var pin = o.password || getRecentPin(id);
     var waDigits = formatSriLankaPhone(o.whatsapp || o.phone || '');
     var url = portalLoginUrl();
-    var isBdayPin = !!(pin && birthday && pin === birthday);
+    var bdayPin = birthday ? birthday.replace(/-/g, '') : '';
+    var isBdayPin = !!(pin && bdayPin && pin === bdayPin);
 
     var brandName = (typeof state !== 'undefined' && state.data && state.data.settings && state.data.settings.instituteName) || ((window.SITE_CONFIG && window.SITE_CONFIG.brandShort) || 'සලිදු මදුක්‍රිශාන්');
     var lines;
@@ -8205,7 +8215,7 @@
         '',
         '🌐 Portal URL: ' + url,
         '🆔 Student ID / Username: ' + id,
-        '🔑 Password: ' + pin + (isBdayPin ? ' (උපන්දිනය YYYY-MM-DD)' : ''),
+        '🔑 Password: ' + pin + (isBdayPin ? ' (උපන්දිනය YYYYMMDD)' : ''),
         birthday ? ('🎂 Birthday: ' + birthday) : '',
         batch ? ('📚 Exam Year: ' + batch) : '',
         institute ? ('🏫 Institute / Class: ' + institute) : '',
@@ -8225,9 +8235,9 @@
         institute ? ('🏫 Institute / Class: ' + institute) : '',
         '',
         birthday
-          ? '🔑 මුරපදය (Password): ඔබගේ උපන්දිනය (YYYY-MM-DD, උදා: ' + birthday + ') භාවිතා කරන්න.'
-          : 'ඔබගේ Student ID සහ මුරපදය (උපන්දිනය YYYY-MM-DD) භාවිතා කර Portal වෙත පිවිසෙන්න.',
-        '(Please sign in using your Student ID and Birthday YYYY-MM-DD password.)'
+          ? '🔑 මුරපදය (Password): ඔබගේ උපන්දිනය ඉලක්කම් 8 (YYYYMMDD, උදා: ' + bdayPin + ') භාවිතා කරන්න.'
+          : 'ඔබගේ Student ID සහ මුරපදය (උපන්දිනය YYYYMMDD) භාවිතා කර Portal වෙත පිවිසෙන්න.',
+        '(Please sign in using your Student ID and Birthday YYYYMMDD digits without hyphens, e.g. ' + (bdayPin || '20070118') + '.)'
       ];
     }
     var msg = lines.filter(function (x, i, arr) { return x !== '' || (i > 0 && arr[i - 1] !== ''); }).join('\n');
@@ -8763,8 +8773,8 @@
       var isAutoCode = !rawCode;
       var studentCode = rawCode;
 
-      var pwMode = 'Auto (Birthday YYYY-MM-DD)';
-      var pwPreview = birthday || '(invalid)';
+      var pwMode = 'Auto (YYYYMMDD)';
+      var pwPreview = birthday ? birthday.replace(/-/g, '') : '(invalid)';
       if (rawPassword) {
         pwMode = 'Custom CSV';
         pwPreview = rawPassword;
@@ -8866,7 +8876,7 @@
           '<div class="max-h-60 overflow-y-auto">' +
             '<table class="w-full text-left border-collapse text-xs">' +
               '<thead class="bg-slate-50 sticky top-0 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">' +
-                '<tr><th class="py-2.5 px-3">#</th><th class="py-2.5 px-3">Student ID</th><th class="py-2.5 px-3">Full Name</th><th class="py-2.5 px-3">Birthday & Default Password</th><th class="py-2.5 px-3">Exam Year & Institute</th><th class="py-2.5 px-3">Check</th></tr>' +
+                '<tr><th class="py-2.5 px-3">#</th><th class="py-2.5 px-3">Student ID</th><th class="py-2.5 px-3">Full Name</th><th class="py-2.5 px-3">Birthday &amp; Default Password (YYYYMMDD)</th><th class="py-2.5 px-3">Exam Year & Institute</th><th class="py-2.5 px-3">Check</th></tr>' +
               '</thead>' +
               '<tbody class="divide-y divide-slate-100">' +
                 shown.map(function (r) {
@@ -8913,6 +8923,7 @@
                 '<strong>' + bulkState.skipped.length + ' skipped</strong> · ' +
                 '<strong class="' + (bulkState.failed.length ? 'text-rose-700' : '') + '">' + bulkState.failed.length + ' failed</strong>' +
               '</div>' +
+              (created.length ? '<div class="text-[11px] text-slate-500 mt-0.5">Default passwords are exported in 8-digit <span class="font-mono font-semibold">YYYYMMDD</span> format (e.g. <span class="font-mono">20070118</span>).</div>' : '') +
             '</div>' +
             (created.length
               ? '<button type="button" onclick="window.__downloadBulkCredentialsCsv()" class="px-4 py-2.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
@@ -8936,7 +8947,7 @@
           '<div class="text-xs text-slate-600 space-y-1">' +
             '<div class="font-extrabold text-slate-900 text-sm">Step 1: Prepare your CSV file</div>' +
             '<div>Columns: <code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]">full_name,birthday,exam_year,institute,district,student_id,password,status</code></div>' +
-            '<div>Use Birthday format <code class="font-mono font-bold">YYYY-MM-DD</code> (e.g. <code class="font-mono">2007-05-14</code> — <code class="font-mono">DD/MM/YYYY</code> &amp; <code class="font-mono">DDMMYYYY</code> are auto-converted). Leave <code class="font-mono">password</code> blank to auto-use the student\'s <strong>Birthday (YYYY-MM-DD)</strong>, and leave <code class="font-mono">student_id</code> blank to auto-generate <code class="font-mono">SM26001</code>, <code class="font-mono">SM27001</code>… per batch year.</div>' +
+            '<div>Use Birthday format <code class="font-mono font-bold">YYYY-MM-DD</code> (e.g. <code class="font-mono">2007-01-18</code> — <code class="font-mono">DD/MM/YYYY</code> &amp; <code class="font-mono">DDMMYYYY</code> are auto-converted). Leave <code class="font-mono">password</code> blank to auto-set the default password to <strong><code class="font-mono">YYYYMMDD</code> without hyphens</strong> (e.g. <code class="font-mono">20070118</code>), and leave <code class="font-mono">student_id</code> blank to auto-generate <code class="font-mono">SM26001</code>, <code class="font-mono">SM28001</code>… per batch year.</div>' +
           '</div>' +
           '<button type="button" onclick="window.__downloadSampleStudentCsv()" class="shrink-0 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F3EEDC] border border-slate-200 text-xs font-bold text-[#1F3D2B] inline-flex items-center gap-1.5 shadow-xs">' +
             '<i data-lucide="file-down" class="w-4 h-4 text-[#2F5A40]"></i> Download Sample CSV' +
@@ -8993,12 +9004,13 @@
     if (!bulkState.createdCredentials.length) return;
     var rows = [['full_name', 'student_code', 'username_or_email', 'birthday', 'password', 'exam_year', 'institute', 'district', 'status']];
     bulkState.createdCredentials.forEach(function (c) {
+      var fallbackPw = c.birthday ? String(c.birthday).replace(/-/g, '') : '';
       rows.push([
         c.full_name,
         c.student_code,
         c.username_or_email,
         c.birthday || '',
-        c.password,
+        c.password || fallbackPw,
         c.batch || '',
         c.institute || '',
         c.district || '',
@@ -9232,7 +9244,7 @@
         '<div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">' +
           '<div>' +
             '<h3 class="text-lg font-extrabold text-slate-900">Bulk Student Import (CSV)</h3>' +
-            '<p class="text-xs text-slate-500 mt-0.5">Import up to 500 students with Full Name &amp; Birthday (default password: <span class="font-mono font-semibold">YYYY-MM-DD</span>).</p>' +
+            '<p class="text-xs text-slate-500 mt-0.5">Import up to 500 students with Full Name &amp; Birthday (default password: <span class="font-mono font-semibold">YYYYMMDD</span>, e.g. <span class="font-mono">20070118</span>).</p>' +
           '</div>' +
           '<button type="button" onclick="closeCustomModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>' +
         '</div>' +

@@ -630,7 +630,7 @@ async function startServer(): Promise<void> {
           existingIds.add(studentCode);
           existingNameBirthdays.add(nbKey);
 
-          const effectivePassword = rawPassword || birthday;
+          const effectivePassword = rawPassword || birthday.replace(/-/g, '');
 
           prepared.push({
             full_name: fullName,
