@@ -374,13 +374,16 @@
           '<td class="py-3.5 px-4">' + renderYearBadges(yrText) + '</td>' +
           '<td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">' + esc(fmtDateOnly(item.published_at)) + '</td>' +
           '<td class="py-3.5 px-4 text-slate-600 font-mono text-xs whitespace-nowrap">' + esc(fmtTimeOnly(item.published_at)) + '</td>' +
-          '<td class="py-3.5 px-6 text-right whitespace-nowrap"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' + esc(item.status || 'Published') + '</span></td>' +
+          '<td class="py-3.5 px-4 text-right whitespace-nowrap"><span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' + esc(item.status || 'Published') + '</span></td>' +
+          '<td class="py-3.5 pr-5 pl-2 text-right whitespace-nowrap">' +
+            (item.id ? '<button type="button" data-history-id="' + esc(item.id) + '" data-history-name="' + esc(item.exam_name || 'this entry') + '" onclick="window.__classproConfirmDeleteHistoryRow && window.__classproConfirmDeleteHistoryRow(this)" title="Remove from history" aria-label="Remove ' + esc(item.exam_name || 'entry') + ' from published history" class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition text-base leading-none font-semibold">&times;</button>' : '') +
+          '</td>' +
           '</tr>';
-      }).join('') : '<tr><td colspan="6" class="py-10 text-center text-slate-400">No PDF exams have been published yet.</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="py-10 text-center text-slate-400">No PDF exams have been published yet.</td></tr>';
 
       body = '<div class="overflow-x-auto"><table class="w-full text-left border-collapse">' +
         '<thead><tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/70">' +
-        '<th class="py-3.5 px-6 w-16">No.</th><th class="py-3.5 px-4">Paper Name</th><th class="py-3.5 px-4">Exam Year</th><th class="py-3.5 px-4">Published Date</th><th class="py-3.5 px-4">Published Time</th><th class="py-3.5 px-6 text-right">Status</th>' +
+        '<th class="py-3.5 px-6 w-16">No.</th><th class="py-3.5 px-4">Paper Name</th><th class="py-3.5 px-4">Exam Year</th><th class="py-3.5 px-4">Published Date</th><th class="py-3.5 px-4">Published Time</th><th class="py-3.5 px-4 text-right">Status</th><th class="py-3.5 pr-5 pl-2 w-12 text-right"><span class="sr-only">Action</span></th>' +
         '</tr></thead><tbody class="divide-y divide-slate-100 text-sm">' + trs + '</tbody></table></div>';
     }
 
@@ -1048,6 +1051,12 @@
     renderCardHtml: renderPdfCardHtml,
     matchesYear: matchesPdfExamYear,
     resolveTargets: resolvePdfExamTargets,
-    resolveYearLabel: resolvePdfExamYear
+    resolveYearLabel: resolvePdfExamYear,
+    removeHistoryLocal: function (rowId) {
+      var idStr = String(rowId || '');
+      S.history = (Array.isArray(S.history) ? S.history : []).filter(function (item) {
+        return String(item && item.id) !== idStr;
+      });
+    }
   };
 })();

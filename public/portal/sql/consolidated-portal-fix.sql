@@ -172,6 +172,13 @@ BEGIN
       ON public.published_exam_history FOR UPDATE TO authenticated
       USING (public.is_admin()) WITH CHECK (public.is_admin());
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'published_exam_history' AND policyname = 'Admins can delete published exam history'
+  ) THEN
+    CREATE POLICY "Admins can delete published exam history"
+      ON public.published_exam_history FOR DELETE TO authenticated
+      USING (public.is_admin());
+  END IF;
 END $$;
 
 -- 2c. public.pdf_exams columns + indexes + R2/CDN-safe guard trigger

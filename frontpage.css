@@ -792,15 +792,15 @@
 }
 
 .hero-stats-card {
-  max-width: 900px;
+  max-width: 660px;
   margin: 0 auto;
-  padding: 20px 28px;
+  padding: 20px 32px;
   background-color: var(--cream);
   border: 1px solid rgba(31, 61, 43, 0.08);
   border-radius: 20px;
   box-shadow: 0 16px 40px var(--shadow);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
 }
 
@@ -810,8 +810,8 @@
   align-items: center;
   text-align: center;
   gap: 4px;
-  padding: 4px 16px;
-  border-right: 1px solid rgba(31, 61, 43, 0.1);
+  padding: 4px 20px;
+  border-right: 1px solid rgba(31, 61, 43, 0.12);
 }
 
 .hero-stat-item:last-child {
@@ -1315,18 +1315,20 @@
   }
 
   .hero-stats-card {
-    grid-template-columns: 1fr;
-    padding: 12px 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 540px;
+    padding: 16px 20px;
     border-radius: 18px;
   }
 
   .hero-stat-item {
-    border-right: none;
-    border-bottom: 1px solid rgba(31, 61, 43, 0.1);
-    padding: 12px 8px;
+    border-right: 1px solid rgba(31, 61, 43, 0.12);
+    border-bottom: none;
+    padding: 6px 12px;
   }
 
   .hero-stat-item:last-child {
+    border-right: none;
     border-bottom: none;
   }
 
@@ -1518,7 +1520,16 @@
   }
 
   .hero-stats-card {
-    padding: 14px 68px 14px 18px;
+    max-width: 100%;
+    padding: 14px 14px;
+  }
+
+  .hero-stat-item {
+    padding: 6px 10px;
+  }
+
+  .hero-stat-label {
+    font-size: 0.86rem;
   }
 
   /* 5. Smaller 48px floating buttons stacked vertically bottom-right + bottom page clearance */

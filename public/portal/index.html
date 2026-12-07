@@ -588,6 +588,7 @@
       studentInstituteFilter: 'All',
       paperSearch: '',
       paperTypeFilter: 'All', // 'All' | 'MCQ' | 'PDF'
+      studentExamTypeFilter: 'All', // 'All' | 'MCQ' | 'PDF'
       resultPaperFilter: 'All',
       data: null
     };
@@ -705,6 +706,27 @@
 
     function getStudentAuthorizedPapers(student) {
       return state.data.papers.filter(p => canStudentAccessPaper(student, p));
+    }
+
+    function getPdfStudentBridgeData() {
+      if (window.pdfxStudent && typeof window.pdfxStudent.getData === 'function') {
+        return window.pdfxStudent.getData();
+      }
+      return { exams: [], loading: false, loaded: false, error: '' };
+    }
+
+    function getStudentAuthorizedPdfExams(student) {
+      const user = student || (state && state.currentUser);
+      if (!user || user.role !== 'student') return [];
+      const pdfData = getPdfStudentBridgeData();
+      const raw = Array.isArray(pdfData.exams) ? pdfData.exams : [];
+      const seen = new Set();
+      const examYears = (state && state.data && Array.isArray(state.data.examYears)) ? state.data.examYears : [];
+      return raw.filter(ex => {
+        if (!ex || !ex.id || seen.has(ex.id)) return false;
+        seen.add(ex.id);
+        return canStudentMatchExamTargets(user, ex.target_batches, examYears, ex.exam_year_id, true);
+      });
     }
 
     function renderExamTargetBadgesHtml(targets, emptyText = 'No class assigned') {
@@ -2552,6 +2574,9 @@
       if (state.currentUser.role === 'admin' && route === 'pdf-exams') {
         route = 'papers';
         state.paperTypeFilter = 'PDF';
+      } else if (state.currentUser.role !== 'admin' && route === 'pdf-exams') {
+        route = 'available-exams';
+        state.studentExamTypeFilter = 'PDF';
       }
       if (state.currentUser.role === 'admin' && window.pdfx && typeof window.pdfx.resetView === 'function') {
         window.pdfx.resetView();
@@ -3663,13 +3688,14 @@
                     <th class="py-3.5 px-4">Exam Year</th>
                     <th class="py-3.5 px-4">Published Date</th>
                     <th class="py-3.5 px-4">Published Time</th>
-                    <th class="py-3.5 px-6 text-right">Status</th>
+                    <th class="py-3.5 px-4 text-right">Status</th>
+                    <th class="py-3.5 pr-5 pl-2 w-12 text-right"><span class="sr-only">Action</span></th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-sm">
                   ${rows.length === 0 ? `
                     <tr>
-                      <td colspan="7" class="py-10 text-center text-slate-400">No exams have been published yet.</td>
+                      <td colspan="8" class="py-10 text-center text-slate-400">No exams have been published yet.</td>
                     </tr>
                   ` : rows.map((item, idx) => {
                     const isPdf = item.exam_type === 'PDF';
@@ -3697,11 +3723,24 @@
                       <td class="py-3.5 px-4">${renderHistoryYearBadges(yearLabel)}</td>
                       <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${escHistoryHtml(formatHistoryDate(item.published_at))}</td>
                       <td class="py-3.5 px-4 text-slate-600 font-mono text-xs whitespace-nowrap">${escHistoryHtml(formatHistoryTime(item.published_at))}</td>
-                      <td class="py-3.5 px-6 text-right whitespace-nowrap">
+                      <td class="py-3.5 px-4 text-right whitespace-nowrap">
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
                           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                           ${escHistoryHtml(item.status || 'Published')}
                         </span>
+                      </td>
+                      <td class="py-3.5 pr-5 pl-2 text-right whitespace-nowrap">
+                        ${item.id ? `
+                          <button
+                            type="button"
+                            data-history-id="${escHistoryHtml(item.id)}"
+                            data-history-name="${escHistoryHtml(item.exam_name || 'this entry')}"
+                            onclick="window.__classproConfirmDeleteHistoryRow && window.__classproConfirmDeleteHistoryRow(this)"
+                            title="Remove from history"
+                            aria-label="Remove ${escHistoryHtml(item.exam_name || 'entry')} from published history"
+                            class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition text-base leading-none font-semibold"
+                          >&times;</button>
+                        ` : ''}
                       </td>
                     </tr>
                   `;
@@ -6110,6 +6149,8 @@
     function renderStudentDashboard() {
       const user = state.currentUser;
       const publishedPapers = getStudentAuthorizedPapers(user);
+      const publishedPdfExams = getStudentAuthorizedPdfExams(user);
+      const totalAvailableCount = publishedPapers.length + publishedPdfExams.length;
       const myResults = state.data.results.filter(r => r.studentId === user.id);
       const avgScore = myResults.length
         ? Math.round(myResults.reduce((s, r) => s + r.percentage, 0) / myResults.length)
@@ -6125,7 +6166,7 @@
               </span>
               <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#FBF7EC]">Welcome back, ${escHtml(user.name)}!</h1>
               <p class="text-[#FBF7EC]/85 text-sm mt-1 max-w-xl">
-                You have <strong>${publishedPapers.length} published exam(s)</strong> assigned to your <strong>${escHtml(normalizeBatchCode(user.batch))}</strong> batch. Track your progress and download official report cards anytime.
+                You have <strong>${totalAvailableCount} published exam(s)</strong> assigned to your <strong>${escHtml(normalizeBatchCode(user.batch))}</strong> batch. Track your progress and download official report cards anytime.
               </p>
             </div>
             <button onclick="navigate('available-exams')" class="px-5 py-3 rounded-xl bg-[#FBF7EC] text-[#1F3D2B] hover:bg-[#F1E2BE] font-extrabold text-sm shadow-md shrink-0 inline-flex items-center gap-2 transition self-start sm:self-center">
@@ -6137,7 +6178,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
               <div class="text-xs font-bold uppercase text-slate-400">Available Exams</div>
-              <div class="text-3xl font-extrabold text-slate-900 mt-2">${publishedPapers.length}</div>
+              <div class="text-3xl font-extrabold text-slate-900 mt-2">${totalAvailableCount}</div>
               <div class="text-xs text-[#2F5A40] font-semibold mt-1">Ready to attempt</div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
@@ -6195,94 +6236,214 @@
       return (paper.questions || []).reduce((s, q) => s + Number(q.marks || 0), 0);
     }
 
+    function setStudentExamTypeFilter(type) {
+      state.studentExamTypeFilter = (type === 'MCQ' || type === 'PDF') ? type : 'All';
+      render();
+    }
+
     function renderAvailableExamsPage() {
       const user = state.currentUser;
       const studentBatch = normalizeBatchCode(user.batch);
       const publishedPapers = getStudentAuthorizedPapers(user);
+      const pdfData = getPdfStudentBridgeData();
+      if (!pdfData.loaded && !pdfData.loading && !pdfData.error && window.pdfxStudent && typeof window.pdfxStudent.ensureLoaded === 'function') {
+        window.pdfxStudent.ensureLoaded(true);
+      }
+      const publishedPdfExams = getStudentAuthorizedPdfExams(user);
       const myResults = state.data.results.filter(r => r.studentId === user.id);
+      const nowClockMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
+      const hasServerClock = typeof window.__classproHasServerClock === 'function' ? window.__classproHasServerClock() : false;
+
+      const combined = [];
+      publishedPapers.forEach((p, idx) => {
+        const ts = Date.parse(p.createdAtIso || p.createdAt || '') || 0;
+        combined.push({ kind: 'MCQ', sortMs: ts, orderIdx: idx, raw: p });
+      });
+      publishedPdfExams.forEach((e, idx) => {
+        const ts = Date.parse(e.created_at || e.starts_at || '') || 0;
+        combined.push({ kind: 'PDF', sortMs: ts, orderIdx: idx, raw: e });
+      });
+      combined.sort((a, b) => {
+        if (b.sortMs !== a.sortMs) return b.sortMs - a.sortMs;
+        return a.orderIdx - b.orderIdx;
+      });
+
+      const activeType = state.studentExamTypeFilter || 'All';
+      const filtered = activeType === 'All'
+        ? combined
+        : combined.filter(item => item.kind === activeType);
+
+      const typeTab = (key, label, count) => {
+        const on = activeType === key;
+        return `
+          <button type="button" onclick="setStudentExamTypeFilter('${key}')" class="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition ${on ? 'bg-[#1F3D2B] text-[#FBF7EC] shadow-sm' : 'bg-white border border-slate-200/80 text-slate-700 hover:bg-[#F3EEDC]'}">
+            <span>${label}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[11px] ${on ? 'bg-[#FBF7EC]/15 text-[#F1E2BE]' : 'bg-slate-100 text-slate-600'}">${count}</span>
+          </button>
+        `;
+      };
+
+      const renderStudentMcqCard = (paper) => {
+        const qCount = getPaperQCount(paper);
+        const totalMarks = getPaperTotalMarks(paper);
+        const previousAttempt = myResults.find(r => r.paperId === paper.id);
+        const cp = loadMcqCheckpoint(paper.id);
+        const cpStartedMs = (cp && cp.startedAt)
+          ? ((!cp.clockSynced && hasServerClock) ? (cp.startedAt + (nowClockMs - Date.now())) : cp.startedAt)
+          : 0;
+        const hasResume = !!(cp && cpStartedMs && ((nowClockMs - cpStartedMs) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
+        const targetBatches = getPaperTargetBatches(paper);
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">MCQ</span>
+                  ${paper.subject ? `<span class="px-3 py-1 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[180px]">${escHtml(paper.subject)}</span>` : ''}
+                </div>
+                ${hasResume ? `
+                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#E4EBDD] text-[#1F3D2B] text-xs font-bold">
+                    In Progress (${Object.keys(cp.answers || {}).length}/${qCount})
+                  </span>
+                ` : previousAttempt ? `
+                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
+                    Attempted (${previousAttempt.percentage}%)
+                  </span>
+                ` : `
+                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#F1E2BE] text-[#1F3D2B] text-xs font-bold">New</span>
+                `}
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900 leading-snug mb-2">${escHtml(paper.title)}</h3>
+              <div class="flex flex-wrap gap-1.5 mb-3">
+                ${targetBatches.map(b => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${escHtml(b)}</span>`).join('')}
+              </div>
+              ${paper.instructions ? `<p class="text-xs text-slate-500 leading-relaxed mb-5">${escHtml(paper.instructions)}</p>` : '<div class="mb-2"></div>'}
+            </div>
+
+            <div>
+              <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-4">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${paper.duration} ${t('minutes')}</div>
+                  <div class="text-[10px] text-slate-500">${t('duration')}</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${qCount} MCQs</div>
+                  <div class="text-[10px] text-slate-500">${t('questions')}</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${totalMarks} Pts</div>
+                  <div class="text-[10px] text-slate-500">Pass: ${paper.passMark}%</div>
+                </div>
+              </div>
+
+              <button onclick="confirmStartExam('${escHtml(paper.id)}')" class="w-full py-3 px-4 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] font-bold text-sm shadow-md shadow-[#1F3D2B]/20 flex items-center justify-center gap-2 transition">
+                <i data-lucide="play" class="w-4 h-4"></i> ${hasResume ? 'Resume Examination' : (previousAttempt ? 'Retake Examination' : t('startExam'))}
+              </button>
+            </div>
+          </div>
+        `;
+      };
+
+      const renderStudentPdfCard = (e) => {
+        const upcoming = e.starts_at && nowClockMs < new Date(e.starts_at).getTime();
+        const closed = e.ends_at && nowClockMs > new Date(e.ends_at).getTime();
+        const status = upcoming ? 'Not started' : closed ? 'Closed' : 'Available';
+        const disabled = upcoming || closed;
+        const targets = Array.isArray(e.target_batches) && e.target_batches.length ? e.target_batches : [];
+        const subGrade = [e.subject, e.grade].filter(Boolean).join(' · ');
+        const totalMarks = Math.round(Number(e.question_count || 0) * Number(e.marks_per_question || 1) * 100) / 100;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">PDF</span>
+                  ${subGrade ? `<span class="px-3 py-1 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[180px]">${escHtml(subGrade)}</span>` : ''}
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${upcoming ? 'bg-amber-50 text-amber-700' : closed ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}">
+                  ${status}
+                </span>
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900 leading-snug mb-2">${escHtml(e.title)}</h3>
+              ${targets.length ? `
+                <div class="flex flex-wrap gap-1.5 mb-3">
+                  ${renderExamTargetBadgesHtml(targets)}
+                </div>
+              ` : '<div class="mb-3"></div>'}
+              ${+e.negative_marks > 0 ? `
+                <div class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-2 mb-4">
+                  Negative marking: &minus;${+e.negative_marks} mark(s) per wrong answer
+                </div>
+              ` : '<div class="mb-2"></div>'}
+            </div>
+
+            <div>
+              <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-4">
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${e.duration_min} ${t('minutes')}</div>
+                  <div class="text-[10px] text-slate-500">${t('duration')}</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${e.question_count} MCQs</div>
+                  <div class="text-[10px] text-slate-500">${t('questions')}</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-slate-900">${totalMarks} Pts</div>
+                  <div class="text-[10px] text-slate-500">Total Marks</div>
+                </div>
+              </div>
+
+              <button type="button" ${disabled ? 'disabled' : ''} onclick="pdfxStudent.start('${escHtml(e.id)}')" class="w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-md shadow-[#1F3D2B]/20'}">
+                <i data-lucide="play" class="w-4 h-4"></i> ${disabled ? status : 'Start / Continue Exam'}
+              </button>
+            </div>
+          </div>
+        `;
+      };
 
       return `
         <div class="space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 class="text-2xl font-extrabold text-slate-900">${t('availableExams')}</h1>
-              <p class="text-sm text-slate-500 mt-0.5">Showing published exams authorized for your Exam Year (<strong>${escHtml(studentBatch)}</strong>).</p>
+              <p class="text-sm text-slate-500 mt-0.5">Showing published MCQ and PDF exams authorized for your Exam Year (<strong>${escHtml(studentBatch)}</strong>).</p>
             </div>
             <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F3EEDC] border border-[#C9953A]/35 text-[#2F5A40] text-xs font-extrabold self-start">
               <i data-lucide="shield-check" class="w-4 h-4"></i> Exam Year: ${escHtml(studentBatch)}
             </span>
           </div>
 
-          ${publishedPapers.length === 0 ? `
-            <div class="bg-white rounded-3xl border border-slate-200/80 p-12 text-center">
-              <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="lock" class="w-6 h-6"></i>
-              </div>
-              <h3 class="text-base font-extrabold text-slate-900">No Published Exams for ${escHtml(studentBatch)}</h3>
-              <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">There are currently no active exams published for your assigned batch. Check back later or contact your lecturer.</p>
+          ${pdfData.error ? `
+            <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
+              <span>PDF Exams could not be loaded: ${escHtml(pdfData.error)}</span>
+              <button type="button" onclick="window.pdfxStudent && window.pdfxStudent.reload()" class="px-3.5 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 text-xs font-bold hover:bg-rose-50">Retry</button>
             </div>
-          ` : `
+          ` : ''}
+
+          <div class="flex flex-wrap items-center gap-2">
+            ${typeTab('All', 'All', combined.length)}
+            ${typeTab('MCQ', 'MCQ', publishedPapers.length)}
+            ${typeTab('PDF', 'PDF', publishedPdfExams.length)}
+            ${pdfData.loading && !pdfData.loaded ? `<span class="text-xs text-slate-400 font-semibold ml-1">Loading PDF exams&hellip;</span>` : ''}
+          </div>
+
+          ${filtered.length === 0 ? (
+            (activeType === 'PDF' && pdfData.loading && !pdfData.loaded) ? `
+              <div class="bg-white rounded-3xl border border-slate-200/80 p-10 text-center text-sm text-slate-400">Loading PDF exams&hellip;</div>
+            ` : `
+              <div class="bg-white rounded-3xl border border-slate-200/80 p-12 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
+                  <i data-lucide="lock" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-base font-extrabold text-slate-900">No Published ${activeType === 'All' ? '' : activeType + ' '}Exams for ${escHtml(studentBatch)}</h3>
+                <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">There are currently no active ${activeType === 'All' ? '' : activeType + ' '}exams published for your assigned batch. Check back later or contact your lecturer.</p>
+              </div>
+            `
+          ) : `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              ${publishedPapers.map(paper => {
-                const qCount = getPaperQCount(paper);
-                const totalMarks = getPaperTotalMarks(paper);
-                const previousAttempt = myResults.find(r => r.paperId === paper.id);
-                const cp = loadMcqCheckpoint(paper.id);
-                const nowClockMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
-                const hasServerClock = typeof window.__classproHasServerClock === 'function' ? window.__classproHasServerClock() : false;
-                const cpStartedMs = (cp && cp.startedAt)
-                  ? ((!cp.clockSynced && hasServerClock) ? (cp.startedAt + (nowClockMs - Date.now())) : cp.startedAt)
-                  : 0;
-                const hasResume = !!(cp && cpStartedMs && ((nowClockMs - cpStartedMs) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
-                const targetBatches = getPaperTargetBatches(paper);
-
-                return `
-                  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
-                    <div>
-                      <div class="flex items-center justify-between gap-2 mb-3">
-                        <span class="px-3 py-1 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold">${escHtml(paper.subject)}</span>
-                        ${hasResume ? `
-                          <span class="px-2.5 py-1 rounded-full bg-[#E4EBDD] text-[#1F3D2B] text-xs font-bold">
-                            In Progress (${Object.keys(cp.answers || {}).length}/${qCount})
-                          </span>
-                        ` : previousAttempt ? `
-                          <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
-                            Attempted (${previousAttempt.percentage}%)
-                          </span>
-                        ` : `
-                          <span class="px-2.5 py-1 rounded-full bg-[#F1E2BE] text-[#1F3D2B] text-xs font-bold">New</span>
-                        `}
-                      </div>
-                      <h3 class="text-lg font-extrabold text-slate-900 leading-snug mb-2">${escHtml(paper.title)}</h3>
-                      <div class="flex flex-wrap gap-1.5 mb-3">
-                        ${targetBatches.map(b => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${escHtml(b)}</span>`).join('')}
-                      </div>
-                      <p class="text-xs text-slate-500 leading-relaxed mb-5">${escHtml(paper.instructions)}</p>
-                    </div>
-
-                    <div>
-                      <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-4">
-                        <div>
-                          <div class="text-xs font-extrabold text-slate-900">${paper.duration} ${t('minutes')}</div>
-                          <div class="text-[10px] text-slate-500">${t('duration')}</div>
-                        </div>
-                        <div>
-                          <div class="text-xs font-extrabold text-slate-900">${qCount} MCQs</div>
-                          <div class="text-[10px] text-slate-500">${t('questions')}</div>
-                        </div>
-                        <div>
-                          <div class="text-xs font-extrabold text-slate-900">${totalMarks} Pts</div>
-                          <div class="text-[10px] text-slate-500">Pass: ${paper.passMark}%</div>
-                        </div>
-                      </div>
-
-                      <button onclick="confirmStartExam('${escHtml(paper.id)}')" class="w-full py-3 px-4 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] font-bold text-sm shadow-md shadow-[#1F3D2B]/20 flex items-center justify-center gap-2 transition">
-                        <i data-lucide="play" class="w-4 h-4"></i> ${hasResume ? 'Resume Examination' : (previousAttempt ? 'Retake Examination' : t('startExam'))}
-                      </button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
+              ${filtered.map(item => item.kind === 'PDF' ? renderStudentPdfCard(item.raw) : renderStudentMcqCard(item.raw)).join('')}
             </div>
           `}
         </div>
@@ -7032,6 +7193,11 @@
         }
       } else {
         switch (state.activeRoute) {
+          case 'pdf-exams':
+            state.activeRoute = 'available-exams';
+            if (!state.studentExamTypeFilter || state.studentExamTypeFilter === 'All') state.studentExamTypeFilter = 'PDF';
+            pageHtml = renderAvailableExamsPage();
+            break;
           case 'available-exams':
             pageHtml = renderAvailableExamsPage();
             break;
@@ -7416,6 +7582,66 @@
     return { ok: true, row: saved };
   };
 
+  var __historyDeleteBusyIds = {};
+  window.__classproDeletePublishedHistoryRow = async function (rowId) {
+    if (!isAdminUser()) return { ok: false, error: 'Admin access required.' };
+    var idStr = String(rowId || '').trim();
+    if (!idStr) return { ok: false, error: 'Missing history entry ID.' };
+    if (__historyDeleteBusyIds[idStr]) return { ok: false, busy: true };
+    __historyDeleteBusyIds[idStr] = true;
+    try {
+      var res = await sb.from('published_exam_history').delete().eq('id', idStr).select('id');
+      if (res.error) {
+        return { ok: false, error: res.error.message || 'Could not delete published history entry.' };
+      }
+      if (!res.data || res.data.length === 0) {
+        return {
+          ok: false,
+          missingPolicy: true,
+          error: 'Could not delete history entry. Run the updated consolidated-portal-fix.sql in Supabase SQL Editor to enable admin history deletion.'
+        };
+      }
+      if (state.data && Array.isArray(state.data.mcqPublishedHistory)) {
+        state.data.mcqPublishedHistory = state.data.mcqPublishedHistory.filter(function (x) {
+          return String(x && x.id) !== idStr;
+        });
+      }
+      if (window.pdfx && typeof window.pdfx.removeHistoryLocal === 'function') {
+        window.pdfx.removeHistoryLocal(idStr);
+      }
+      render();
+      return { ok: true };
+    } finally {
+      delete __historyDeleteBusyIds[idStr];
+    }
+  };
+
+  window.__classproConfirmDeleteHistoryRow = function (btnEl) {
+    if (!isAdminUser() || !btnEl) return;
+    var rowId = btnEl.getAttribute('data-history-id') || '';
+    var examName = btnEl.getAttribute('data-history-name') || 'this entry';
+    if (!rowId) return;
+    showConfirmDialog({
+      title: 'Remove history entry?',
+      message: 'Remove "' + examName + '" from Published History? Only this history log row will be removed; the exam itself will remain untouched.',
+      confirmText: 'Remove',
+      danger: true,
+      onConfirm: async function () {
+        try {
+          var res = await window.__classproDeletePublishedHistoryRow(rowId);
+          if (res && res.busy) return;
+          if (!res || !res.ok) {
+            showToast((res && res.error) || 'Could not delete published history entry.', 'error');
+            return;
+          }
+          showToast('Published history entry removed.', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Could not delete published history entry.', 'error');
+        }
+      }
+    });
+  };
+
   async function loadAdminData() {
     var r = await Promise.all([
       fetchAll('students', ['id'], 'id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status'),
@@ -7488,6 +7714,7 @@
         id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
         duration: p.duration, passMark: p.pass_mark, status: p.status,
         targetBatches: p.target_batches || [], createdAt: (p.created_at || '').slice(0, 10),
+        createdAtIso: p.created_at || '',
         questionCount: p.question_count != null ? Number(p.question_count) : null,
         totalMarks: p.total_marks != null ? Number(p.total_marks) : null,
         questions: []
@@ -7746,13 +7973,19 @@
           state.currentUser = await resolveStudentSession(user);
         }
       }
+      if (state.currentUser && state.currentUser.role === 'student' && window.pdfxStudent && typeof window.pdfxStudent.ensureLoaded === 'function') {
+        try { await window.pdfxStudent.ensureLoaded('bootstrap'); } catch (_) {}
+      }
       var urlSection = '';
       try { urlSection = new URLSearchParams(window.location.search).get('section') || ''; } catch (e) {}
       if (isAdminUser() && (urlSection === 'papers' || urlSection === 'pdf-exams')) {
         state.activeRoute = 'papers';
         if (urlSection === 'pdf-exams') state.paperTypeFilter = 'PDF';
+      } else if (!isAdminUser() && (urlSection === 'exams' || urlSection === 'pdf-exams')) {
+        state.activeRoute = 'available-exams';
+        if (urlSection === 'pdf-exams') state.studentExamTypeFilter = 'PDF';
       } else {
-        state.activeRoute = (!isAdminUser() && urlSection === 'exams') ? 'available-exams' : 'dashboard';
+        state.activeRoute = 'dashboard';
       }
       state.profileMenuOpen = false;
       state.editingPaperId = null;
@@ -7843,6 +8076,10 @@
       if (window.classproWhatsApp && typeof window.classproWhatsApp.clearRecentPins === 'function') {
         window.classproWhatsApp.clearRecentPins();
       }
+      if (window.pdfxStudent && typeof window.pdfxStudent.reset === 'function') {
+        window.pdfxStudent.reset();
+      }
+      state.studentExamTypeFilter = 'All';
       state.data = emptyData();
       originalLogout();
       showToast('You have been logged out.', 'info');
@@ -10084,6 +10321,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-student.js?v=20261207n"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207o"></script>
 </body>
 </html>

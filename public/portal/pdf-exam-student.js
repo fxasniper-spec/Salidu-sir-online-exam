@@ -29,7 +29,8 @@
   var preconnectedOrigins = {};
 
   var S = {
-    exams: [], loading: false, attempt: null, exam: null,
+    exams: [], loading: false, loaded: false, lastLoadedAt: 0, listPromise: null,
+    attempt: null, exam: null,
     answers: {}, flagged: {}, dirtyAnswers: {}, dirtyFlagged: {}, pendingTabDelta: 0,
     currentQ: 1, prevQ: 1, page: 1, numPages: 0, pdf: null, pdfUrl: '', pdfError: '',
     zoom: 1, zoomMode: 'fit', filter: 'all', mobileOmrOpen: false, autoNext: false,
@@ -482,62 +483,91 @@
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(yrId) ? yrId : '';
   }
 
-  async function loadExams() {
-    S.loading = true;
-    S.message = '';
-    render();
-    try {
-      var clockSyncPromise = (typeof window.__classproEnsureServerClock === 'function')
-        ? window.__classproEnsureServerClock().catch(function () { return false; })
-        : Promise.resolve(false);
-      var st = getState();
-      var user = st && st.currentUser;
-      var examYears = (st && st.data && st.data.examYears) || [];
-      var studentYearId = resolveStudentYearId(user, examYears);
+  function examListSignature(list) {
+    return (Array.isArray(list) ? list : []).map(function (e) {
+      return [e.id, e.title, e.duration_min, e.question_count, e.starts_at || '', e.ends_at || ''].join(':');
+    }).join('|');
+  }
 
-      var listPair = await Promise.all([
-        resilient(function () {
-          return sb().rpc('pdfx_list_student_exams');
-        }, 2),
-        clockSyncPromise
-      ]);
-      var r = listPair[0];
-
-      if (r && r.error && /could not find the function|schema cache|pdfx_list_student_exams/i.test(r.error.message || '')) {
-        var activeCols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode'];
-        var runQuery = function () {
-          var q = sb().from('pdf_exams').select(activeCols.join(',')).eq('is_published', true);
-          if (studentYearId) {
-            q = q.or('exam_year_id.eq.' + studentYearId + ',exam_year_id.is.null');
-          }
-          return q.order('created_at', { ascending: false });
-        };
-        r = await resilient(runQuery, 2);
-        for (var retry = 0; retry < 2 && r.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
-          var msg = r.error.message || '';
-          if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
-          if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
-          r = await resilient(runQuery, 2);
-        }
-      }
-      if (r.error) { S.message = r.error.message; S.exams = []; }
-      else {
-        var raw = Array.isArray(r.data) ? r.data : [];
-        if (user && typeof window.canStudentMatchExamTargets === 'function') {
-          S.exams = raw.filter(function (ex) {
-            return window.canStudentMatchExamTargets(user, ex.target_batches, examYears, ex.exam_year_id, true);
-          });
-        } else {
-          S.exams = raw;
-        }
-      }
-    } catch (err) {
-      S.message = (err && err.message) || String(err);
-      S.exams = [];
-    } finally {
-      S.loading = false;
+  async function loadExams(silent) {
+    if (S.listPromise) return S.listPromise;
+    var isSilent = !!silent;
+    var prevSig = examListSignature(S.exams);
+    if (!isSilent) {
+      S.loading = true;
+      S.message = '';
+      render();
+    } else {
+      S.loading = true;
+      S.message = '';
     }
-    render();
+    S.listPromise = (async function () {
+      try {
+        var clockSyncPromise = (typeof window.__classproEnsureServerClock === 'function')
+          ? window.__classproEnsureServerClock().catch(function () { return false; })
+          : Promise.resolve(false);
+        var st = getState();
+        var user = st && st.currentUser;
+        var examYears = (st && st.data && st.data.examYears) || [];
+        var studentYearId = resolveStudentYearId(user, examYears);
+
+        var listPair = await Promise.all([
+          resilient(function () {
+            return sb().rpc('pdfx_list_student_exams');
+          }, 2),
+          clockSyncPromise
+        ]);
+        var r = listPair[0];
+
+        if (r && r.error && /could not find the function|schema cache|pdfx_list_student_exams/i.test(r.error.message || '')) {
+          var activeCols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'created_at'];
+          var runQuery = function () {
+            var q = sb().from('pdf_exams').select(activeCols.join(',')).eq('is_published', true);
+            if (studentYearId) {
+              q = q.or('exam_year_id.eq.' + studentYearId + ',exam_year_id.is.null');
+            }
+            return q.order('created_at', { ascending: false });
+          };
+          r = await resilient(runQuery, 2);
+          for (var retry = 0; retry < 2 && r.error && /target_batches|external_pdf_url|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
+            var msg = r.error.message || '';
+            if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
+            if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
+            r = await resilient(runQuery, 2);
+          }
+        }
+        if (r.error) {
+          S.message = r.error.message;
+          if (!S.loaded) S.exams = [];
+        } else {
+          S.message = '';
+          var raw = Array.isArray(r.data) ? r.data : [];
+          if (user && typeof window.canStudentMatchExamTargets === 'function') {
+            S.exams = raw.filter(function (ex) {
+              return window.canStudentMatchExamTargets(user, ex.target_batches, examYears, ex.exam_year_id, true);
+            });
+          } else {
+            S.exams = raw;
+          }
+          S.loaded = true;
+          S.lastLoadedAt = Date.now();
+        }
+      } catch (err) {
+        S.message = (err && err.message) || String(err);
+        if (!S.loaded) S.exams = [];
+      } finally {
+        S.loading = false;
+        S.listPromise = null;
+      }
+      var stAfter = getState();
+      var nextSig = examListSignature(S.exams);
+      var shouldRender = !isSilent || (silent !== 'bootstrap' && isStudent() && stAfter && (stAfter.activeRoute === 'available-exams' || stAfter.activeRoute === 'dashboard') && !S.attempt && !S.result && (nextSig !== prevSig || S.message));
+      if (shouldRender) {
+        render();
+      }
+      return S.exams;
+    })();
+    return S.listPromise;
   }
 
   function listPage() {
@@ -1673,7 +1703,7 @@
 
   function render() {
     var root = $('app'), st = getState();
-    if (!root || !isStudent() || !st || st.activeRoute !== 'pdf-exams') return;
+    if (!root || !isStudent() || !st) return;
     if (S.attempt && !S.result) {
       root.innerHTML = examPage();
       if (window.lucide) lucide.createIcons();
@@ -1683,9 +1713,14 @@
       if (S.pdf) buildPdfPages(S.renderSeq);
       return;
     }
-    var inner = S.result ? resultPage() : listPage();
-    root.innerHTML = renderAppShell(inner);
-    if (window.lucide) lucide.createIcons();
+    if (st.activeRoute === 'available-exams' && S.result) {
+      root.innerHTML = renderAppShell(resultPage());
+      if (window.lucide) lucide.createIcons();
+      return;
+    }
+    if (typeof oldRender === 'function') {
+      oldRender();
+    }
   }
 
   function back() {
@@ -1695,34 +1730,39 @@
     S.attempt = null; S.exam = null; S.result = null; S.review = null; S.pdf = null; S.pdfUrl = ''; S.mobileOmrOpen = false;
     S.dirtyAnswers = {}; S.dirtyFlagged = {}; S.pendingTabDelta = 0; S.submitFailed = false;
     var st = getState();
-    if (st) st.activeRoute = 'pdf-exams';
-    loadExams();
+    if (st) st.activeRoute = 'available-exams';
+    loadExams(false);
   }
 
-  var oldGetNav = window.getNavItems;
-  window.getNavItems = function () {
-    var items = oldGetNav ? oldGetNav() : [];
-    if (isStudent() && !items.some(function (x) { return x.id === 'pdf-exams'; }))
-      items.push({ id: 'pdf-exams', label: 'PDF MCQ Exams', icon: 'clipboard-check' });
-    return items;
-  };
   var oldNavigate = window.navigate;
   window.navigate = function (route) {
-    if (isStudent() && route === 'pdf-exams') {
+    var targetRoute = route;
+    if (isStudent()) {
       var st = getState();
-      st.activeRoute = route;
-      st.mobileSidebarOpen = false;
-      stopTimer(); cleanupPdfViewer();
-      S.attempt = null; S.result = null; S.exam = null; S.mobileOmrOpen = false;
-      loadExams();
-      return;
+      if (targetRoute === 'pdf-exams') {
+        targetRoute = 'available-exams';
+        if (st) st.studentExamTypeFilter = 'PDF';
+      }
+      if (S.result) {
+        S.attempt = null; S.result = null; S.review = null; S.exam = null; S.mobileOmrOpen = false;
+      }
+      if (targetRoute === 'available-exams' && !S.loading) {
+        if (!S.loaded) {
+          loadExams(false);
+        } else if (Date.now() - S.lastLoadedAt > 30000) {
+          loadExams(true);
+        }
+      }
     }
-    return oldNavigate.apply(this, arguments);
+    return oldNavigate.call(this, targetRoute);
   };
   var oldRender = window.render;
   window.render = function () {
     var st = getState();
-    if (isStudent() && st && st.activeRoute === 'pdf-exams') { render(); return; }
+    if (isStudent() && st && ((S.attempt && !S.result) || (st.activeRoute === 'available-exams' && S.result))) {
+      render();
+      return;
+    }
     return oldRender.apply(this, arguments);
   };
 
@@ -1731,8 +1771,6 @@
     if (!S.attempt || S.result || !S.exam || !isStudent()) return;
     var tag = ev.target && ev.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    var st = getState();
-    if (!st || st.activeRoute !== 'pdf-exams') return;
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') { ev.preventDefault(); goQ(S.currentQ + 1); return; }
     if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') { ev.preventDefault(); goQ(S.currentQ - 1); return; }
     var upper = ev.key.toUpperCase(), optCount = Number(S.exam.option_count);
@@ -1777,6 +1815,26 @@
     }
   });
 
+  function resetStudentPdfState() {
+    stopTimer();
+    cleanupPdfViewer();
+    S.exams = [];
+    S.loading = false;
+    S.loaded = false;
+    S.lastLoadedAt = 0;
+    S.listPromise = null;
+    S.attempt = null;
+    S.exam = null;
+    S.result = null;
+    S.review = null;
+    S.message = '';
+    S.dirtyAnswers = {};
+    S.dirtyFlagged = {};
+    S.pendingTabDelta = 0;
+    S.submitFailed = false;
+    S.mobileOmrOpen = false;
+  }
+
   window.pdfxStudent = {
     start: start, prefetch: prefetchExamPdf, answer: answer, flag: flag, goQ: goQ, focusQ: focusQ,
     changePage: changePage, setZoom: setZoom, setFilter: setFilter,
@@ -1789,6 +1847,24 @@
       if (host) host.innerHTML = '<div class="p-10 text-center text-slate-400 text-sm">Loading question paper PDF…</div>';
       loadPdf();
     },
+    ensureLoaded: function (silent) {
+      if (!isStudent()) return Promise.resolve([]);
+      if (S.loaded) return Promise.resolve(S.exams.slice());
+      return loadExams(silent === 'bootstrap' ? 'bootstrap' : (silent !== false));
+    },
+    reload: function () {
+      if (!isStudent()) return Promise.resolve([]);
+      return loadExams(false);
+    },
+    getData: function () {
+      return {
+        exams: S.exams.slice(),
+        loading: S.loading,
+        loaded: S.loaded,
+        error: S.message || ''
+      };
+    },
+    reset: resetStudentPdfState,
     back: back,
     _page: function () { return S.page; }
   };
