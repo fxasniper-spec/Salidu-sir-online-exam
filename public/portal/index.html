@@ -593,6 +593,17 @@
     };
 
     let examTimerInterval = null;
+    let examTimerVisibilityHandler = null;
+    function stopMcqCountdownTimer() {
+      if (examTimerInterval) {
+        clearInterval(examTimerInterval);
+        examTimerInterval = null;
+      }
+      if (examTimerVisibilityHandler) {
+        document.removeEventListener('visibilitychange', examTimerVisibilityHandler);
+        examTimerVisibilityHandler = null;
+      }
+    }
 
     function normalizeBatchCode(rawBatch) {
       if (!rawBatch) return '';
@@ -2484,10 +2495,7 @@
     }
 
     function handleLogout() {
-      if (examTimerInterval) {
-        clearInterval(examTimerInterval);
-        examTimerInterval = null;
-      }
+      stopMcqCountdownTimer();
       state.activeExam = null;
       state.currentUser = null;
       state.view = 'auth';
@@ -6221,7 +6229,11 @@
                 const previousAttempt = myResults.find(r => r.paperId === paper.id);
                 const cp = loadMcqCheckpoint(paper.id);
                 const nowClockMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
-                const hasResume = !!(cp && cp.startedAt && ((nowClockMs - cp.startedAt) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
+                const hasServerClock = typeof window.__classproHasServerClock === 'function' ? window.__classproHasServerClock() : false;
+                const cpStartedMs = (cp && cp.startedAt)
+                  ? ((!cp.clockSynced && hasServerClock) ? (cp.startedAt + (nowClockMs - Date.now())) : cp.startedAt)
+                  : 0;
+                const hasResume = !!(cp && cpStartedMs && ((nowClockMs - cpStartedMs) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
                 const targetBatches = getPaperTargetBatches(paper);
 
                 return `
@@ -6316,13 +6328,13 @@
           paperId: ex.paperId,
           attemptId: ex.attemptId || null,
           startedAt: ex.startedAt,
-          clockSynced: true,
+          clockSynced: typeof window.__classproHasServerClock === 'function' ? !!window.__classproHasServerClock() : false,
           submissionNonce: ex.submissionNonce,
           currentIndex: ex.currentIndex,
           answers: ex.answers,
           flagged: ex.flagged,
           submitFailed: !!ex.submitFailed,
-          updatedAt: Date.now()
+          updatedAt: typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now()
         }));
       } catch (e) { /* storage quota ignore */ }
     }
@@ -6358,17 +6370,20 @@
           showToast("This exam paper has no questions configured yet.", "error");
           return;
         }
-        if (!(serverAttempt && serverAttempt.server_now) && typeof window.__classproEnsureServerClock === 'function') {
+        const hasServerClockNow = typeof window.__classproHasServerClock === 'function' && window.__classproHasServerClock();
+        if (!(serverAttempt && serverAttempt.server_now) && !hasServerClockNow && typeof window.__classproEnsureServerClock === 'function') {
           await window.__classproEnsureServerClock();
         }
         const serverNowMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
+        const isClockSynced = typeof window.__classproHasServerClock === 'function' ? window.__classproHasServerClock() : false;
         const cp = loadMcqCheckpoint(paper.id);
         let startedAt;
         if (serverAttempt && serverAttempt.started_at) {
-          startedAt = new Date(serverAttempt.started_at).getTime();
+          const parsedStart = new Date(serverAttempt.started_at).getTime();
+          startedAt = isFinite(parsedStart) ? parsedStart : serverNowMs;
         } else if (cp && cp.startedAt) {
           const offsetFromLocal = serverNowMs - Date.now();
-          startedAt = (!cp.clockSynced && Math.abs(offsetFromLocal) > 60000)
+          startedAt = (!cp.clockSynced && isClockSynced && Math.abs(offsetFromLocal) > 2000)
             ? (cp.startedAt + offsetFromLocal)
             : cp.startedAt;
         } else {
@@ -6397,11 +6412,8 @@
           _submitting: false
         };
         saveMcqCheckpoint();
-        startMcqCountdownTimer(paper);
         render();
-        if (timeLeftSec <= 0) {
-          finalizeExamSubmission(true);
-        }
+        startMcqCountdownTimer(paper);
       } catch (err) {
         showToast("Could not load exam: " + ((err && err.message) || err), "error");
       } finally {
@@ -6410,12 +6422,12 @@
     }
 
     function startMcqCountdownTimer(paper) {
-      if (examTimerInterval) clearInterval(examTimerInterval);
+      stopMcqCountdownTimer();
       const limitSec = Number(paper.duration || 60) * 60;
       let lastUrgent = null;
       const tick = () => {
         if (!state.activeExam) {
-          clearInterval(examTimerInterval);
+          stopMcqCountdownTimer();
           return;
         }
         const nowMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
@@ -6431,14 +6443,19 @@
           }
         }
         if (state.activeExam.timeLeftSec <= 0) {
-          clearInterval(examTimerInterval);
-          examTimerInterval = null;
+          stopMcqCountdownTimer();
           showToast("Time is up! Submitting your exam...", "info");
           finalizeExamSubmission(true);
         }
       };
+      examTimerVisibilityHandler = () => {
+        if (!document.hidden && state.activeExam) tick();
+      };
+      document.addEventListener('visibilitychange', examTimerVisibilityHandler);
       tick();
-      examTimerInterval = setInterval(tick, 1000);
+      if (state.activeExam && state.activeExam.timeLeftSec > 0) {
+        examTimerInterval = setInterval(tick, 1000);
+      }
     }
 
     function formatSeconds(totalSec) {
@@ -6698,10 +6715,7 @@
     }
 
     function finalizeExamSubmission() {
-      if (examTimerInterval) {
-        clearInterval(examTimerInterval);
-        examTimerInterval = null;
-      }
+      stopMcqCountdownTimer();
       const exam = state.activeExam;
       const paper = state.data.papers.find(p => p.id === exam.paperId);
       const user = state.currentUser;
@@ -7135,44 +7149,81 @@
   window.__classproSb = sb; // used by the Exam Year module (RLS still protects every call)
 
   var serverClockOffsetMs = 0;
+  var serverAnchorMs = 0;
+  var wallAnchorMs = 0;
+  var perfAnchorMs = null;
   var hasAuthoritativeServerClock = false;
+  var clockSyncInFlight = null;
+  var lastClockResyncMs = 0;
+  function readPerfNow() {
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : null;
+  }
   function syncServerClock(serverIso, tBefore, tAfter) {
     if (!serverIso) return false;
     var serverMs = new Date(serverIso).getTime();
     if (!isFinite(serverMs)) return false;
-    var mid = (typeof tBefore === 'number' && typeof tAfter === 'number')
+    var nowWall = Date.now();
+    var mid = (typeof tBefore === 'number' && typeof tAfter === 'number' && tAfter >= tBefore)
       ? Math.round((tBefore + tAfter) / 2)
-      : Date.now();
+      : nowWall;
     serverClockOffsetMs = serverMs - mid;
+    serverAnchorMs = serverMs + (nowWall - mid);
+    wallAnchorMs = nowWall;
+    perfAnchorMs = readPerfNow();
     hasAuthoritativeServerClock = true;
     return true;
   }
   function getServerNow() {
-    return Date.now() + serverClockOffsetMs;
-  }
-  async function ensureServerClockSynced() {
-    if (hasAuthoritativeServerClock) return true;
-    try {
-      var t0 = Date.now();
-      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, 1500) : null;
-      var resp = await fetch(window.location.href, {
-        method: 'HEAD',
-        cache: 'no-store',
-        signal: ctrl ? ctrl.signal : undefined
-      });
-      if (tid) clearTimeout(tid);
-      var dateHdr = resp && resp.headers && resp.headers.get ? resp.headers.get('date') : '';
-      var t1 = Date.now();
-      if (dateHdr) {
-        return syncServerClock(dateHdr, t0, t1);
+    var wallNow = Date.now();
+    if (!hasAuthoritativeServerClock) return wallNow;
+    if (perfAnchorMs !== null) {
+      var perfNow = readPerfNow();
+      if (perfNow !== null) {
+        var wallElapsed = wallNow - wallAnchorMs;
+        var perfElapsed = perfNow - perfAnchorMs;
+        if (wallElapsed < -2000 || Math.abs(wallElapsed - perfElapsed) > 15000) {
+          if (perfNow - lastClockResyncMs > 10000) {
+            lastClockResyncMs = perfNow;
+            ensureServerClockSynced(true).catch(function () {});
+          }
+          if (wallElapsed < -2000 && perfElapsed >= 0) {
+            return serverAnchorMs + perfElapsed;
+          }
+        }
       }
-    } catch (_) {}
-    return false;
+    }
+    return wallNow + serverClockOffsetMs;
+  }
+  async function ensureServerClockSynced(force) {
+    if (!force && hasAuthoritativeServerClock) return true;
+    if (clockSyncInFlight) return clockSyncInFlight;
+    clockSyncInFlight = (async function () {
+      try {
+        var t0 = Date.now();
+        var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var tid = ctrl ? setTimeout(function () { ctrl.abort(); }, 1500) : null;
+        var resp = await fetch(window.location.href, {
+          method: 'HEAD',
+          cache: 'no-store',
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (tid) clearTimeout(tid);
+        var dateHdr = resp && resp.headers && resp.headers.get ? resp.headers.get('date') : '';
+        var t1 = Date.now();
+        if (dateHdr) {
+          return syncServerClock(dateHdr, t0, t1);
+        }
+      } catch (_) {}
+      return false;
+    })().finally(function () {
+      clockSyncInFlight = null;
+    });
+    return clockSyncInFlight;
   }
   window.__classproSyncServerClock = syncServerClock;
   window.__classproServerNow = getServerNow;
   window.__classproEnsureServerClock = ensureServerClockSynced;
+  window.__classproHasServerClock = function () { return hasAuthoritativeServerClock; };
 
   function studentEmail(id) {
     return String(id).trim().replace(/\s+/g, '').toLowerCase() + '@students.classpro.app';
@@ -7395,12 +7446,19 @@
   }
   window.__classproRefreshAdminData = loadAdminData;
 
-  function isTransientError(err) {
+  function isRateLimitError(err) {
     if (!err) return false;
     var status = err.status || err.code;
-    if (status === 429 || status === 502 || status === 503 || status === 504) return true;
+    if (status === 429) return true;
     var msg = String(err.message || err).toLowerCase();
-    return /network|fetch|timeout|rate limit|too many requests|429|503|502|504|connection/.test(msg);
+    return /too many requests|rate limit|\b429\b/.test(msg);
+  }
+  function isTransientError(err) {
+    if (!err || isRateLimitError(err)) return false;
+    var status = err.status || err.code;
+    if (status === 502 || status === 503 || status === 504) return true;
+    var msg = String(err.message || err).toLowerCase();
+    return /network|fetch|timeout|\b503\b|\b502\b|\b504\b|connection/.test(msg);
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   async function resilientCall(fn, maxRetries) {
@@ -7442,7 +7500,7 @@
 
   async function tryStudentBootstrap(user) {
     var t0 = Date.now();
-    var boot = await resilientCall(function () { return sb.rpc('get_student_bootstrap'); }, 2);
+    var boot = await resilientCall(function () { t0 = Date.now(); return sb.rpc('get_student_bootstrap'); }, 2);
     var t1 = Date.now();
     if (boot && !boot.error && boot.data && boot.data.student) {
       if (boot.data.server_now) syncServerClock(boot.data.server_now, t0, t1);
@@ -7452,7 +7510,16 @@
       }
       return applyStudentBootstrap(boot.data, user);
     }
-    return { error: (boot && boot.error) || null };
+    var errMsg = String((boot && boot.error && boot.error.message) || '');
+    if (/inactive/i.test(errMsg)) {
+      await sb.auth.signOut();
+      throw new Error('Your student account is currently inactive. Contact Admin.');
+    }
+    if (/student profile not found/i.test(errMsg)) {
+      return { error: boot.error, notFound: true, rpcMissing: false };
+    }
+    var rpcMissing = !!(boot && boot.error && /could not find the function|schema cache|does not exist|\b404\b/i.test(errMsg));
+    return { error: (boot && boot.error) || null, notFound: false, rpcMissing: rpcMissing };
   }
 
   async function loadStudentData(me) {
@@ -7460,7 +7527,8 @@
     var r = await Promise.all([
       sb.from('papers').select('id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at').eq('status', 'Published').order('created_at', { ascending: false }).order('id'),
       sb.from('results').select('id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at').eq('student_id', me.id).order('submitted_at', { ascending: true }),
-      loadSettings()
+      loadSettings(),
+      hasAuthoritativeServerClock ? Promise.resolve(true) : ensureServerClockSynced(false)
     ]);
     if (r[0].error) throw r[0].error;
     if (r[1].error) throw r[1].error;
@@ -7492,7 +7560,7 @@
     if (!paper) return null;
     try {
       var t0 = Date.now();
-      var res = await resilientCall(function () { return sb.rpc('mcq_start_exam', { p_paper: paper.id }); }, 2);
+      var res = await resilientCall(function () { t0 = Date.now(); return sb.rpc('mcq_start_exam', { p_paper: paper.id }); }, 2);
       var t1 = Date.now();
       if (res && !res.error && res.data && Array.isArray(res.data.questions)) {
         if (res.data.server_now) syncServerClock(res.data.server_now, t0, t1);
@@ -7554,12 +7622,18 @@
   /* ---------------------------------------------------------------
      Session handling
      --------------------------------------------------------------- */
-  var sessionLock = false;
+  var sessionPromise = null;
+  var sessionUserId = null;
+  var studentsSelectNeedsFallback = false;
   async function loadFallbackStudentSession(user) {
+    var cols = studentsSelectNeedsFallback
+      ? '*'
+      : 'id,auth_id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status';
     var st = await resilientCall(function () {
-      return sb.from('students').select('id,auth_id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status').eq('auth_id', user.id).maybeSingle();
+      return sb.from('students').select(cols).eq('auth_id', user.id).maybeSingle();
     }, 2);
-    if (st && st.error && /column.*does not exist|schema cache/i.test(st.error.message || '')) {
+    if (!studentsSelectNeedsFallback && st && st.error && /column.*does not exist|schema cache/i.test(st.error.message || '')) {
+      studentsSelectNeedsFallback = true;
       st = await resilientCall(function () { return sb.from('students').select('*').eq('auth_id', user.id).maybeSingle(); }, 2);
     }
     if (st.error || !st.data) {
@@ -7627,20 +7701,36 @@
     window.openPdfMcqImportModal.__isLoaderStub = true;
   }
 
+  async function resolveStudentSession(user) {
+    var bootRes = await tryStudentBootstrap(user);
+    if (bootRes && bootRes.role === 'student') {
+      return bootRes;
+    }
+    if (bootRes && bootRes.rpcMissing) {
+      return await loadFallbackStudentSession(user);
+    }
+    await sb.auth.signOut();
+    if (bootRes && bootRes.error && isRateLimitError(bootRes.error)) {
+      throw new Error('Server is busy right now. Please wait a few seconds and try again.');
+    }
+    throw new Error('This account has no access to the portal. Please contact the Admin.');
+  }
+
   async function enterSession(user) {
-    if (sessionLock) return;
-    sessionLock = true;
-    try {
-      var isStudentAccount = !!(user && user.email && /@students\.classpro\.app$/i.test(user.email));
+    if (!user) return;
+    if (sessionPromise) {
+      if (sessionUserId === user.id) return sessionPromise;
+      try { await sessionPromise; } catch (_) {}
+    }
+    sessionUserId = user.id;
+    sessionPromise = (async function () {
+      var isStudentAccount = !!(user.email && /@students\.classpro\.app$/i.test(user.email));
       if (isStudentAccount) {
-        var bootRes = await tryStudentBootstrap(user);
-        if (bootRes && bootRes.role === 'student') {
-          state.currentUser = bootRes;
-        } else {
-          state.currentUser = await loadFallbackStudentSession(user);
-        }
+        state.currentUser = await resolveStudentSession(user);
       } else {
-        var adm = await resilientCall(function () { return sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle(); }, 2);
+        var adm = await resilientCall(function () {
+          return sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
+        }, 2);
         if (adm.error) throw adm.error;
         if (adm.data) {
           await Promise.all([
@@ -7653,12 +7743,7 @@
             department: 'Lecturer & Exam Administrator', status: 'Active'
           };
         } else {
-          var nonEmailBoot = await tryStudentBootstrap(user);
-          if (nonEmailBoot && nonEmailBoot.role === 'student') {
-            state.currentUser = nonEmailBoot;
-          } else {
-            state.currentUser = await loadFallbackStudentSession(user);
-          }
+          state.currentUser = await resolveStudentSession(user);
         }
       }
       var urlSection = '';
@@ -7688,17 +7773,29 @@
           }
         } catch (e) { /* ignore */ }
       }
-    } finally {
-      sessionLock = false;
-    }
+    })().finally(function () {
+      sessionPromise = null;
+      sessionUserId = null;
+    });
+    return sessionPromise;
   }
 
   var loggingIn = false;
+  var loginCooldownUntil = 0;
   window.handleLogin = async function (e) {
     e.preventDefault();
     if (loggingIn) return;
+    if (Date.now() < loginCooldownUntil) {
+      var waitSec = Math.max(1, Math.ceil((loginCooldownUntil - Date.now()) / 1000));
+      showToast('Server is busy with many simultaneous logins. Please wait ' + waitSec + 's and try again.', 'error');
+      return;
+    }
     var raw = document.getElementById('student-id').value.trim();
     var rawPassword = document.getElementById('login-password').value;
+    if (!raw || !rawPassword) {
+      showToast('Please enter your Student ID / email and password.', 'error');
+      return;
+    }
     var trimmedPw = rawPassword.trim();
     var isEmail = raw.indexOf('@') !== -1;
     var email = isEmail ? raw.toLowerCase() : studentEmail(raw);
@@ -7709,28 +7806,12 @@
     loggingIn = true;
     if (loginBtn) { loginBtn.disabled = true; var sp = loginBtn.querySelector('span'); if (sp) sp.textContent = 'Signing in\u2026'; }
     try {
-      // Send a single Auth request (never retry 429 or wrong passwords in a loop)
+      // Strictly one auth request per login attempt (no automatic retries on wrong passwords or 429s)
       var res = await sb.auth.signInWithPassword({ email: email, password: password });
-      var usedLegacyHyphenated = false;
-
-      // Only allow 1 legacy hyphenated birthday fallback if standard YYYYMMDD returned invalid credentials
-      var errMsg = res && res.error ? String(res.error.message || '') : '';
-      var isRateLimited = !!(res && res.error && (res.error.status === 429 || /429|rate limit|too many/i.test(errMsg)));
-      var isInvalidCreds = !!(res && res.error && !isRateLimited && /invalid.*credentials|invalid.*grant/i.test(errMsg));
-
-      if (isInvalidCreds && !isEmail && normIso && normIso.length >= 6 && normIso !== password) {
-        var legacyRes = await sb.auth.signInWithPassword({ email: email, password: normIso });
-        if (!legacyRes.error && legacyRes.data && legacyRes.data.user) {
-          res = legacyRes;
-          usedLegacyHyphenated = true;
-        } else if (legacyRes.error && (legacyRes.error.status === 429 || /429|rate limit|too many/i.test(String(legacyRes.error.message || '')))) {
-          res = legacyRes;
-        }
-      }
 
       if (res.error) {
-        var msg = String(res.error.message || '');
-        if (res.error.status === 429 || /429|rate limit|too many/i.test(msg)) {
+        if (isRateLimitError(res.error)) {
+          loginCooldownUntil = Date.now() + 5000;
           showToast('Server is busy with many simultaneous logins. Please wait 5 seconds and press Sign In again.', 'error');
         } else if (isTransientError(res.error)) {
           showToast('Network connection issue. Please check your internet and try again.', 'error');
@@ -7740,14 +7821,7 @@
         return;
       }
       await enterSession(res.data.user);
-      if (usedLegacyHyphenated && normCompact && normCompact.length >= 6) {
-        try {
-          await sb.auth.updateUser({ password: normCompact });
-        } catch (_upgradeErr) {
-          // Non-fatal: student is already signed in
-        }
-      }
-      showToast('Welcome back, ' + state.currentUser.name + '!');
+      showToast('Welcome back' + (state.currentUser && state.currentUser.name ? ', ' + state.currentUser.name : '') + '!');
     } catch (err) {
       showToast((err && err.message) || 'Login failed. Please try again.', 'error');
     } finally {
@@ -8411,7 +8485,7 @@
   window.finalizeExamSubmission = async function (isAuto) {
     var exam = state.activeExam;
     if (!exam || exam._submitting) return;
-    if (examTimerInterval) { clearInterval(examTimerInterval); examTimerInterval = null; }
+    stopMcqCountdownTimer();
     clearTimeout(mcqSyncTimer);
     var paper = state.data.papers.find(function (p) { return p.id === exam.paperId; });
     if (!paper) {

@@ -983,10 +983,6 @@ AS $$
 DECLARE
   v_attempt public.pdf_attempts%rowtype;
   v_exam public.pdf_exams%rowtype;
-  v_key text;
-  v_val text;
-  v_q integer;
-  v_choice integer;
   v_answers jsonb;
   v_flagged jsonb;
   v_saved integer := 0;
@@ -1007,32 +1003,44 @@ BEGIN
   v_flagged := COALESCE(v_attempt.flagged, '{}'::jsonb);
 
   IF p_answers IS NOT NULL AND jsonb_typeof(p_answers) = 'object' THEN
-    FOR v_key, v_val IN SELECT key, value FROM jsonb_each_text(p_answers) LOOP
-      IF v_key ~ '^[0-9]+$' AND v_val ~ '^[0-9]+$' THEN
-        v_q := v_key::integer;
-        v_choice := v_val::integer;
-        IF v_q >= 1 AND v_q <= v_exam.question_count AND v_choice >= 1 AND v_choice <= v_exam.option_count THEN
-          v_answers := jsonb_set(v_answers, array[v_q::text], to_jsonb(v_choice), true);
-          v_saved := v_saved + 1;
-        END IF;
-      END IF;
-    END LOOP;
+    WITH valid_answers AS (
+      SELECT kv.key::integer::text AS qk, kv.value::integer AS choice
+      FROM jsonb_each_text(p_answers) AS kv(key, value)
+      WHERE kv.key ~ '^[0-9]+$'
+        AND kv.value ~ '^[0-9]+$'
+        AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+        AND kv.value::integer BETWEEN 1 AND v_exam.option_count
+    )
+    SELECT
+      v_answers || COALESCE(jsonb_object_agg(qk, to_jsonb(choice)), '{}'::jsonb),
+      count(*)::integer
+    INTO v_answers, v_saved
+    FROM valid_answers;
   END IF;
 
   IF p_flagged IS NOT NULL AND jsonb_typeof(p_flagged) = 'object' THEN
-    FOR v_key, v_val IN SELECT key, value FROM jsonb_each_text(p_flagged) LOOP
-      IF v_key ~ '^[0-9]+$' AND v_val IN ('true', 'false') THEN
-        v_q := v_key::integer;
-        IF v_q >= 1 AND v_q <= v_exam.question_count THEN
-          IF v_val = 'true' THEN v_flagged := v_flagged || jsonb_build_object(v_q::text, true);
-          ELSE v_flagged := v_flagged - v_q::text; END IF;
-        END IF;
-      END IF;
-    END LOOP;
+    WITH parsed_flags AS (
+      SELECT kv.key::integer::text AS qk, kv.value AS fv
+      FROM jsonb_each_text(p_flagged) AS kv(key, value)
+      WHERE kv.key ~ '^[0-9]+$'
+        AND kv.value IN ('true', 'false')
+        AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+    ),
+    to_add AS (
+      SELECT COALESCE(jsonb_object_agg(qk, true), '{}'::jsonb) AS obj
+      FROM parsed_flags WHERE fv = 'true'
+    ),
+    to_del AS (
+      SELECT COALESCE(array_agg(qk), ARRAY[]::text[]) AS keys
+      FROM parsed_flags WHERE fv = 'false'
+    )
+    SELECT (v_flagged - to_del.keys) || to_add.obj
+    INTO v_flagged
+    FROM to_add, to_del;
   END IF;
 
   UPDATE public.pdf_attempts
-  SET answers = v_answers, flagged = v_flagged, tab_switches = tab_switches + v_tabs
+  SET answers = v_answers, flagged = v_flagged, tab_switches = COALESCE(tab_switches, 0) + v_tabs
   WHERE id = p_attempt;
 
   RETURN jsonb_build_object('ok', true, 'saved', v_saved);
@@ -1177,6 +1185,15 @@ DECLARE
   v_answers jsonb;
   v_flagged jsonb;
   v_tabs integer := GREATEST(0, LEAST(COALESCE(p_tab_delta, 0), 20));
+  v_correct integer := 0;
+  v_wrong integer := 0;
+  v_skipped integer := 0;
+  v_score numeric(8,2) := 0;
+  v_total integer := 0;
+  v_elapsed integer;
+  v_auto boolean;
+  v_pct numeric(5,2);
+  v_submitted_at timestamptz := now();
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required.'; END IF;
   PERFORM pg_advisory_xact_lock(hashtext(p_attempt::text));
@@ -1201,50 +1218,109 @@ BEGIN
 
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
 
-  IF (p_answers IS NOT NULL OR p_flagged IS NOT NULL OR v_tabs > 0) THEN
-    v_answers := COALESCE(v_attempt.answers, '{}'::jsonb);
-    v_flagged := COALESCE(v_attempt.flagged, '{}'::jsonb);
+  v_answers := COALESCE(v_attempt.answers, '{}'::jsonb);
+  v_flagged := COALESCE(v_attempt.flagged, '{}'::jsonb);
 
-    IF now() <= v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
-      IF p_answers IS NOT NULL AND jsonb_typeof(p_answers) = 'object' THEN
-        v_answers := v_answers || COALESCE((
-          SELECT jsonb_object_agg(kv.key::integer::text, to_jsonb(kv.value::integer))
-          FROM jsonb_each_text(p_answers) AS kv(key, value)
-          WHERE kv.key ~ '^[0-9]+$'
-            AND kv.value ~ '^[0-9]+$'
-            AND kv.key::integer BETWEEN 1 AND v_exam.question_count
-            AND kv.value::integer BETWEEN 1 AND v_exam.option_count
-        ), '{}'::jsonb);
-      END IF;
-
-      IF p_flagged IS NOT NULL AND jsonb_typeof(p_flagged) = 'object' THEN
-        WITH parsed_flags AS (
-          SELECT kv.key::integer::text AS qk, kv.value AS fv
-          FROM jsonb_each_text(p_flagged) AS kv(key, value)
-          WHERE kv.key ~ '^[0-9]+$'
-            AND kv.value IN ('true', 'false')
-            AND kv.key::integer BETWEEN 1 AND v_exam.question_count
-        ),
-        to_add AS (
-          SELECT COALESCE(jsonb_object_agg(qk, true), '{}'::jsonb) AS obj
-          FROM parsed_flags WHERE fv = 'true'
-        ),
-        to_del AS (
-          SELECT COALESCE(array_agg(qk), ARRAY[]::text[]) AS keys
-          FROM parsed_flags WHERE fv = 'false'
-        )
-        SELECT (v_flagged - to_del.keys) || to_add.obj
-        INTO v_flagged
-        FROM to_add, to_del;
-      END IF;
+  IF (p_answers IS NOT NULL OR p_flagged IS NOT NULL)
+     AND v_submitted_at <= v_attempt.started_at + make_interval(mins => v_exam.duration_min) + interval '60 seconds' THEN
+    IF p_answers IS NOT NULL AND jsonb_typeof(p_answers) = 'object' THEN
+      v_answers := v_answers || COALESCE((
+        SELECT jsonb_object_agg(kv.key::integer::text, to_jsonb(kv.value::integer))
+        FROM jsonb_each_text(p_answers) AS kv(key, value)
+        WHERE kv.key ~ '^[0-9]+$'
+          AND kv.value ~ '^[0-9]+$'
+          AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+          AND kv.value::integer BETWEEN 1 AND v_exam.option_count
+      ), '{}'::jsonb);
     END IF;
 
-    UPDATE public.pdf_attempts
-    SET answers = v_answers, flagged = v_flagged, tab_switches = tab_switches + v_tabs
-    WHERE id = p_attempt;
+    IF p_flagged IS NOT NULL AND jsonb_typeof(p_flagged) = 'object' THEN
+      WITH parsed_flags AS (
+        SELECT kv.key::integer::text AS qk, kv.value AS fv
+        FROM jsonb_each_text(p_flagged) AS kv(key, value)
+        WHERE kv.key ~ '^[0-9]+$'
+          AND kv.value IN ('true', 'false')
+          AND kv.key::integer BETWEEN 1 AND v_exam.question_count
+      ),
+      to_add AS (
+        SELECT COALESCE(jsonb_object_agg(qk, true), '{}'::jsonb) AS obj
+        FROM parsed_flags WHERE fv = 'true'
+      ),
+      to_del AS (
+        SELECT COALESCE(array_agg(qk), ARRAY[]::text[]) AS keys
+        FROM parsed_flags WHERE fv = 'false'
+      )
+      SELECT (v_flagged - to_del.keys) || to_add.obj
+      INTO v_flagged
+      FROM to_add, to_del;
+    END IF;
   END IF;
 
-  RETURN public.pdfx_submit_exam(p_attempt, p_auto);
+  v_elapsed := GREATEST(0, floor(extract(epoch FROM (v_submitted_at - v_attempt.started_at)))::integer);
+  v_auto := v_submitted_at >= v_attempt.started_at + make_interval(mins => v_exam.duration_min);
+
+  IF NOT v_auto
+     AND (SELECT count(*) FROM jsonb_object_keys(v_answers)) < v_exam.question_count THEN
+    RAISE EXCEPTION 'Please answer every question before submitting.';
+  END IF;
+
+  -- Single set-based join & aggregation across all questions + single attempt UPDATE
+  SELECT
+    count(*) FILTER (WHERE choice IS NULL)::integer,
+    count(*) FILTER (WHERE choice IS NOT NULL AND key_correct IS NOT NULL AND choice = key_correct)::integer,
+    count(*) FILTER (WHERE choice IS NOT NULL AND (key_correct IS NULL OR choice <> key_correct))::integer,
+    coalesce(sum(
+      CASE
+        WHEN choice IS NULL THEN 0
+        WHEN key_correct IS NOT NULL AND choice = key_correct THEN v_exam.marks_per_question
+        ELSE -v_exam.negative_marks
+      END
+    ), 0)::numeric(8,2)
+  INTO v_skipped, v_correct, v_wrong, v_score
+  FROM (
+    SELECT
+      gs.q_no,
+      CASE
+        WHEN nullif(v_answers ->> gs.q_no::text, '') ~ '^[0-9]+$'
+        THEN (v_answers ->> gs.q_no::text)::integer
+        ELSE NULL
+      END AS choice,
+      k.correct AS key_correct
+    FROM generate_series(1, GREATEST(0, coalesce(v_exam.question_count, 0))) AS gs(q_no)
+    LEFT JOIN public.pdf_exam_keys k
+      ON k.exam_id = v_exam.id AND k.q_no = gs.q_no
+  ) graded;
+
+  v_total := v_exam.question_count;
+  v_score := GREATEST(0, v_score);
+  v_pct := round((v_correct::numeric / nullif(v_total, 0)) * 100, 2);
+
+  UPDATE public.pdf_attempts
+  SET
+    answers = v_answers,
+    flagged = v_flagged,
+    tab_switches = COALESCE(tab_switches, 0) + v_tabs,
+    submitted_at = v_submitted_at,
+    score = v_score,
+    correct_count = v_correct,
+    wrong_count = v_wrong,
+    skipped_count = v_skipped,
+    percentage = v_pct,
+    time_taken_sec = least(v_elapsed, v_exam.duration_min * 60),
+    auto_submitted = v_auto
+  WHERE id = p_attempt;
+
+  RETURN jsonb_build_object(
+    'already_submitted', false,
+    'score', v_score,
+    'correct_count', v_correct,
+    'wrong_count', v_wrong,
+    'skipped_count', v_skipped,
+    'percentage', v_pct,
+    'time_taken_sec', least(v_elapsed, v_exam.duration_min * 60),
+    'auto_submitted', v_auto,
+    'submitted_at', v_submitted_at
+  );
 END;
 $$;
 
