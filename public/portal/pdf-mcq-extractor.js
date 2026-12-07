@@ -137,9 +137,22 @@
     return s;
   }
 
+  var DIVIDER_LINE_RE = /^[\s\-–—_=*~•·.…│┃─━═╔╗╚╝╠╣╬┼┤├┬┴]{3,}$/;
+  var CONTINUATION_LINE_RE = /^[\s(\[]*(?:P\.?\s*T\.?\s*O\.?|Turn\s+over|See\s+next\s+page|Cont(?:inued)?\.?|මතු\s+සම්බන්ධයි|ඊළඟ\s+පිටුව\s+බලන්න)[\s)\].…]*$/i;
+
+  function isDividerOrContinuationNoise(line) {
+    var ln = String(line || '').trim();
+    if (!ln) return true;
+    if (DIVIDER_LINE_RE.test(ln)) return true;
+    if (CONTINUATION_LINE_RE.test(ln)) return true;
+    return false;
+  }
+
   function normalizeHeaderFooterSig(line) {
     return toNfc(String(line || ''))
+      .replace(/\bpage\s*\d+(?:\s*(?:of|\/)\s*\d+)?\b/gi, 'page #')
       .replace(/\d+/g, '#')
+      .replace(/^#\s*[-|/:.]?\s*|\s*[-|/:.]?\s*#$/g, '')
       .replace(/\s+/g, ' ')
       .trim()
       .toLowerCase();
@@ -148,39 +161,64 @@
   function isProtectedContentLine(line) {
     var ln = String(line || '').trim();
     if (!ln) return true;
-    if (/^\s*(?:Q(?:uestion)?\.?\s*)?0*\d{1,3}\s*(\.\)|['.\-:]|\))\s*\S/i.test(ln)) return true;
-    if (/^\s*(?:\(\s*(?:[1-5A-Ea-e]|[අආඇඈඉ])\s*\)|[1-5]\s?\.?\))/.test(ln)) return true;
+    if (/^\s*(?:Q(?:uestion)?\.?\s*)?0*\d{1,3}\s*(\.\)|['.\-:]|\))(?!\d)\s*\S/i.test(ln)) return true;
+    if (/^\s*(?:\(\s*(?:[1-5A-Ea-e]|[අආඇඈඉ])\s*\)|(?:[1-5]|[A-Ea-e])\s?\.?\))/.test(ln)) return true;
     return false;
   }
 
-  /** Detect lines that repeat at the top/bottom across >= 2 pages of a PDF and strip them. */
+  /** Detect lines that repeat at the top/bottom across >= 2 pages of a PDF (headers, footers, page numbers, dividers) and strip them. */
   function stripRepeatingPageLines(pagesLines) {
     if (!Array.isArray(pagesLines) || pagesLines.length < 2) return pagesLines;
     var sigCounts = {};
-    var edgeNumPages = { top: 0, bottom: 0 };
     pagesLines.forEach(function (lines) {
       var seenOnPage = {};
       var len = lines.length;
-      if (len > 0 && /^\d{1,3}$/.test(String(lines[0] || '').trim())) edgeNumPages.top++;
-      if (len > 1 && /^\d{1,3}$/.test(String(lines[len - 1] || '').trim())) edgeNumPages.bottom++;
       for (var i = 0; i < len; i++) {
-        if (i >= 3 && i < len - 3) continue; // only top 3 and bottom 3 lines per page
+        if (i >= 4 && i < len - 4) continue; // top 4 and bottom 4 lines per page
         var ln = String(lines[i] || '').trim();
-        if (!ln || isProtectedContentLine(ln)) continue;
+        if (!ln || isDividerOrContinuationNoise(ln) || isProtectedContentLine(ln)) continue;
         var sig = normalizeHeaderFooterSig(ln);
         if (sig.length < 4 || seenOnPage[sig]) continue;
         seenOnPage[sig] = true;
         sigCounts[sig] = (sigCounts[sig] || 0) + 1;
       }
     });
-    return pagesLines.map(function (lines) {
+
+    function isRepeatingOrEdgeDecor(ln) {
+      var trimmed = String(ln || '').trim();
+      if (!trimmed || isDividerOrContinuationNoise(trimmed)) return true;
+      var sig = normalizeHeaderFooterSig(trimmed);
+      return sigCounts[sig] >= 2;
+    }
+
+    var maxPageNum = pagesLines.length + 10;
+    var edgeNumPages = 0;
+    var pageEdgeMask = pagesLines.map(function (lines) {
       var len = lines.length;
+      var matched = {};
+      for (var i = 0; i < len; i++) {
+        var isTopEdge = i === 0 || (i === 1 && isRepeatingOrEdgeDecor(lines[0]));
+        var isBotEdge = i === len - 1 || (i === len - 2 && isRepeatingOrEdgeDecor(lines[len - 1]));
+        if (!isTopEdge && !isBotEdge) continue;
+        var trimmed = String(lines[i] || '').trim();
+        if (/^\d{1,3}$/.test(trimmed)) {
+          var v = parseInt(trimmed, 10);
+          if (v >= 1 && v <= maxPageNum) matched[i] = true;
+        }
+      }
+      if (Object.keys(matched).length > 0) edgeNumPages++;
+      return matched;
+    });
+
+    return pagesLines.map(function (lines, pIdx) {
+      var len = lines.length;
+      var edgeMask = pageEdgeMask[pIdx];
       return lines.filter(function (ln, idx) {
-        if (idx === 0 && edgeNumPages.top >= 2 && /^\d{1,3}$/.test(String(ln || '').trim())) return false;
-        if (idx === len - 1 && edgeNumPages.bottom >= 2 && /^\d{1,3}$/.test(String(ln || '').trim())) return false;
-        if (idx >= 3 && idx < len - 3) return true;
         var trimmed = String(ln || '').trim();
-        if (!trimmed || isProtectedContentLine(trimmed)) return true;
+        if (!trimmed || isDividerOrContinuationNoise(trimmed)) return false;
+        if (edgeNumPages >= 2 && edgeMask[idx]) return false;
+        if (idx >= 4 && idx < len - 4) return true;
+        if (isProtectedContentLine(trimmed)) return true;
         var sig = normalizeHeaderFooterSig(trimmed);
         return !(sigCounts[sig] >= 2);
       });
@@ -566,11 +604,12 @@
   /* ------------------------------------------------------------------
      Pure helpers: text -> questions
      ------------------------------------------------------------------ */
-  var PAGE_NOISE_RE = /^[-–—\s]*(?:page\s*)?\d{1,3}(?:\s*(?:of|\/)\s*\d{1,3})?[-–—\s]*$/i;
+  var PAGE_NOISE_RE = /^[-–—\s]*(?:page\s*)?\d{1,3}(?:\s*(?:of|\/)\s*\d{1,3})?[-–—\s]*(?:\|\s*page)?$/i;
   function isPageNoise(line) {
+    if (isDividerOrContinuationNoise(line)) return true;
     if (!PAGE_NOISE_RE.test(line)) return false;
     // A bare number is only noise when wrapped in dashes or labelled "page"
-    return /[-–—]/.test(line) || /page/i.test(line);
+    return /[-–—|]/.test(line) || /page/i.test(line);
   }
 
   var ANSWER_SECTION_RE = /^\s*(?:answer\s*key|answers\b|marking\s*scheme|පිළිතුරු\s*පත්‍රය|පිළිතුරු\s*:|ලකුණු\s*දීමේ)/i;
@@ -581,8 +620,46 @@
     var raw = toNfc(String(label || '')).trim();
     if (style === 'sinhala') return SINHALA_LABELS.indexOf(raw);
     var up = raw.toUpperCase();
-    if (style === 'letters') return LETTERS.indexOf(up);
+    if (style === 'letters' || style === 'letters_rparen') return LETTERS.indexOf(up);
     return DIGITS.indexOf(up);
+  }
+
+  function optionMarkerRegex(style) {
+    if (style === 'digits_dot_rparen') {
+      return /(^|\s|(?<=[A-Za-z.?!:;\u0D80-\u0DFF]))([1-5])\s?\.\s?\)\s*/g;
+    }
+    if (style === 'digits_rparen') {
+      return /(^|\s|(?<=[?!:;\u0D80-\u0DFF]))([1-5])\s?\)\s*/g;
+    }
+    if (style === 'digits_dot') {
+      return /(^|\s|(?<=[?!:;\u0D80-\u0DFF]))([1-5])\s?\.(?!\)|\d|\.)(?:\s+|(?=[A-Za-z\u0D80-\u0DFF("'\u201C\u2018]))/g;
+    }
+    if (style === 'letters') {
+      return /(^|\s)\(\s*([A-Ea-e])\s*\)\s*/g;
+    }
+    if (style === 'letters_rparen') {
+      return /(^|\s)([A-Ea-e])\s?\)\s*/g;
+    }
+    if (style === 'sinhala') {
+      return /(^|\s)\(\s*([අආඇඈඉ])\s*\)\s*/g;
+    }
+    // 'digits': (1)–(5), allowing glued text before (5)
+    return /(^|\s|(?<=[A-Za-z.\u0D80-\u0DFF]))\(\s*([1-5])\s*\)\s*/g;
+  }
+
+  function collectOptionMarks(src, style) {
+    var re = optionMarkerRegex(style);
+    var marks = [], m;
+    while ((m = re.exec(src)) !== null) {
+      var prefixLen = m[1] ? m[1].length : 0;
+      marks.push({
+        idx: labelIndex(m[2], style),
+        start: m.index + prefixLen,
+        end: re.lastIndex,
+        atLineStart: m.index === 0 || m[1] === '\n' || (m.index + prefixLen > 0 && src[m.index + prefixLen - 1] === '\n')
+      });
+    }
+    return marks;
   }
 
   /** Split one question block into stem + options for a given label style.
@@ -592,37 +669,14 @@
         - 'digits_rparen':     1)–5)
         - 'digits_dot':        1.–5.
         - 'letters':           (A)–(E)
+        - 'letters_rparen':    A)–E)
         - 'sinhala':           (අ)–(ඉ) (covers (අ)–(ඈ))
       Tries every index-0 marker as a possible start and keeps the longest
       sequential run (ties go to the later start), so "(1) and (2)" inside
       a question stem is ignored. */
   function splitOptions(block, style) {
     var src = toNfc(String(block || ''));
-    var re;
-    if (style === 'digits_dot_rparen') {
-      re = /(^|\s|(?<=[A-Za-z.?!:;\u0D80-\u0DFF]))([1-5])\s?\.\s?\)\s*/g;
-    } else if (style === 'digits_rparen') {
-      re = /(^|\s|(?<=[?!:;\u0D80-\u0DFF]))([1-5])\s?\)\s*/g;
-    } else if (style === 'digits_dot') {
-      re = /(^|\s|(?<=[?!:;\u0D80-\u0DFF]))([1-5])\s?\.(?!\)|\d|\.)(?:\s+|(?=[A-Za-z\u0D80-\u0DFF("'\u201C\u2018]))/g;
-    } else if (style === 'letters') {
-      re = /(^|\s)\(\s*([A-Ea-e])\s*\)\s*/g;
-    } else if (style === 'sinhala') {
-      re = /(^|\s)\(\s*([අආඇඈඉ])\s*\)\s*/g;
-    } else {
-      // Allow optional non-paren prefix when PDF.js glues text before (5), while keeping run validation strict
-      re = /(^|\s|(?<=[A-Za-z.\u0D80-\u0DFF]))\(\s*([1-5])\s*\)\s*/g;
-    }
-
-    var marks = [], m;
-    while ((m = re.exec(src)) !== null) {
-      var prefixLen = m[1] ? m[1].length : 0;
-      marks.push({
-        idx: labelIndex(m[2], style),
-        start: m.index + prefixLen,
-        end: re.lastIndex
-      });
-    }
+    var marks = collectOptionMarks(src, style);
 
     var best = [];
     for (var a = 0; a < marks.length; a++) {
@@ -646,6 +700,75 @@
     return { stem: stem, options: options };
   }
 
+  var ALL_OPTION_STYLES = ['digits', 'digits_dot_rparen', 'digits_rparen', 'digits_dot', 'sinhala', 'letters', 'letters_rparen'];
+  var EXPLICIT_OPTION_STYLES = ['digits', 'digits_dot_rparen', 'digits_rparen', 'sinhala', 'letters', 'letters_rparen'];
+
+  function normalizePublicStyle(rawStyle) {
+    if (rawStyle === 'digits_rparen' || rawStyle === 'digits_dot_rparen' || rawStyle === 'digits_dot') return 'digits';
+    if (rawStyle === 'letters_rparen') return 'letters';
+    return rawStyle || null;
+  }
+
+  /** Paper-level structure detection: scans the paper text/lines to identify
+      the dominant choice-marker style (e.g. (1)-(5), 1)-5), 1.)-5.), 1.-5., (අ)-(ඉ), (A)-(E))
+      and repeated header/footer line signatures before splitting questions/options. */
+  function detectPaperStructure(textOrLines) {
+    var src = Array.isArray(textOrLines) ? textOrLines.join('\n') : toNfc(String(textOrLines || ''));
+    var scores = {};
+    var bestRawStyle = null;
+    var bestScore = 0;
+
+    for (var sIdx = 0; sIdx < ALL_OPTION_STYLES.length; sIdx++) {
+      var st = ALL_OPTION_STYLES[sIdx];
+      var marks = collectOptionMarks(src, st);
+      var runs3 = 0, runs4 = 0, lineStarts = 0;
+      var i = 0;
+      while (i < marks.length) {
+        if (marks[i].idx !== 0) { i++; continue; }
+        var run = [marks[i]], expected = 1, j = i + 1;
+        while (j < marks.length && expected < MAX_OPTIONS) {
+          if (marks[j].idx === expected) {
+            run.push(marks[j]);
+            expected++;
+            j++;
+          } else if (marks[j].idx === 0 && run.length < 3) {
+            // Restart from a cleaner later index-0 marker (skips stem references like "(1) and (2)")
+            run = [marks[j]];
+            expected = 1;
+            j++;
+          } else {
+            j++;
+          }
+          // Bound single-question span so stray markers across questions don't merge
+          if (marks[j - 1].start - run[0].start > 2200) break;
+        }
+        if (run.length >= 3) {
+          runs3++;
+          if (run.length >= 4) runs4++;
+          for (var r = 0; r < run.length; r++) {
+            if (run[r].atLineStart) lineStarts++;
+          }
+          i = j;
+        } else {
+          i++;
+        }
+      }
+      var score = runs4 * 10 + (runs3 - runs4) * 3 + Math.min(lineStarts, runs3 * 5) * 0.2;
+      scores[st] = { runs3: runs3, runs4: runs4, lineStarts: lineStarts, score: score };
+      // Strict '>' ensures explicit styles listed before digits_dot win ties
+      if (score > bestScore) {
+        bestScore = score;
+        bestRawStyle = st;
+      }
+    }
+
+    return {
+      dominantRawStyle: bestScore >= 10 ? bestRawStyle : null,
+      dominantStyle: bestScore >= 10 ? normalizePublicStyle(bestRawStyle) : null,
+      scores: scores
+    };
+  }
+
   function cleanPiece(s) {
     return toNfc(String(s == null ? '' : s))
       .replace(/\u00A0/g, ' ')
@@ -664,21 +787,41 @@
       .trim();
   }
 
-  function bestOptionSplit(block) {
-    var explicitStyles = ['digits', 'digits_dot_rparen', 'digits_rparen', 'letters', 'sinhala'];
-    var bestExplicit = { r: { stem: block, options: [] }, style: null, rawStyle: null };
-    for (var i = 0; i < explicitStyles.length; i++) {
-      var st = explicitStyles[i];
+  function bestOptionSplit(block, preferredRawStyle) {
+    var byStyle = {};
+    var maxAll = 0;
+    for (var i = 0; i < ALL_OPTION_STYLES.length; i++) {
+      var st = ALL_OPTION_STYLES[i];
       var res = splitOptions(block, st);
-      if (res.options.length > bestExplicit.r.options.length) {
-        bestExplicit = {
-          r: res,
-          style: (st === 'digits_rparen' || st === 'digits_dot_rparen') ? 'digits' : st,
-          rawStyle: st
+      byStyle[st] = res;
+      if (res.options.length > maxAll) maxAll = res.options.length;
+    }
+
+    // Bias toward the paper-level dominant option style when detected across the PDF
+    if (preferredRawStyle && byStyle[preferredRawStyle]) {
+      var prefRes = byStyle[preferredRawStyle];
+      if (prefRes.options.length >= 4 || (prefRes.options.length >= 2 && prefRes.options.length === maxAll)) {
+        return {
+          r: prefRes,
+          style: normalizePublicStyle(preferredRawStyle),
+          rawStyle: preferredRawStyle
         };
       }
     }
-    var dotRes = splitOptions(block, 'digits_dot');
+
+    var bestExplicit = { r: { stem: block, options: [] }, style: null, rawStyle: null };
+    for (var j = 0; j < EXPLICIT_OPTION_STYLES.length; j++) {
+      var est = EXPLICIT_OPTION_STYLES[j];
+      var eres = byStyle[est];
+      if (eres.options.length > bestExplicit.r.options.length) {
+        bestExplicit = {
+          r: eres,
+          style: normalizePublicStyle(est),
+          rawStyle: est
+        };
+      }
+    }
+    var dotRes = byStyle.digits_dot;
     if (bestExplicit.r.options.length >= 4 || bestExplicit.r.options.length >= dotRes.options.length) {
       return bestExplicit;
     }
@@ -690,8 +833,8 @@
       : { r: dotRes, style: 'digits', rawStyle: 'digits_dot' };
   }
 
-  function parseBlock(num, block) {
-    var pick = bestOptionSplit(block);
+  function parseBlock(num, block, preferredRawStyle) {
+    var pick = bestOptionSplit(block, preferredRawStyle);
     var opts = pick.r.options.map(cleanOptionPiece);
     if (opts.length >= 2) {
       var lastIdx = opts.length - 1;
@@ -734,11 +877,11 @@
     });
   }
 
-  function isDotOptionLine(lines, idx, cur, n, delim, rawLine, lastNum) {
+  function isDotOptionLine(lines, idx, cur, n, delim, rawLine, lastNum, preferredRawStyle) {
     if (n < 1 || n > MAX_OPTIONS) return false;
     if (/^\s*Q/i.test(rawLine) || /^\s*0\d/.test(rawLine)) return false;
 
-    var curSplit = bestOptionSplit(cur.buf.join('\n'));
+    var curSplit = bestOptionSplit(cur.buf.join('\n'), preferredRawStyle);
     var curOptsCount = curSplit.r.options.length;
     var hasOpts = curOptsCount >= 2;
     var isExplicitCur = curSplit.rawStyle && curSplit.rawStyle !== 'digits_dot';
@@ -753,7 +896,12 @@
     }
 
     // 1. - 5. (or FM 1' - 5') option lines when cur isn't already using explicit (1)/1)/(A)/(අ)
-    if ((delim === '.' || delim === "'") && !isExplicitCur) {
+    var isDotDelim = (delim === '.' || delim === "'");
+    if (isDotDelim && preferredRawStyle === 'digits_dot' && (curSplit.rawStyle === 'letters' || curSplit.rawStyle === 'letters_rparen')) {
+      isExplicitCur = false;
+      curOptsCount = splitOptions(cur.buf.join('\n'), 'digits_dot').options.length;
+    }
+    if (isDotDelim && !isExplicitCur) {
       var maxLook = Math.min(lines.length, idx + 25);
       // Case A: start of 1. .. 4./5. options while cur has no options yet
       if (n === 1 && curOptsCount === 0) {
@@ -773,7 +921,7 @@
             }
           }
         }
-        return expected >= 4; // handles 3-option minimal or EOF after 1..3
+        return expected >= (preferredRawStyle === 'digits_dot' ? 3 : 4);
       }
 
       // Case B: continuing 2., 3., 4., 5. inside cur
@@ -812,11 +960,13 @@
       return ln && !isPageNoise(ln);
     });
     lines = stripDocumentRepeatedLines(lines);
+    var paperStructure = detectPaperStructure(lines);
+    var preferredRawStyle = paperStructure.dominantRawStyle;
     var questions = [], cur = null, lastNum = 0, stopped = false;
 
     function finish() {
       if (!cur) return;
-      var q = parseBlock(cur.num, cur.buf.join('\n'));
+      var q = parseBlock(cur.num, cur.buf.join('\n'), preferredRawStyle);
       questions.push(q);
       cur = null;
     }
@@ -832,12 +982,12 @@
           accept = n >= 1 && n <= 5;
         } else if (cur) {
           var bufJoined = cur.buf.join('\n');
-          var bestSplit = bestOptionSplit(bufJoined);
+          var bestSplit = bestOptionSplit(bufJoined, preferredRawStyle);
           var curOptsCount = bestSplit.r.options.length;
           var hasOpts = curOptsCount >= 2;
           var anyRealQ = questions.some(function (q) { return q.options.length >= 2; });
 
-          var looksLikeOption = isDotOptionLine(lines, i, cur, n, delim, line, lastNum);
+          var looksLikeOption = isDotOptionLine(lines, i, cur, n, delim, line, lastNum, preferredRawStyle);
 
           if (!looksLikeOption) {
             if (n === 1 && !hasOpts && !anyRealQ && lastNum <= 8) {
@@ -862,7 +1012,7 @@
       if (cur) {
         if (ANSWER_SECTION_RE.test(line)) { stopped = true; break; }
         // Do not attach a shared passage/instruction block for upcoming questions onto the last option
-        if (GROUP_INSTRUCTION_RE.test(line) && bestOptionSplit(cur.buf.join('\n')).r.options.length >= 2) {
+        if (GROUP_INSTRUCTION_RE.test(line) && bestOptionSplit(cur.buf.join('\n'), preferredRawStyle).r.options.length >= 2) {
           finish();
           continue;
         }
@@ -1167,7 +1317,7 @@
       '<div class="bg-white rounded-2xl max-w-6xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">' +
         '<div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">' +
           '<div><h3 class="text-lg font-extrabold text-slate-900">Import MCQ from PDF (Auto-Extract &amp; CSV)</h3>' +
-          '<p class="text-xs text-slate-500 mt-0.5">Adding to: <strong>' + esc(title) + '</strong> · Typed PDFs only (Sinhala Unicode &amp; English). Options like (1)–(5), 1)–5), 1.)–5.), 1.–5., (A)–(E), or (අ)–(ඈ).</p></div>' +
+          '<p class="text-xs text-slate-500 mt-0.5">Adding to: <strong>' + esc(title) + '</strong> · Typed PDFs only (Sinhala Unicode &amp; English). Options like (1)–(5), 1)–5), 1.)–5.), 1.–5., (A)–(E), A)–E), or (අ)–(ඈ).</p></div>' +
           '<button type="button" data-pmx="close" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 text-lg leading-none">✕</button>' +
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">' +
@@ -1268,7 +1418,11 @@
       var convertedRaw = convertLegacySinhalaToUnicode(S.rawText);
       S.rawText = convertedRaw;
       var reparsed = parseQuestionsFromText(convertedRaw);
-      if (reparsed.length >= S.rows.length && reparsed.length > 0) {
+      var oldRealCount = S.rows.filter(function (r) {
+        return r.options.filter(function (o) { return String(o || '').trim(); }).length >= 2;
+      }).length;
+      var newRealCount = reparsed.filter(function (q) { return q.options.length >= 2; }).length;
+      if (reparsed.length > 0 && (newRealCount > oldRealCount || (newRealCount === oldRealCount && reparsed.length >= S.rows.length))) {
         var prevRows = S.rows;
         S.style = detectDominantStyle(reparsed);
         S.rows = reparsed.map(function (q, idx) {
@@ -1558,6 +1712,8 @@
   window.PdfMcqExtractor = {
     parseQuestionsFromText: parseQuestionsFromText,
     splitOptions: splitOptions,
+    bestOptionSplit: bestOptionSplit,
+    detectPaperStructure: detectPaperStructure,
     itemsToLines: itemsToLines,
     buildCsv: buildCsv,
     csvToRows: csvToRows,
