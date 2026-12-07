@@ -352,10 +352,76 @@
       return stash(convertFmPunct(tok));
     });
     s = s.replace(/(^|\s)([1-5]\))(?=\s|$)/gm, function (_, sp, tok) { return sp + stash(tok); });
-    // Preserve bracketed Roman numerals like (i), (ii), (iii), (iv), (I), (II), ^i&, ^iv&
+    // Preserve bracketed Roman numerals like (i), (ii), (iii), (iv), (v), (I), (II), ^i&, ^iv&
     s = s.replace(/[\(^]\s*(?:i{1,3}|iv|vi{0,3}|x|I{1,3}|IV|VI{0,3}|IX|X)\s*[\)&]/g, function (tok) {
       return stash(convertFmPunct(tok));
     });
+    // Preserve combined matching pairs like Aii, Bi, Ciii, Div
+    s = s.replace(/(^|[\s(\[^"'/\-\uE001])([A-E](?:i{1,3}|iv|v|vi))(?=$|[\s)\]"'/\-$\uE000])/g, function (_, sp, tok) {
+      return sp + stash(tok);
+    });
+    // Preserve comma-separated number sequences like "10, 20, 30" (digits + comma+space is never FM ල)
+    s = s.replace(/(^|[\s(\[^"'/\-\uE001])(\d+(?:,\s+\d+)+)(?=$|[\s)\]"'/\-…\uE000])/g, function (_, sp, tok) {
+      return sp + stash(tok);
+    });
+    // Preserve Roman numerals BEFORE stashing dot/ellipsis runs so "i…", "ii.…", "iii…" match cleanly
+    // NOTE: In FM-Abhaya, ; : . , are Sinhala consonants (ත, ථ, ග, ල), so NEVER treat them as word boundaries before a token!
+    // Run comma-separated Roman sequences BEFORE single Roman numerals so the final item (e.g. IV or v) isn't stashed first.
+    s = s.replace(
+      /(^|[\s(\["'/\-\uE001])((?:i{1,3}|iv|v|vi|I{1,3}|IV|V|VI)(?:\s*["',]\s*(?:i{1,3}|iv|v|vi|I{1,3}|IV|V|VI))+)(?=$|[\s)\]"'/\-…\uE000])/g,
+      function (_, sp, tok) {
+        return sp + stash(convertFmPunct(tok));
+      }
+    );
+    s = s.replace(
+      /(^|[\s(\[^"'/\-…\uE001])((?:I{1,3}|IV|VI{0,3}|IX|X|i{1,3}|iv|vi{0,2}|v)(?:['"$\-]|(?:\.(?=[\s)\]"'/\-…\u00B9\uE000]|$))|,(?=\s))?)(?=$|[\s)\]"'/\-…\u00B9\uE000]|,(?=\s))/g,
+      function (_, sp, tok) {
+        return sp + stash(convertFmPunct(tok));
+      }
+    );
+    // Preserve English letter option sequences like "a, b, c, d", "c, a, d, b", "a" b" c"d", "b"d"
+    s = s.replace(
+      /(^|[\s(\[^"'/\-\uE001])([a-g](?:\s*"\s*[a-g])+)(?=$|[\s)\]"'/\-\uE000]|yd(?:\s|$))/g,
+      function (_, sp, tok) {
+        return sp + stash(convertFmPunct(tok));
+      }
+    );
+    s = s.replace(
+      /(^|[\s(\[^"'/\-\uE001])([a-g](?:\s*,\s+[a-g])+|[a-g](?:\s*,\s*[a-g]){2,})(?=$|[\s)\]"'/\-\uE000])/g,
+      function (_, sp, tok) {
+        return sp + stash(tok);
+      }
+    );
+    // Preserve standalone column/option letters A-E, X, Y, Z (and Y glued before FM ";Sre" = තීරු)
+    s = s.replace(/(^|[\s(\[^"'/\-\uE001])([XY])(?=;Sre)/g, function (_, sp, tok) {
+      return sp + stash(tok);
+    });
+    s = s.replace(
+      /(^|[\s(\[^"'/\-\uE001])([A-EXYZ](?:['"$]|(?:\.(?=[\s)\]"'/\-\uE000]|$)))?)(?=$|[\s)\]"'/\-\uE000])/g,
+      function (_, sp, tok) {
+        return sp + stash(convertFmPunct(tok));
+      }
+    );
+    // Preserve standalone lowercase English list labels & diagram letters a, c, d, e, f, g
+    // Never use ; : . , as left-hand boundary because in FM they are Sinhala letters (ත ථ ග ල)!
+    s = s.replace(
+      /(^|[\s(\["'/\-\uE001])([acdefg](?:[']|(?:\.(?=[\s)\]"'/\-\uE000]|$)))?)(?=$|[\s)\]"'/\-\uE000])/g,
+      function (_, sp, tok) {
+        return sp + stash(convertFmPunct(tok));
+      }
+    );
+    s = s.replace(
+      /(^|[\s(\["'/\-\uE001])(b(?:[']|(?:\.(?=[\s)\]"'/\-\uE000]|$)))?)(?=$|[\s)\]"'/\-\uE000])/g,
+      function (full, sp, tok, offset) {
+        var radius = tok.length > 1 ? 120 : 280;
+        var win = s.slice(Math.max(0, offset - radius), Math.min(s.length, offset + radius));
+        var expandedWin = win.replace(/\uE000(\d+)\uE001/g, function (_, idx) { return saved[Number(idx)] || ''; });
+        if (/(?:^|[\s(\[])[acdefg]\.(?=\s|$)|(?:^|\s)[acdefg](?=\s|$)|[a-g]\s*,\s*[a-g]|(?:^|\s)b\s+yd\s+[a-g]/.test(expandedWin) || /^\s*wCIr/.test(s.slice(offset + full.length))) {
+          return sp + stash(convertFmPunct(tok));
+        }
+        return full;
+      }
+    );
     // Preserve fill-in blanks like (………) or (....) AND unbracketed dot/ellipsis/underscore runs
     s = s.replace(/[\(^]\s*(?:\.{2,}|…+|_+|[.…_]{2,})\s*[\)&]/g, function (tok) {
       return stash(convertFmPunct(tok));
@@ -363,39 +429,6 @@
     s = s.replace(/[.…_]{2,}|…/g, stash);
     // Preserve currency or standalone numbers with digits
     s = s.replace(/\$\d[\d,.]*/g, stash);
-    // Preserve combined matching pairs like Aii, Bi, Ciii, Div
-    s = s.replace(/(^|[\s(\[^"';:/\-])([A-E](?:i{1,3}|iv|v|vi))(?=$|[\s)\]"'.,;:/$\-])/g, function (_, sp, tok) {
-      return sp + stash(tok);
-    });
-    // Preserve standalone & punctuated Roman numerals (i, ii, iii, iv, v, vi, I, II, III, IV, V, VI, IX, X)
-    // Avoid matching FM words like f,i ("ලෙස") by disallowing [A-Za-z], before lowercase Roman numerals
-    s = s.replace(
-      /(^|[\s(\[^"';:/$\-…])((?:I{1,3}|IV|VI{0,3}|IX|X|i{1,3}|iv|vi{0,2}|v)(?:['."$,:\-])?)(?=$|[\s)\]"',.:;/$\-…\u00B9])/g,
-      function (_, sp, tok) {
-        return sp + stash(convertFmPunct(tok));
-      }
-    );
-    // Also preserve comma-separated Roman numerals like "i,ii, iii" after an initial delimiter
-    s = s.replace(
-      /(^|[\s(\["';:/$\-])((?:i{1,3}|iv|v|vi)(?:,(?:i{1,3}|iv|v|vi))+)(?=$|[\s)\]"',.:;/$\-…])/g,
-      function (_, sp, tok) {
-        return sp + stash(tok);
-      }
-    );
-    // Preserve standalone column/option letters A-E, X, Y (with optional punctuation like A., A', A$, X, Y)
-    s = s.replace(
-      /(^|[\s(\[^"';:/$\-])([A-EXY](?:['."$,:])?)(?=$|[\s)\]"',.:;/$\-])/g,
-      function (_, sp, tok) {
-        return sp + stash(convertFmPunct(tok));
-      }
-    );
-    // Preserve lowercase list labels a., c., d., e., g. when followed by whitespace/end (never matches f.dvke or b' = ඉ.)
-    s = s.replace(
-      /(^|[\s(\[])([acdeg]['.])(?=\s|$)/g,
-      function (_, sp, tok) {
-        return sp + stash(convertFmPunct(tok));
-      }
-    );
 
     var out = '';
     for (var i = 0; i < s.length; i++) {
@@ -595,19 +628,31 @@
 
   function parseBlock(num, block) {
     var pick = bestOptionSplit(block);
+    var opts = pick.r.options.map(cleanOptionPiece);
+    if (opts.length >= 2) {
+      var lastIdx = opts.length - 1;
+      opts[lastIdx] = opts[lastIdx]
+        .replace(/\s*[•*]\s*(?:පහත|ඉහත|Read\s+the\s+following|Study\s+the\s+following|Answer\s+questions?).*$/i, '')
+        .replace(/\s*\(\s*(?:\.{3,}|…{2,}|_{3,})\s*\)\s*$/, '')
+        .trim();
+    }
     return {
       number: num,
       text: cleanPiece(pick.r.stem),
-      options: pick.r.options.map(cleanOptionPiece),
+      options: opts,
       style: pick.r.options.length ? pick.style : null
     };
   }
 
-  /** Pre-split merged lines where a fill-in blank "(……)" sits right before the next question number */
+  /** Pre-split merged lines where a fill-in blank "(……)", instruction bullet, or next question sits inline */
   function expandMergedQuestionLines(rawText) {
     return stripInlineHeadersFooters(rawText)
-      .replace(/(\(\s*(?:\.{2,}|…+|_+)\s*\))\s+(?=0*\d{1,3}\s*['.\-:)])/g, '$1\n');
+      .replace(/(\(\s*(?:\.{2,}|…+|_+)\s*\)|[.?!'"])\s+(?=[•*])/g, '$1\n')
+      .replace(/(\(\s*(?:\.{2,}|…+|_+)\s*\))\s+(?=0*\d{1,3}\s*['.\-:)])/g, '$1\n')
+      .replace(/((?:පිළිතුරු\s+(?:සපයන්න|ලියන්න)|answer\s+(?:the\s+)?questions?[^.\n]*)[.'](?:[^()\n]{0,40}?))\s+(?=0*\d{1,3}\s*['.\-:]\s*\S)/gi, '$1\n');
   }
+
+  var GROUP_INSTRUCTION_RE = /^\s*(?:[•*]\s*(?:පහත|ඉහත|Read\s+the\s+following|Study\s+the\s+following|Answer\s+questions?|Use\s+the\s+following)|(?:පහත|ඉහත|Read\s+the\s+following|Study\s+the\s+following).*(?:පිළිතුරු\s+(?:සපයන්න|ලියන්න)|answer\s+(?:the\s+)?questions?\s+\d))/i;
 
   function stripDocumentRepeatedLines(lines) {
     var counts = {};
@@ -677,7 +722,7 @@
             }
           }
         } else {
-          accept = (n === lastNum + 1);
+          accept = (n === lastNum + 1) || (n > lastNum && n <= lastNum + 3);
         }
         if (accept) {
           finish();
@@ -688,6 +733,11 @@
       }
       if (cur) {
         if (ANSWER_SECTION_RE.test(line)) { stopped = true; break; }
+        // Do not attach a shared passage/instruction block for upcoming questions onto the last option
+        if (GROUP_INSTRUCTION_RE.test(line) && bestOptionSplit(cur.buf.join('\n')).r.options.length >= 2) {
+          finish();
+          continue;
+        }
         cur.buf.push(line);
       }
     }
