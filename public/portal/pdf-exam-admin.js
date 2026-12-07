@@ -82,7 +82,7 @@
   }
 
   var S = {
-    exams: [], ov: {}, history: [], historyMissing: false, historyError: '',
+    exams: [], ov: {}, attemptStats: {}, history: [], historyMissing: false, historyError: '',
     loaded: false, loading: false, error: '', setup: false,
     view: 'list', id: null, draft: {}, saved: {}, stats: null,
     pubBusy: false, keyBusy: false, delBusy: false, resBusy: false, cloneBusy: false
@@ -130,6 +130,31 @@
     return r;
   }
 
+  async function fetchPdfAttemptStats(client) {
+    try {
+      var r = await client.from('pdf_attempts')
+        .select('exam_id,percentage')
+        .not('submitted_at', 'is', null);
+      if (r && !r.error && Array.isArray(r.data)) {
+        var map = {};
+        r.data.forEach(function (row) {
+          if (!row || !row.exam_id) return;
+          if (!map[row.exam_id]) map[row.exam_id] = { count: 0, sum: 0, high: 0 };
+          var pct = Number(row.percentage || 0);
+          map[row.exam_id].count += 1;
+          map[row.exam_id].sum += pct;
+          if (pct > map[row.exam_id].high) map[row.exam_id].high = pct;
+        });
+        Object.keys(map).forEach(function (k) {
+          map[k].avgScore = map[k].count ? Math.round(map[k].sum / map[k].count) : 0;
+          map[k].highScore = map[k].count ? Math.round(map[k].high) : 0;
+        });
+        return map;
+      }
+    } catch (_) { /* non-fatal fallback to pdf_exam_overview */ }
+    return {};
+  }
+
   /* ---------- data ---------- */
   async function load(silent) {
     if (!silent) { S.loading = true; }
@@ -139,7 +164,8 @@
       var r = await Promise.all([
         resilient(function () { return fetchPdfExams(client); }, 2),
         resilient(function () { return client.from('pdf_exam_overview').select('exam_id,keys_set,submitted,in_progress'); }, 2),
-        resilient(function () { return fetchPdfHistory(client); }, 2).then(function (x) { return x; }, function (err) { return { error: err }; })
+        resilient(function () { return fetchPdfHistory(client); }, 2).then(function (x) { return x; }, function (err) { return { error: err }; }),
+        fetchPdfAttemptStats(client)
       ]);
       if (r[0].error) {
         S.error = r[0].error.message;
@@ -149,6 +175,7 @@
         S.exams = r[0].data || [];
         S.ov = {};
         (r[1].data || []).forEach(function (o) { S.ov[o.exam_id] = o; });
+        S.attemptStats = r[3] || {};
       }
       if (r[2] && r[2].error) {
         var hmsg = (r[2].error && r[2].error.message) || String(r[2].error);
@@ -173,9 +200,15 @@
   /* ---------- Native integration with the existing app ---------- */
   function refreshAdminRoute() {
     var appState = getState();
-    if (appState && appState.activeRoute === 'pdf-exams') {
+    if (appState && (appState.activeRoute === 'papers' || appState.activeRoute === 'pdf-exams' || appState.activeRoute === 'analytics')) {
       window.dispatchEvent(new Event('pdfx-admin-refresh'));
     }
+  }
+
+  function scrollTopPortal() {
+    var m = document.getElementById('portal-main-scroll');
+    if (m) m.scrollTop = 0;
+    window.scrollTo(0, 0);
   }
 
   window.renderPdfExamAdminPage = function () {
@@ -187,7 +220,7 @@
       S.historyError = '';
       return '<div class="p-6 rounded-2xl bg-white border text-rose-700">Admin access required.</div>';
     }
-    if ((!S.loaded || S.error) && !S.loading) load();
+    if (!S.loaded && !S.loading && !S.error) load();
     return page();
   };
 
@@ -203,29 +236,57 @@
 
   function chip(t) { return '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">' + t + '</span>'; }
 
-  function pageList() {
-    var cards = S.exams.map(function (e) {
-      var o = ovOf(e.id), st = status(e), ok = +o.keys_set >= e.question_count;
-      var targets = resolvePdfExamTargets(e);
-      var targetBadgesHtml = window.renderExamTargetBadgesHtml
-        ? window.renderExamTargetBadgesHtml(targets, 'All Years')
-        : targets.map(function (t) { return chip(esc(t)); }).join('');
-      return '<div class="' + CARD + ' p-4 sm:p-5">' +
-        '<div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="font-extrabold text-slate-900 truncate">' + esc(e.title) + '</h3>' +
-        '<p class="text-xs text-slate-500 mt-0.5">' + esc([e.subject, e.grade].filter(Boolean).join(' \u00b7 ')) + '</p></div>' +
-        '<span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ' + st[1] + '">' + L('st_' + st[0]) + '</span></div>' +
-        '<div class="flex flex-wrap gap-1.5 mt-2.5">' + targetBadgesHtml + '</div>' +
-        '<div class="flex flex-wrap gap-1.5 mt-2.5 text-xs font-semibold">' +
-        chip(e.duration_min + ' ' + L('min')) + chip(e.question_count + ' ' + L('qs') + ' \u00d7 ' + +e.marks_per_question) + chip('A\u2013' + LET[e.option_count - 1]) +
-        (+e.negative_marks > 0 ? chip('\u2212' + +e.negative_marks + ' ' + L('neg')) : '') + chip(L('code') + ': <span class="font-mono">' + esc(e.exam_code) + '</span>') +
-        (e.external_pdf_url ? '<span class="px-2.5 py-1 rounded-lg bg-[#E4EBDD] text-[#1F3D2B]">CDN PDF</span>' : '') +
-        '<span class="px-2.5 py-1 rounded-lg ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '">' + L('keyp') + ' ' + o.keys_set + '/' + e.question_count + '</span>' +
-        chip(o.submitted + ' ' + L('submitted')) + '</div>' +
-        '<div class="flex flex-wrap gap-2 mt-4">' +
-        btn(L('key'), "pdfx.key('" + esc(e.id) + "')", BLUE) + btn(L('results'), "pdfx.results('" + esc(e.id) + "')") +
+  function renderPdfCardHtml(e) {
+    var o = ovOf(e.id), st = status(e), ok = +o.keys_set >= e.question_count;
+    var targets = resolvePdfExamTargets(e);
+    var targetBadgesHtml = window.renderExamTargetBadgesHtml
+      ? window.renderExamTargetBadgesHtml(targets, 'All Years')
+      : targets.map(function (t) { return chip(esc(t)); }).join('');
+    var subMeta = [e.subject, e.grade].filter(Boolean).join(' \u00b7 ');
+    var totalMarks = Math.round(Number(e.question_count || 0) * Number(e.marks_per_question || 1) * 100) / 100;
+    return '<div class="' + CARD + ' flex flex-col justify-between hover:shadow-md transition overflow-hidden">' +
+      '<div class="p-5 sm:p-6">' +
+        '<div class="flex items-center justify-between gap-2 mb-3">' +
+          '<div class="flex items-center gap-1.5 min-w-0 flex-wrap">' +
+            '<span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">PDF</span>' +
+            (e.subject ? '<span class="px-2.5 py-0.5 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[160px]">' + esc(e.subject) + '</span>' : '') +
+            (e.grade ? '<span class="text-xs font-semibold text-slate-500">' + esc(e.grade) + '</span>' : '') +
+          '</div>' +
+          '<span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ' + st[1] + '">' + L('st_' + st[0]) + '</span>' +
+        '</div>' +
+        '<h3 class="font-extrabold text-slate-900 text-base leading-snug mb-2">' + esc(e.title) + '</h3>' +
+        (subMeta && !e.subject ? '<p class="text-xs text-slate-500 mb-2">' + esc(subMeta) + '</p>' : '') +
+        '<div class="flex flex-wrap items-center gap-1.5 mb-3">' +
+          '<span class="text-[11px] font-bold text-slate-400 mr-0.5">Target Classes:</span>' +
+          targetBadgesHtml +
+        '</div>' +
+        '<div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-center">' +
+          '<div class="bg-slate-50 rounded-xl p-2"><div class="text-xs font-extrabold text-slate-900">' + e.question_count + '</div><div class="text-[10px] text-slate-500">Questions</div></div>' +
+          '<div class="bg-slate-50 rounded-xl p-2"><div class="text-xs font-extrabold text-slate-900">' + totalMarks + '</div><div class="text-[10px] text-slate-500">Total Marks</div></div>' +
+          '<div class="bg-slate-50 rounded-xl p-2"><div class="text-xs font-extrabold text-slate-900">' + e.duration_min + 'm</div><div class="text-[10px] text-slate-500">Duration</div></div>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-1.5 mt-3 text-xs font-semibold">' +
+          chip('A\u2013' + LET[e.option_count - 1]) +
+          (+e.negative_marks > 0 ? chip('\u2212' + +e.negative_marks + ' ' + L('neg')) : '') +
+          chip(L('code') + ': <span class="font-mono">' + esc(e.exam_code) + '</span>') +
+          (e.external_pdf_url ? '<span class="px-2.5 py-1 rounded-lg bg-[#E4EBDD] text-[#1F3D2B]">CDN PDF</span>' : '') +
+          '<span class="px-2.5 py-1 rounded-lg ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '">' + L('keyp') + ' ' + o.keys_set + '/' + e.question_count + '</span>' +
+          chip(o.submitted + ' ' + L('submitted')) +
+        '</div>' +
+      '</div>' +
+      '<div class="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center gap-1.5">' +
+        btn(L('key'), "pdfx.key('" + esc(e.id) + "')", BLUE) +
+        btn(L('results'), "pdfx.results('" + esc(e.id) + "')") +
         btn(e.is_published ? L('unpublish') + ' / ' + L('share') : L('publish'), "pdfx.pub('" + esc(e.id) + "')") +
-        btn(L('edit'), "pdfx.edit('" + esc(e.id) + "')") + btn(L('clone'), "pdfx.clone('" + esc(e.id) + "')") + btn(L('del'), "pdfx.del('" + esc(e.id) + "')", RED) + '</div></div>';
-    }).join('');
+        btn(L('edit'), "pdfx.edit('" + esc(e.id) + "')") +
+        btn(L('clone'), "pdfx.clone('" + esc(e.id) + "')") +
+        btn(L('del'), "pdfx.del('" + esc(e.id) + "')", RED) +
+      '</div>' +
+    '</div>';
+  }
+
+  function pageList() {
+    var cards = S.exams.map(renderPdfCardHtml).join('');
     return '<div class="space-y-6"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h1 class="text-2xl font-extrabold text-slate-900">' + L('page') + '</h1>' +
       '<p class="text-sm text-slate-500 mt-0.5">' + L('sub') + '</p></div>' +
       '<button type="button" onclick="pdfx.edit()" class="self-start px-4 py-2.5 rounded-xl text-sm font-bold ' + BLUE + ' shadow-sm">+ ' + L('create') + '</button></div>' +
@@ -251,6 +312,22 @@
     var targets = resolvePdfExamTargets(e);
     if (!targets.length || (targets.length === 1 && /^all$/i.test(targets[0]))) return 'All Years';
     return targets.join(', ');
+  }
+
+  function matchesPdfExamYear(e, yearFilter, examYearsList) {
+    if (!yearFilter || yearFilter === 'All') return true;
+    if (yearFilter === 'none') return false;
+    var years = Array.isArray(examYearsList) ? examYearsList : (((getState() || {}).data || {}).examYears || []);
+    var y = years.find(function (yr) { return yr.id === yearFilter; });
+    if (!y) return true;
+    var yearCode = y.year + ' A/L';
+    var targets = resolvePdfExamTargets(e);
+    if (typeof window.paperMatchesExamYear === 'function') {
+      return window.paperMatchesExamYear({ targetBatches: targets }, yearCode);
+    }
+    return targets.some(function (t) {
+      return /^all$/i.test(String(t || '').trim()) || String(t || '').toLowerCase().indexOf(String(y.year)) !== -1;
+    });
   }
 
   function renderYearBadges(yearText) {
@@ -710,7 +787,7 @@
     if (r.error) { showToast(r.error.message, 'error'); return; }
     S.id = id; S.draft = {}; S.saved = {};
     (r.data || []).forEach(function (k) { S.draft[k.q_no] = k.correct; S.saved[k.q_no] = true; });
-    S.view = 'key'; refreshAdminRoute(); window.scrollTo(0, 0);
+    S.view = 'key'; refreshAdminRoute(); scrollTopPortal();
   }
   function optCls(sel) { return 'h-11 w-11 rounded-xl border-2 font-extrabold text-sm ' + (sel ? 'bg-[#1F3D2B] border-[#1F3D2B] text-[#FBF7EC]' : 'border-slate-300 text-slate-700 hover:border-[#2F5A40]'); }
   function rowHtml(e, q) {
@@ -873,7 +950,7 @@
     try {
       var r = await resilient(function () { return sb().rpc('pdf_exam_stats', { p_exam: id }); }, 2);
       if (r.error) { showToast(r.error.message, 'error'); return; }
-      S.id = id; S.stats = r.data; S.view = 'results'; refreshAdminRoute(); window.scrollTo(0, 0);
+      S.id = id; S.stats = r.data; S.view = 'results'; refreshAdminRoute(); scrollTopPortal();
     } finally {
       S.resBusy = false;
     }
@@ -929,6 +1006,38 @@
     edit: edit, save: save, clone: clone, del: del, key: key, pick: pick, fill: fill, saveKey: saveKey, openPdf: openPdf,
     pub: pub, setPub: setPub, copy: copy, results: results, csv: csv,
     reload: function () { S.error = ''; S.setup = false; load(); refreshAdminRoute(); },
-    back: function () { S.view = 'list'; load(true); window.scrollTo(0, 0); }
+    back: function () { S.view = 'list'; S.id = null; load(true); refreshAdminRoute(); scrollTopPortal(); },
+    ensureLoaded: function () {
+      var appState = getState();
+      if (!appState || !appState.currentUser || appState.currentUser.role !== 'admin') return;
+      if (!S.loaded && !S.loading && !S.error) load();
+    },
+    getData: function () {
+      return {
+        exams: S.exams.slice(),
+        ov: S.ov,
+        attemptStats: S.attemptStats,
+        history: S.history.slice(),
+        historyMissing: S.historyMissing,
+        historyError: S.historyError,
+        loaded: S.loaded,
+        loading: S.loading,
+        error: S.error,
+        setup: S.setup,
+        view: S.view,
+        id: S.id
+      };
+    },
+    isInSubview: function () { return S.view === 'key' || S.view === 'results'; },
+    resetView: function () { S.view = 'list'; S.id = null; },
+    renderSubviewHtml: function () {
+      if (S.view === 'key') return pageKey();
+      if (S.view === 'results') return pageResults();
+      return '';
+    },
+    renderCardHtml: renderPdfCardHtml,
+    matchesYear: matchesPdfExamYear,
+    resolveTargets: resolvePdfExamTargets,
+    resolveYearLabel: resolvePdfExamYear
   };
 })();

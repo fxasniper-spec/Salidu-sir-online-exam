@@ -587,6 +587,7 @@
       studentFilter: 'All',
       studentInstituteFilter: 'All',
       paperSearch: '',
+      paperTypeFilter: 'All', // 'All' | 'MCQ' | 'PDF'
       resultPaperFilter: 'All',
       data: null
     };
@@ -2517,7 +2518,6 @@
           { id: 'exam-years', label: 'Exam Years', icon: 'calendar-range' },
           { id: 'students', label: t('students'), icon: 'users' },
           { id: 'papers', label: t('papers'), icon: 'file-text' },
-          { id: 'pdf-exams', label: 'PDF MCQ Exams', icon: 'clipboard-check' },
           { id: 'results', label: t('results'), icon: 'award' },
           { id: 'analytics', label: t('analytics'), icon: 'bar-chart-2' },
           { id: 'settings', label: t('settings'), icon: 'settings' }
@@ -2540,6 +2540,13 @@
         state.profileMenuOpen = false;
         render();
         return;
+      }
+      if (state.currentUser.role === 'admin' && route === 'pdf-exams') {
+        route = 'papers';
+        state.paperTypeFilter = 'PDF';
+      }
+      if (state.currentUser.role === 'admin' && window.pdfx && typeof window.pdfx.resetView === 'function') {
+        window.pdfx.resetView();
       }
       state.activeRoute = route;
       state.editingPaperId = null;
@@ -3285,72 +3292,142 @@
       });
     }
 
-    // 8.3 Manage Papers & Paper Builder (targeted search grid without losing focus)
-    function renderPaperCardsHtml(sourcePapers) {
-      const list = sourcePapers || state.data.papers;
-      const q = state.paperSearch.toLowerCase();
-      const papers = list.filter(p =>
-        !q || String(p.title || '').toLowerCase().includes(q) ||
-        String(p.subject || '').toLowerCase().includes(q)
-      );
-      if (papers.length === 0) {
-        return `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-sm text-slate-400">No exam papers match your filter.</div>`;
+    // 8.3 Manage Papers & Unified Exam Hub (MCQ + PDF + Paper Builder)
+    function getPdfBridgeData() {
+      if (window.pdfx && typeof window.pdfx.getData === 'function') {
+        return window.pdfx.getData();
       }
-      return papers.map(paper => {
-        const totalMarks = paper.questions.reduce((sum, qItem) => sum + Number(qItem.marks || 0), 0);
-        const isPub = paper.status === 'Published';
-        const targetBatches = getPaperTargetBatches(paper);
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:shadow-md transition overflow-hidden">
-            <div class="p-6">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <span class="px-2.5 py-1 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold">${escHtml(paper.subject)}</span>
-                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isPub ? 'bg-emerald-50 text-emerald-700' : 'bg-[#F1E2BE] text-[#1F3D2B]'}">
-                  ${isPub ? t('published') : t('draft')}
-                </span>
-              </div>
-              <h3 class="font-extrabold text-slate-900 text-base leading-snug mb-2">${escHtml(paper.title)}</h3>
-              <div class="flex flex-wrap items-center gap-1.5 mb-4">
-                <span class="text-[11px] font-bold text-slate-400 mr-0.5">Target Classes:</span>
-                ${renderExamTargetBadgesHtml(targetBatches, 'No Exam Year assigned')}
-              </div>
+      return { exams: [], ov: {}, attemptStats: {}, history: [], historyMissing: false, historyError: '', loaded: true, loading: false, error: '', setup: false, view: 'list', id: null };
+    }
 
-              <div class="grid grid-cols-3 gap-2 pt-4 border-t border-slate-100 text-center">
-                <div class="bg-slate-50 rounded-xl p-2">
-                  <div class="text-xs font-extrabold text-slate-900">${paper.questions.length}</div>
-                  <div class="text-[10px] text-slate-500">Questions</div>
-                </div>
-                <div class="bg-slate-50 rounded-xl p-2">
-                  <div class="text-xs font-extrabold text-slate-900">${totalMarks}</div>
-                  <div class="text-[10px] text-slate-500">Total Marks</div>
-                </div>
-                <div class="bg-slate-50 rounded-xl p-2">
-                  <div class="text-xs font-extrabold text-slate-900">${paper.duration}m</div>
-                  <div class="text-[10px] text-slate-500">Duration</div>
-                </div>
+    function renderMcqCardHtml(paper) {
+      const totalMarks = (paper.questions || []).reduce((sum, qItem) => sum + Number(qItem.marks || 0), 0);
+      const isPub = paper.status === 'Published';
+      const targetBatches = getPaperTargetBatches(paper);
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between hover:shadow-md transition overflow-hidden">
+          <div class="p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">MCQ</span>
+                <span class="px-2.5 py-0.5 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[160px]">${escHtml(paper.subject)}</span>
               </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${isPub ? 'bg-emerald-50 text-emerald-700' : 'bg-[#F1E2BE] text-[#1F3D2B]'}">
+                ${isPub ? t('published') : t('draft')}
+              </span>
+            </div>
+            <h3 class="font-extrabold text-slate-900 text-base leading-snug mb-2">${escHtml(paper.title)}</h3>
+            <div class="flex flex-wrap items-center gap-1.5 mb-4">
+              <span class="text-[11px] font-bold text-slate-400 mr-0.5">Target Classes:</span>
+              ${renderExamTargetBadgesHtml(targetBatches, 'No Exam Year assigned')}
             </div>
 
-            <div class="px-6 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
-              <button onclick="state.editingPaperId = '${escHtml(paper.id)}'; render();" class="flex-1 py-2 px-3 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold flex items-center justify-center gap-1.5 transition">
-                <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Paper Builder
-              </button>
-              <button onclick="openPaperMetadataModal('${escHtml(paper.id)}')" title="Edit Paper & Target Batches / Institutes" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
-                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-              </button>
-              <button onclick="duplicatePaper('${escHtml(paper.id)}')" title="Duplicate / Clone Exam for Another Class" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
-                <i data-lucide="copy" class="w-4 h-4"></i>
-              </button>
-              <button onclick="togglePaperStatus('${escHtml(paper.id)}')" title="${isPub ? 'Unpublish to Draft' : 'Publish to Batches'}" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition">
-                <i data-lucide="${isPub ? 'eye-off' : 'send'}" class="w-4 h-4"></i>
-              </button>
-              <button onclick="deletePaper('${escHtml(paper.id)}')" title="Delete Paper" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>
+            <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 text-center">
+              <div class="bg-slate-50 rounded-xl p-2">
+                <div class="text-xs font-extrabold text-slate-900">${(paper.questions || []).length}</div>
+                <div class="text-[10px] text-slate-500">Questions</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2">
+                <div class="text-xs font-extrabold text-slate-900">${totalMarks}</div>
+                <div class="text-[10px] text-slate-500">Total Marks</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-2">
+                <div class="text-xs font-extrabold text-slate-900">${paper.duration}m</div>
+                <div class="text-[10px] text-slate-500">Duration</div>
+              </div>
             </div>
           </div>
-        `;
+
+          <div class="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
+            <button onclick="state.editingPaperId = '${escHtml(paper.id)}'; render();" class="flex-1 py-2 px-3 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="wrench" class="w-3.5 h-3.5"></i> Paper Builder
+            </button>
+            <button onclick="openPaperMetadataModal('${escHtml(paper.id)}')" title="Edit Paper & Target Batches / Institutes" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            </button>
+            <button onclick="duplicatePaper('${escHtml(paper.id)}')" title="Duplicate / Clone Exam for Another Class" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-[#F3EEDC] hover:text-[#2F5A40] text-slate-600 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+            </button>
+            <button onclick="togglePaperStatus('${escHtml(paper.id)}')" title="${isPub ? 'Unpublish to Draft' : 'Publish to Batches'}" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 transition">
+              <i data-lucide="${isPub ? 'eye-off' : 'send'}" class="w-4 h-4"></i>
+            </button>
+            <button onclick="deletePaper('${escHtml(paper.id)}')" title="Delete Paper" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function getScopedUnifiedExams(sourcePapers) {
+      const realData = state.__real || state.data || {};
+      const examYears = Array.isArray(realData.examYears) ? realData.examYears : [];
+      const yearFilter = state.examYearFilter || 'All';
+      const mcqList = Array.isArray(sourcePapers) ? sourcePapers : (state.data && Array.isArray(state.data.papers) ? state.data.papers : []);
+      const pdfData = getPdfBridgeData();
+      const rawPdfList = Array.isArray(pdfData.exams) ? pdfData.exams : [];
+      const pdfList = rawPdfList.filter(e => {
+        if (window.pdfx && typeof window.pdfx.matchesYear === 'function') {
+          return window.pdfx.matchesYear(e, yearFilter, examYears);
+        }
+        return true;
+      });
+
+      const combined = [];
+      mcqList.forEach(p => {
+        if (!p) return;
+        const ts = Date.parse(p.createdAtIso || p.createdAt || '') || 0;
+        combined.push({ kind: 'MCQ', sortMs: ts, raw: p });
+      });
+      pdfList.forEach(e => {
+        if (!e) return;
+        const ts = Date.parse(e.created_at || e.starts_at || '') || 0;
+        combined.push({ kind: 'PDF', sortMs: ts, raw: e });
+      });
+      combined.sort((a, b) => {
+        if (b.sortMs !== a.sortMs) return b.sortMs - a.sortMs;
+        return String((b.raw && b.raw.id) || '').localeCompare(String((a.raw && a.raw.id) || ''));
+      });
+      return { combined, mcqCount: mcqList.length, pdfCount: pdfList.length, pdfData };
+    }
+
+    function renderPaperCardsHtml(sourcePapers) {
+      const { combined, pdfData } = getScopedUnifiedExams(sourcePapers);
+      const typeFilter = state.paperTypeFilter || 'All';
+      const q = (state.paperSearch || '').trim().toLowerCase();
+
+      const filtered = combined.filter(item => {
+        if (typeFilter !== 'All' && item.kind !== typeFilter) return false;
+        if (!q) return true;
+        const r = item.raw || {};
+        const titleMatch = String(r.title || '').toLowerCase().includes(q);
+        const subjMatch = String(r.subject || '').toLowerCase().includes(q);
+        const extraMatch = item.kind === 'PDF'
+          ? (String(r.exam_code || '').toLowerCase().includes(q) || String(r.grade || '').toLowerCase().includes(q))
+          : false;
+        return titleMatch || subjMatch || extraMatch;
+      });
+
+      if (filtered.length === 0) {
+        if (typeFilter === 'PDF' && pdfData.loading && !pdfData.loaded) {
+          return `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-sm text-slate-400">Loading PDF exams\u2026</div>`;
+        }
+        return `<div class="col-span-full bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-sm text-slate-400">No exam papers match your filter.</div>`;
+      }
+
+      return filtered.map(item => {
+        if (item.kind === 'PDF') {
+          return (window.pdfx && typeof window.pdfx.renderCardHtml === 'function')
+            ? window.pdfx.renderCardHtml(item.raw)
+            : '';
+        }
+        return renderMcqCardHtml(item.raw);
       }).join('');
+    }
+
+    function setPaperTypeFilter(type) {
+      state.paperTypeFilter = (type === 'MCQ' || type === 'PDF') ? type : 'All';
+      render();
     }
 
     let paperSearchTimer = null;
@@ -3366,37 +3443,112 @@
       }, 90);
     }
 
+    function renderPdfStatusBanner(pdfData) {
+      if (!pdfData || (state.paperTypeFilter === 'MCQ')) return '';
+      if (pdfData.setup) {
+        return `<div class="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3"><span>PDF exam database setup is not done yet. Run <span class="font-mono">pdf-exam-stage1.sql</span> in Supabase \u2192 SQL Editor, then click Retry.</span><button type="button" onclick="pdfx && pdfx.reload()" class="px-3.5 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 text-xs font-bold hover:bg-rose-50">Retry</button></div>`;
+      }
+      if (pdfData.error) {
+        return `<div class="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3"><span>PDF Exams: ${escHtml(pdfData.error)}</span><button type="button" onclick="pdfx && pdfx.reload()" class="px-3.5 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 text-xs font-bold hover:bg-rose-50">Retry</button></div>`;
+      }
+      return '';
+    }
+
+    function openUnifiedCreateExamModal() {
+      openCustomModal(`
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
+          <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900">Create New Exam</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Choose the exam format you want to create.</p>
+            </div>
+            <button type="button" onclick="closeCustomModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-5">
+            <button type="button" onclick="closeCustomModal(); openCreatePaperModal();" class="text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-[#1F3D2B] hover:bg-[#FBF7EC] transition group">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="w-9 h-9 rounded-xl bg-[#E4EBDD] text-[#1F3D2B] flex items-center justify-center">
+                  <i data-lucide="file-text" class="w-5 h-5"></i>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] text-[#1F3D2B] text-[10px] font-extrabold uppercase">MCQ</span>
+              </div>
+              <div class="font-extrabold text-slate-900 text-sm">MCQ Question Builder</div>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Build questions individually, import from CSV, or extract from text/PDF.</p>
+            </button>
+            <button type="button" onclick="closeCustomModal(); if (window.pdfx) window.pdfx.edit();" class="text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-[#C9953A] hover:bg-[#FBF7EC] transition group">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="w-9 h-9 rounded-xl bg-[#F1E2BE] text-[#1F3D2B] flex items-center justify-center">
+                  <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] text-[#1F3D2B] text-[10px] font-extrabold uppercase">PDF</span>
+              </div>
+              <div class="font-extrabold text-slate-900 text-sm">PDF Question Paper</div>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Upload or link a PDF paper and set an answer key for on-screen OMR marking.</p>
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
     function renderPapersPage() {
       if (state.editingPaperId) {
         return renderPaperBuilderPage(state.editingPaperId);
       }
+      if (window.pdfx && typeof window.pdfx.ensureLoaded === 'function') {
+        window.pdfx.ensureLoaded();
+      }
+      if (window.pdfx && typeof window.pdfx.isInSubview === 'function' && window.pdfx.isInSubview()) {
+        return window.pdfx.renderSubviewHtml();
+      }
+
+      const { combined, mcqCount, pdfCount, pdfData } = getScopedUnifiedExams();
+      const activeType = state.paperTypeFilter || 'All';
+      const typeTab = (key, label, count) => {
+        const on = activeType === key;
+        return `
+          <button type="button" onclick="setPaperTypeFilter('${key}')" class="px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition ${on ? 'bg-[#1F3D2B] text-[#FBF7EC] shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-[#F3EEDC]'}">
+            <span>${label}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[11px] ${on ? 'bg-[#FBF7EC]/15 text-[#F1E2BE]' : 'bg-white text-slate-600'}">${count}</span>
+          </button>
+        `;
+      };
 
       return `
         <div class="space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl font-extrabold text-slate-900">${t('papers')}</h1>
-              <p class="text-sm text-slate-500 mt-0.5">Create exam papers, author MCQ questions, and toggle publication status.</p>
+              <p class="text-sm text-slate-500 mt-0.5">Manage MCQ and PDF exam papers, answer keys, target classes, and publication status.</p>
             </div>
-            <button onclick="openCreatePaperModal()" class="px-4 py-2.5 bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-sm font-bold rounded-xl shadow-sm flex items-center gap-2 transition self-start">
-              <i data-lucide="file-plus-2" class="w-4 h-4"></i> ${t('createPaper')}
+            <button type="button" onclick="openUnifiedCreateExamModal()" class="px-4 py-2.5 bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-sm font-bold rounded-xl shadow-sm flex items-center gap-2 transition self-start">
+              <i data-lucide="file-plus-2" class="w-4 h-4"></i> Create Exam
             </button>
           </div>
 
-          <!-- Search Bar -->
-          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
-            <div class="relative">
+          ${renderPdfStatusBanner(pdfData)}
+
+          <!-- Type Filter Tabs + Search Bar -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              ${typeTab('All', 'All', combined.length)}
+              ${typeTab('MCQ', 'MCQ', mcqCount)}
+              ${typeTab('PDF', 'PDF', pdfCount)}
+              ${pdfData.loading && !pdfData.loaded ? `<span class="text-xs text-slate-400 font-semibold ml-1">Loading PDF exams\u2026</span>` : ''}
+            </div>
+            <div class="relative flex-1 md:max-w-sm">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-              <input type="text" id="paper-search-input" value="${escHtml(state.paperSearch)}" oninput="updatePaperSearch(this.value)" placeholder="Filter papers by title or subject..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
+              <input type="text" id="paper-search-input" value="${escHtml(state.paperSearch)}" oninput="updatePaperSearch(this.value)" placeholder="Filter by title, subject, or code..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
             </div>
           </div>
 
-          <!-- Papers Grid -->
+          <!-- Unified Papers Grid -->
           <div id="papers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             ${renderPaperCardsHtml()}
           </div>
 
-          ${renderMcqPublishedHistorySection()}
+          ${renderUnifiedPublishedHistorySection()}
         </div>
       `;
     }
@@ -3433,31 +3585,52 @@
       ).join('') + '</div>';
     }
 
-    function renderMcqPublishedHistorySection() {
+    function getMergedPublishedHistoryRows() {
       const data = state.data || {};
-      const allPapers = (state.__real && state.__real.papers) || data.papers || [];
-      const rows = (Array.isArray(data.mcqPublishedHistory) ? data.mcqPublishedHistory : [])
-        .filter(item => item && item.exam_type === 'MCQ')
-        .slice()
+      const pdfData = getPdfBridgeData();
+      const byIdMap = new Map();
+      const ingest = (list) => {
+        (Array.isArray(list) ? list : []).forEach(item => {
+          if (!item || (item.exam_type !== 'MCQ' && item.exam_type !== 'PDF')) return;
+          const key = item.id ? String(item.id) : `${item.exam_type}:${item.exam_id}:${item.published_at}`;
+          const prev = byIdMap.get(key);
+          if (!prev || (!prev.exam_year && item.exam_year)) {
+            byIdMap.set(key, item);
+          }
+        });
+      };
+      ingest(data.mcqPublishedHistory);
+      ingest(pdfData.history);
+      return Array.from(byIdMap.values())
         .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime());
+    }
+
+    function renderUnifiedPublishedHistorySection() {
+      const data = state.data || {};
+      const pdfData = getPdfBridgeData();
+      const allPapers = (state.__real && state.__real.papers) || data.papers || [];
+      const allPdfExams = Array.isArray(pdfData.exams) ? pdfData.exams : [];
+      const rows = getMergedPublishedHistoryRows();
+      const isMissing = !!(data.mcqHistoryMissing || (pdfData.historyMissing && rows.length === 0));
+      const errMsg = data.mcqHistoryError || (rows.length === 0 ? pdfData.historyError : '');
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
           <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 class="text-lg font-extrabold text-slate-900">MCQ Published History</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Permanent record of published MCQ examinations (newest first).</p>
+              <h2 class="text-lg font-extrabold text-slate-900">Published History</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Unified permanent record of published MCQ and PDF examinations (newest first).</p>
             </div>
             <span class="self-start sm:self-auto px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">${rows.length} ${rows.length === 1 ? 'record' : 'records'}</span>
           </div>
-          ${data.mcqHistoryMissing ? `
+          ${isMissing ? `
             <div class="p-4 m-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <span>Published History database setup is not done yet. Open Supabase → SQL Editor and run <span class="font-mono">published-exam-history.sql</span>, then refresh.</span>
               <button type="button" onclick="window.__classproReloadMcqHistory && window.__classproReloadMcqHistory()" class="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-bold border border-rose-300 bg-white text-rose-700 hover:bg-rose-50">Retry</button>
             </div>
-          ` : data.mcqHistoryError ? `
+          ` : errMsg ? `
             <div class="p-4 m-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span>${escHistoryHtml(data.mcqHistoryError)}</span>
+              <span>${escHistoryHtml(errMsg)}</span>
               <button type="button" onclick="window.__classproReloadMcqHistory && window.__classproReloadMcqHistory()" class="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-bold border border-rose-300 bg-white text-rose-700 hover:bg-rose-50">Retry</button>
             </div>
           ` : `
@@ -3466,6 +3639,7 @@
                 <thead>
                   <tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/70">
                     <th class="py-3.5 px-6 w-16">No.</th>
+                    <th class="py-3.5 px-4">Type</th>
                     <th class="py-3.5 px-4">Exam Name</th>
                     <th class="py-3.5 px-4">Exam Year</th>
                     <th class="py-3.5 px-4">Published Date</th>
@@ -3476,14 +3650,29 @@
                 <tbody class="divide-y divide-slate-100 text-sm">
                   ${rows.length === 0 ? `
                     <tr>
-                      <td colspan="6" class="py-10 text-center text-slate-400">No MCQ exams have been published yet.</td>
+                      <td colspan="7" class="py-10 text-center text-slate-400">No exams have been published yet.</td>
                     </tr>
                   ` : rows.map((item, idx) => {
-                    const matchedPaper = !item.exam_year ? allPapers.find(p => p.id === item.exam_id) : null;
-                    const yearLabel = item.exam_year || (matchedPaper ? getPaperTargetBatches(matchedPaper).join(', ') : '');
+                    const isPdf = item.exam_type === 'PDF';
+                    let yearLabel = item.exam_year || '';
+                    if (!yearLabel) {
+                      if (isPdf) {
+                        const matchedPdf = allPdfExams.find(ex => String(ex.id) === String(item.exam_id));
+                        if (matchedPdf && window.pdfx && typeof window.pdfx.resolveYearLabel === 'function') {
+                          yearLabel = window.pdfx.resolveYearLabel(matchedPdf);
+                        }
+                      } else {
+                        const matchedPaper = allPapers.find(p => String(p.id) === String(item.exam_id));
+                        if (matchedPaper) yearLabel = getPaperTargetBatches(matchedPaper).join(', ');
+                      }
+                    }
+                    const typeBadge = isPdf
+                      ? '<span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide">PDF</span>'
+                      : '<span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide">MCQ</span>';
                     return `
                     <tr class="hover:bg-slate-50/70 transition">
                       <td class="py-3.5 px-6 font-bold text-slate-500">${idx + 1}</td>
+                      <td class="py-3.5 px-4 whitespace-nowrap">${typeBadge}</td>
                       <td class="py-3.5 px-4 font-bold text-slate-900">${escHistoryHtml(item.exam_name)}</td>
                       <td class="py-3.5 px-4">${renderHistoryYearBadges(yearLabel)}</td>
                       <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap">${escHistoryHtml(formatHistoryDate(item.published_at))}</td>
@@ -3503,6 +3692,10 @@
           `}
         </div>
       `;
+    }
+
+    function renderMcqPublishedHistorySection() {
+      return renderUnifiedPublishedHistorySection();
     }
 
     function renderBatchSelectorCheckboxes(selectedBatches = [], inputName = 'target-batches') {
@@ -4442,12 +4635,6 @@
     }
 
     // 8.6 Admin Analytics Page
-    function shortenChartLabel(str, maxLen) {
-      const s = String(str || '').trim();
-      if (s.length <= maxLen) return s;
-      return s.slice(0, Math.max(1, maxLen - 1)).trimEnd() + '\u2026';
-    }
-
     window.__classproAnalyticsPoints = [];
     window.__classproShowAnalyticsPoint = function (el, idx) {
       const pts = window.__classproAnalyticsPoints || [];
@@ -4464,9 +4651,18 @@
               ? `<span class="text-rose-700 font-bold">${pt.delta} vs prev</span>`
               : `<span class="text-slate-500 font-semibold">No change</span>`);
 
+      const typePill = pt.examType === 'PDF'
+        ? `<span class="px-1.5 py-0.5 rounded bg-[#F1E2BE] text-[#1F3D2B] text-[10px] font-extrabold uppercase">PDF</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-[#E4EBDD] text-[#1F3D2B] text-[10px] font-extrabold uppercase">MCQ</span>`;
+
       tip.innerHTML = `
-        <div class="font-extrabold text-[#1F2A24] text-xs leading-snug mb-1.5">${escHtml(pt.title)}</div>
-        <div class="text-[11px] text-[#6B7568] mb-2">${escHtml(pt.dateLabel)}${pt.status ? ` · ${escHtml(pt.status)}` : ''}</div>
+        <div class="flex items-center gap-1.5 mb-1">
+          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold">#${pt.paperNo}</span>
+          ${typePill}
+          <span class="text-[11px] font-semibold text-[#6B7568] truncate">${escHtml(pt.examYearLabel)}</span>
+        </div>
+        <div class="font-extrabold text-[#1F2A24] text-xs leading-snug mb-1">${escHtml(pt.title)}</div>
+        <div class="text-[11px] text-[#6B7568] mb-2">${escHtml(pt.dateLabel)}${pt.status ? ` \u00b7 ${escHtml(pt.status)}` : ''}</div>
         <div class="space-y-1 text-xs border-t border-[#1F3D2B]/10 pt-1.5">
           <div class="flex items-center justify-between gap-4">
             <span class="text-[#6B7568]">Students Faced</span>
@@ -4476,10 +4672,12 @@
             <span class="text-[#6B7568]">Total Attempts</span>
             <span class="font-bold text-[#1F2A24] tabular-nums">${pt.attempts}</span>
           </div>
-          <div class="flex items-center justify-between gap-4">
-            <span class="text-[#6B7568]">Avg Score</span>
-            <span class="font-bold text-[#2F5A40] tabular-nums">${pt.avgScore}%</span>
-          </div>
+          ${pt.avgScore !== null ? `
+            <div class="flex items-center justify-between gap-4">
+              <span class="text-[#6B7568]">Avg Score</span>
+              <span class="font-bold text-[#2F5A40] tabular-nums">${pt.avgScore}%</span>
+            </div>
+          ` : ''}
           ${deltaHtml ? `<div class="flex items-center justify-between gap-4 pt-0.5 text-[11px]"><span>Trend</span>${deltaHtml}</div>` : ''}
         </div>
       `;
@@ -4491,8 +4689,8 @@
       const relX = (targetRect.left + targetRect.width / 2) - wrapRect.left;
       const relY = targetRect.top - wrapRect.top;
 
-      const tipW = tip.offsetWidth || 220;
-      const tipH = tip.offsetHeight || 110;
+      const tipW = tip.offsetWidth || 240;
+      const tipH = tip.offsetHeight || 130;
       const left = Math.max(8, Math.min(wrapRect.width - tipW - 8, relX - tipW / 2));
       const top = relY - tipH - 12 >= 8 ? (relY - tipH - 12) : Math.min(wrapRect.height - tipH - 8, relY + 22);
 
@@ -4514,11 +4712,29 @@
       if (ring) ring.classList.add('hidden');
     };
 
+    function formatAnalyticsPaperYearLabel(targets) {
+      const list = Array.isArray(targets) ? targets.filter(Boolean) : [];
+      if (!list.length) return 'No Year';
+      if (list.length === 1 && /^all$/i.test(list[0])) return 'All Years';
+      return list.join(', ');
+    }
+
     function renderAdminAnalyticsPage() {
+      if (window.pdfx && typeof window.pdfx.ensureLoaded === 'function') {
+        window.pdfx.ensureLoaded();
+      }
+
+      const realData = state.__real || state.data || {};
+      const examYears = (Array.isArray(realData.examYears) ? realData.examYears : []).slice().sort((a, b) => Number(a.year || 0) - Number(b.year || 0));
+      const allStudents = (Array.isArray(realData.users) ? realData.users : []).filter(u => u && u.role === 'student');
+      const unassignedCount = allStudents.filter(u => !u.examYearId).length;
+      const activeYearFilter = state.examYearFilter || 'All';
+
       const results = Array.isArray(state.data.results) ? state.data.results : [];
       const papers = Array.isArray(state.data.papers) ? state.data.papers : [];
+      const pdfData = getPdfBridgeData();
 
-      // Build chronological exam participation series across relevant papers
+      // Build chronological exam participation series across BOTH MCQ & PDF exams
       const resultsByPaper = new Map();
       results.forEach(r => {
         if (!r || !r.paperId) return;
@@ -4526,36 +4742,75 @@
         resultsByPaper.get(r.paperId).push(r);
       });
 
-      const chartPapers = papers
+      const rawItems = [];
+
+      papers
         .filter(p => p && (p.status === 'Published' || resultsByPaper.has(p.id)))
-        .slice()
-        .sort((a, b) => {
-          const ta = Date.parse(a.createdAtIso || a.createdAt || '') || 0;
-          const tb = Date.parse(b.createdAtIso || b.createdAt || '') || 0;
-          if (ta !== tb) return ta - tb;
-          return String(a.id || '').localeCompare(String(b.id || ''));
+        .forEach(p => {
+          const pRes = resultsByPaper.get(p.id) || [];
+          const uniqueStudents = new Set(pRes.map(r => r.studentId).filter(Boolean)).size;
+          const attempts = pRes.length;
+          const avgScore = attempts ? Math.round(pRes.reduce((s, r) => s + Number(r.percentage || 0), 0) / attempts) : null;
+          const highScore = attempts ? Math.max(...pRes.map(r => Number(r.percentage || 0))) : 0;
+          const sortMs = Date.parse(p.createdAtIso || p.createdAt || '') || 0;
+          const dateLabel = p.createdAt || (p.createdAtIso ? String(p.createdAtIso).slice(0, 10) : 'Date N/A');
+          rawItems.push({
+            id: p.id,
+            examType: 'MCQ',
+            title: p.title || 'Untitled Paper',
+            examYearLabel: formatAnalyticsPaperYearLabel(getPaperTargetBatches(p)),
+            dateLabel,
+            sortMs,
+            status: p.status || '',
+            students: uniqueStudents || attempts,
+            attempts,
+            avgScore,
+            highScore,
+            passMark: p.passMark
+          });
         });
 
-      const series = chartPapers.map((p, idx) => {
-        const pRes = resultsByPaper.get(p.id) || [];
-        const uniqueStudents = new Set(pRes.map(r => r.studentId).filter(Boolean)).size;
-        const attempts = pRes.length;
-        const count = uniqueStudents || attempts;
-        const avgScore = attempts ? Math.round(pRes.reduce((s, r) => s + Number(r.percentage || 0), 0) / attempts) : 0;
-        const dateRaw = p.createdAt || (p.createdAtIso ? String(p.createdAtIso).slice(0, 10) : '');
-        return {
-          idx,
-          id: p.id,
-          title: p.title || 'Untitled Paper',
-          shortTitle: shortenChartLabel(p.title || 'Paper ' + (idx + 1), chartPapers.length > 8 ? 13 : 18),
-          dateLabel: dateRaw || 'Date N/A',
-          status: p.status || '',
-          students: count,
-          attempts,
-          avgScore,
-          delta: null
-        };
+      const rawPdfExams = Array.isArray(pdfData.exams) ? pdfData.exams : [];
+      rawPdfExams.forEach(e => {
+        if (!e) return;
+        if (window.pdfx && typeof window.pdfx.matchesYear === 'function') {
+          if (!window.pdfx.matchesYear(e, activeYearFilter, examYears)) return;
+        }
+        const ov = (pdfData.ov && pdfData.ov[e.id]) || { submitted: 0 };
+        const aStat = (pdfData.attemptStats && pdfData.attemptStats[e.id]) || null;
+        const submitted = Number(ov.submitted || (aStat && aStat.count) || 0);
+        if (!e.is_published && submitted === 0) return;
+        const sortMs = Date.parse(e.created_at || e.starts_at || '') || 0;
+        const dateLabel = e.created_at ? String(e.created_at).slice(0, 10) : 'Date N/A';
+        const yearLabel = (window.pdfx && typeof window.pdfx.resolveYearLabel === 'function')
+          ? window.pdfx.resolveYearLabel(e)
+          : 'All Years';
+        rawItems.push({
+          id: e.id,
+          examType: 'PDF',
+          title: e.title || 'Untitled PDF Exam',
+          examYearLabel: yearLabel,
+          dateLabel,
+          sortMs,
+          status: e.is_published ? 'Published' : 'Draft',
+          students: submitted,
+          attempts: submitted,
+          avgScore: (aStat && aStat.count > 0) ? aStat.avgScore : null,
+          highScore: (aStat && aStat.count > 0) ? aStat.highScore : null,
+          passMark: null
+        });
       });
+
+      rawItems.sort((a, b) => {
+        if (a.sortMs !== b.sortMs) return a.sortMs - b.sortMs;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+
+      const series = rawItems.map((item, idx) => Object.assign({}, item, {
+        idx,
+        paperNo: idx + 1,
+        delta: null
+      }));
 
       for (let i = 1; i < series.length; i++) {
         series[i].delta = series[i].students - series[i - 1].students;
@@ -4569,12 +4824,12 @@
       for (let v = 0; v <= yMax; v += tickStep) yTicks.push(v);
       if (yTicks[yTicks.length - 1] < yMax) yTicks.push(yMax);
 
-      const svgW = Math.max(720, series.length * 88);
-      const svgH = 310;
+      const svgW = Math.max(660, series.length * 46);
+      const svgH = 290;
       const padL = 56;
       const padR = 28;
       const padT = 26;
-      const padB = series.length > 5 ? 78 : 54;
+      const padB = 46;
       const plotW = svgW - padL - padR;
       const plotH = svgH - padT - padB;
 
@@ -4597,10 +4852,19 @@
         ? `${linePath} L ${coords[coords.length - 1].svgX} ${padT + plotH} L ${coords[0].svgX} ${padT + plotH} Z`
         : '';
 
-      const totalAttempts = results.length;
+      const totalAttempts = series.reduce((s, item) => s + Number(item.attempts || 0), 0);
       const peakStudents = series.reduce((m, s) => Math.max(m, s.students), 0);
       const latestPoint = series.length ? series[series.length - 1] : null;
-      const hasAnyData = series.length > 0 && (totalAttempts > 0 || series.some(s => s.students > 0) || series.length > 0);
+      const selectedYearObj = examYears.find(y => y.id === activeYearFilter);
+      const selectedYearDesc = activeYearFilter === 'All'
+        ? 'All Years'
+        : (activeYearFilter === 'none' ? 'Unassigned' : (selectedYearObj ? String(selectedYearObj.year) : 'Selected Year'));
+
+      const yearOptionsHtml = [
+        `<option value="All"${activeYearFilter === 'All' ? ' selected' : ''}>All Years</option>`,
+        ...examYears.map(y => `<option value="${escHtml(y.id)}"${activeYearFilter === y.id ? ' selected' : ''}>${escHtml(y.year)}${y.is_active ? '' : ' (inactive)'}</option>`),
+        ...(unassignedCount > 0 ? [`<option value="none"${activeYearFilter === 'none' ? ' selected' : ''}>Unassigned</option>`] : [])
+      ].join('');
 
       let chartInnerHtml = '';
       if (!series.length) {
@@ -4609,15 +4873,21 @@
             <div class="w-12 h-12 rounded-2xl bg-[#F3EEDC] text-[#2F5A40] flex items-center justify-center mx-auto mb-3">
               <i data-lucide="line-chart" class="w-6 h-6"></i>
             </div>
-            <div class="text-sm font-bold text-slate-800">No exam papers or student attempts yet</div>
-            <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Publish an MCQ exam paper and collect student attempts to view the participation rise-and-fall trend across papers.</p>
+            <div class="text-sm font-bold text-slate-800">No exam papers or student attempts for ${escHtml(selectedYearDesc)}</div>
+            <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Publish an MCQ or PDF exam paper for this exam year, or switch the Exam Year filter above to view participation trends.</p>
           </div>
         `;
       } else {
+        const minWidthPx = series.length <= 10 ? 0 : Math.min(svgW, Math.max(520, series.length * 44));
         chartInnerHtml = `
           ${totalAttempts === 0 ? `
             <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-[#F3EEDC] border border-[#C9953A]/35 text-xs font-semibold text-[#1F3D2B]">
-              Published exam papers are shown below with 0 student attempts recorded so far in this scope.
+              Published exams (${series.length}) are plotted below with 0 student attempts recorded so far for ${escHtml(selectedYearDesc)}.
+            </div>
+          ` : ''}
+          ${series.length === 1 ? `
+            <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600">
+              Showing 1 exam (${escHtml(series[0].title)}). Add more exams to view the participation trend line over time.
             </div>
           ` : ''}
           <div id="analytics-participation-chart-wrap" class="relative" onmouseleave="window.__classproHideAnalyticsPoint()">
@@ -4625,9 +4895,9 @@
               <svg
                 viewBox="0 0 ${svgW} ${svgH}"
                 class="w-full h-auto block select-none"
-                style="min-width: ${Math.min(svgW, Math.max(520, series.length * 72))}px;"
+                ${minWidthPx ? `style="min-width: ${minWidthPx}px;"` : ''}
                 role="img"
-                aria-label="Line chart of student exam participation across exam papers"
+                aria-label="Line chart of student exam participation across chronological exam numbers"
               >
                 <defs>
                   <linearGradient id="analyticsAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -4659,84 +4929,92 @@
                 <!-- Active Hover Halo -->
                 <circle id="analytics-active-ring" cx="0" cy="0" r="10" fill="rgba(201, 149, 58, 0.25)" stroke="#C9953A" stroke-width="2" class="hidden pointer-events-none" />
 
-                <!-- X-Axis Labels, Markers & Hit Targets -->
-                ${coords.map(p => {
-                  const angled = series.length > 5;
-                  const labelY = padT + plotH + (angled ? 18 : 22);
-                  return `
-                    <g>
-                      <line x1="${p.svgX}" y1="${padT + plotH}" x2="${p.svgX}" y2="${padT + plotH + 5}" stroke="rgba(31, 61, 43, 0.24)" />
-                      ${angled
-                        ? `<text x="${p.svgX}" y="${labelY}" text-anchor="end" fill="#1F2A24" font-size="11" font-weight="600" transform="rotate(-26 ${p.svgX} ${labelY})">${escHtml(p.shortTitle)}</text>`
-                        : `<text x="${p.svgX}" y="${labelY}" text-anchor="middle" fill="#1F2A24" font-size="11" font-weight="600">${escHtml(p.shortTitle)}</text>`
-                      }
-                      <circle cx="${p.svgX}" cy="${p.svgY}" r="5.5" fill="#FFFDF7" stroke="#1F3D2B" stroke-width="2.75" class="pointer-events-none" />
-                      ${series.length <= 16 ? `<text x="${p.svgX}" y="${Math.max(14, p.svgY - 11)}" text-anchor="middle" fill="#2F5A40" font-size="11" font-weight="800" class="pointer-events-none">${p.students}</text>` : ''}
-                      <circle
-                        cx="${p.svgX}"
-                        cy="${p.svgY}"
-                        r="18"
-                        fill="transparent"
-                        tabindex="0"
-                        class="cursor-pointer outline-none"
-                        aria-label="${escHtml(p.title)}: ${p.students} students faced"
-                        onmouseenter="window.__classproShowAnalyticsPoint(this, ${p.idx})"
-                        onfocus="window.__classproShowAnalyticsPoint(this, ${p.idx})"
-                        onclick="window.__classproShowAnalyticsPoint(this, ${p.idx})"
-                        onblur="window.__classproHideAnalyticsPoint()"
-                      />
-                    </g>
-                  `;
-                }).join('')}
+                <!-- Plain Sequential X-Axis Labels (1, 2, 3...), Markers & Hit Targets -->
+                ${coords.map(p => `
+                  <g>
+                    <line x1="${p.svgX}" y1="${padT + plotH}" x2="${p.svgX}" y2="${padT + plotH + 5}" stroke="rgba(31, 61, 43, 0.24)" />
+                    <text x="${p.svgX}" y="${padT + plotH + 22}" text-anchor="middle" fill="#1F2A24" font-size="11" font-weight="700">${p.paperNo}</text>
+                    <circle cx="${p.svgX}" cy="${p.svgY}" r="5.5" fill="#FFFDF7" stroke="${p.examType === 'PDF' ? '#C9953A' : '#1F3D2B'}" stroke-width="2.75" class="pointer-events-none" />
+                    ${series.length <= 18 ? `<text x="${p.svgX}" y="${Math.max(14, p.svgY - 11)}" text-anchor="middle" fill="#2F5A40" font-size="11" font-weight="800" class="pointer-events-none">${p.students}</text>` : ''}
+                    <circle
+                      cx="${p.svgX}"
+                      cy="${p.svgY}"
+                      r="18"
+                      fill="transparent"
+                      tabindex="0"
+                      class="cursor-pointer outline-none"
+                      aria-label="#${p.paperNo} ${escHtml(p.examType)} ${escHtml(p.title)}: ${p.students} students faced"
+                      onmouseenter="window.__classproShowAnalyticsPoint(this, ${p.idx})"
+                      onfocus="window.__classproShowAnalyticsPoint(this, ${p.idx})"
+                      onclick="window.__classproShowAnalyticsPoint(this, ${p.idx})"
+                      onblur="window.__classproHideAnalyticsPoint()"
+                    />
+                  </g>
+                `).join('')}
               </svg>
             </div>
-            <div class="text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-1">Exam Papers (Chronological Order)</div>
+            <div class="flex flex-wrap items-center justify-center gap-4 text-[11px] font-bold uppercase tracking-wider text-slate-400 mt-1">
+              <span>Exams in Chronological Order (1, 2, 3...)</span>
+              <span class="inline-flex items-center gap-1.5 normal-case tracking-normal text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-full border-2 border-[#1F3D2B] bg-[#FFFDF7] inline-block"></span>MCQ</span>
+              <span class="inline-flex items-center gap-1.5 normal-case tracking-normal text-slate-500 font-semibold"><span class="w-2.5 h-2.5 rounded-full border-2 border-[#C9953A] bg-[#FFFDF7] inline-block"></span>PDF</span>
+            </div>
 
             <!-- Interactive Floating Tooltip -->
             <div
               id="analytics-participation-tooltip"
-              class="hidden pointer-events-none absolute z-20 w-60 rounded-xl bg-[#FFFDF7] border border-[#C9953A]/55 shadow-xl p-3 text-left"
+              class="hidden pointer-events-none absolute z-20 w-64 rounded-xl bg-[#FFFDF7] border border-[#C9953A]/55 shadow-xl p-3 text-left"
               style="left: 0; top: 0;"
             ></div>
           </div>
         `;
       }
 
+      const benchmarkRows = series.slice().reverse();
+
       return `
         <div class="space-y-6">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900">${t('analytics')}</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Exam-year based student participation trends and paper-by-paper performance benchmarks.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Exam-year based student participation trends across MCQ &amp; PDF papers and paper benchmarks.</p>
           </div>
 
           <!-- Exam Participation Line Chart (by Exam Papers) -->
           <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
               <div>
                 <h3 class="font-bold text-slate-900 text-base">Student Exam Participation Trend</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Number of students who faced each exam paper over time (hover or tap points for details)</p>
+                <p class="text-xs text-slate-500 mt-0.5">Students who faced each exam paper chronologically (hover or tap points for paper details)</p>
               </div>
-              ${hasAnyData ? `
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                  <span class="px-2.5 py-1 rounded-lg bg-[#F3EEDC] text-[#1F3D2B] font-bold">Papers: ${series.length}</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold">Peak: ${peakStudents}</span>
-                  ${latestPoint ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">Latest: ${latestPoint.students}</span>` : ''}
-                </div>
-              ` : ''}
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <label for="analytics-year-filter" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold">
+                  <span class="text-slate-500">Exam Year</span>
+                  <select id="analytics-year-filter" onchange="window.setExamYearFilter(this.value)" class="bg-transparent font-extrabold text-[#1F3D2B] outline-none cursor-pointer">
+                    ${yearOptionsHtml}
+                  </select>
+                </label>
+                ${series.length ? `
+                  <span class="px-2.5 py-1.5 rounded-lg bg-[#F3EEDC] text-[#1F3D2B] font-bold">Exams: ${series.length}</span>
+                  <span class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold">Peak: ${peakStudents}</span>
+                  ${latestPoint ? `<span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold">Latest (#${latestPoint.paperNo}): ${latestPoint.students}</span>` : ''}
+                ` : ''}
+              </div>
             </div>
             ${chartInnerHtml}
           </div>
 
           <!-- Per-Paper Performance Summary -->
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-100">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
               <h3 class="font-bold text-slate-900">Examination Paper Benchmarks</h3>
+              <span class="text-xs text-slate-500 font-semibold">${escHtml(selectedYearDesc)}</span>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
                   <tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
-                    <th class="py-3 px-6">Paper Title</th>
+                    <th class="py-3 px-6 w-14">#</th>
+                    <th class="py-3 px-4">Type</th>
+                    <th class="py-3 px-4">Paper Title</th>
                     <th class="py-3 px-4">Attempts</th>
                     <th class="py-3 px-4">Highest Score</th>
                     <th class="py-3 px-4">Average Score</th>
@@ -4744,20 +5022,22 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-sm">
-                  ${papers.length ? papers.map(p => {
-                    const pResults = results.filter(r => r.paperId === p.id);
-                    const avg = pResults.length ? Math.round(pResults.reduce((s, r) => s + r.percentage, 0) / pResults.length) : 0;
-                    const high = pResults.length ? Math.max(...pResults.map(r => r.percentage)) : 0;
+                  ${benchmarkRows.length ? benchmarkRows.map(item => {
+                    const typeBadge = item.examType === 'PDF'
+                      ? '<span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[11px] font-extrabold uppercase">PDF</span>'
+                      : '<span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[11px] font-extrabold uppercase">MCQ</span>';
                     return `
                       <tr>
-                        <td class="py-3.5 px-6 font-bold text-slate-900">${escHtml(p.title)}</td>
-                        <td class="py-3.5 px-4 text-slate-600">${pResults.length}</td>
-                        <td class="py-3.5 px-4 font-bold text-emerald-600">${high}%</td>
-                        <td class="py-3.5 px-4 font-bold text-[#2F5A40]">${avg}%</td>
-                        <td class="py-3.5 px-6 text-right text-slate-500">${p.passMark}%</td>
+                        <td class="py-3.5 px-6 font-bold text-slate-500">${item.paperNo}</td>
+                        <td class="py-3.5 px-4">${typeBadge}</td>
+                        <td class="py-3.5 px-4 font-bold text-slate-900">${escHtml(item.title)}</td>
+                        <td class="py-3.5 px-4 text-slate-600">${item.attempts}</td>
+                        <td class="py-3.5 px-4 font-bold text-emerald-600">${item.highScore !== null ? item.highScore + '%' : '\u2014'}</td>
+                        <td class="py-3.5 px-4 font-bold text-[#2F5A40]">${item.avgScore !== null ? item.avgScore + '%' : '\u2014'}</td>
+                        <td class="py-3.5 px-6 text-right text-slate-500">${item.passMark !== null ? item.passMark + '%' : '\u2014'}</td>
                       </tr>
                     `;
-                  }).join('') : `<tr><td colspan="5" class="py-8 text-center text-slate-400">No exam papers in this scope yet.</td></tr>`}
+                  }).join('') : `<tr><td colspan="7" class="py-8 text-center text-slate-400">No exam papers in this scope yet.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -6687,9 +6967,9 @@
             pageHtml = renderPapersPage();
             break;
           case 'pdf-exams':
-            pageHtml = window.renderPdfExamAdminPage
-              ? window.renderPdfExamAdminPage()
-              : '<div class="p-6 rounded-2xl bg-white border text-rose-700">PDF MCQ module did not load. Check pdf-exam-admin.js.</div>';
+            state.activeRoute = 'papers';
+            if (!state.paperTypeFilter || state.paperTypeFilter === 'All') state.paperTypeFilter = 'PDF';
+            pageHtml = renderPapersPage();
             break;
           case 'results':
             pageHtml = renderAdminResultsPage();
@@ -6933,17 +7213,15 @@
     var res = await sb
       .from('published_exam_history')
       .select('id,exam_id,exam_type,exam_name,exam_year,published_at,status')
-      .eq('exam_type', 'MCQ')
       .order('published_at', { ascending: false });
     if (res.error && /exam_year|column.*does not exist/i.test(res.error.message || '')) {
       res = await sb
         .from('published_exam_history')
         .select('id,exam_id,exam_type,exam_name,published_at,status')
-        .eq('exam_type', 'MCQ')
         .order('published_at', { ascending: false });
     }
     if (res.error) {
-      var msg = res.error.message || 'Could not load MCQ published history.';
+      var msg = res.error.message || 'Could not load published history.';
       return {
         rows: [],
         missing: /does not exist|schema cache|relation/i.test(msg),
@@ -6960,6 +7238,9 @@
       state.data.mcqPublishedHistory = res.rows;
       state.data.mcqHistoryMissing = !!res.missing;
       state.data.mcqHistoryError = res.error || '';
+      if (window.pdfx && typeof window.pdfx.reload === 'function') {
+        window.pdfx.reload();
+      }
       render();
     } catch (err) {
       state.data.mcqHistoryError = (err && err.message) || String(err);
@@ -7221,7 +7502,12 @@
       }
       var urlSection = '';
       try { urlSection = new URLSearchParams(window.location.search).get('section') || ''; } catch (e) {}
-      state.activeRoute = (!isAdminUser() && urlSection === 'exams') ? 'available-exams' : 'dashboard';
+      if (isAdminUser() && (urlSection === 'papers' || urlSection === 'pdf-exams')) {
+        state.activeRoute = 'papers';
+        if (urlSection === 'pdf-exams') state.paperTypeFilter = 'PDF';
+      } else {
+        state.activeRoute = (!isAdminUser() && urlSection === 'exams') ? 'available-exams' : 'dashboard';
+      }
       state.profileMenuOpen = false;
       state.editingPaperId = null;
       state.viewingResultId = null;
@@ -9546,7 +9832,7 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-admin.js?v=20261205f"></script>
+<script src="/portal/pdf-exam-admin.js?v=20261207j"></script>
 <script src="/portal/pdf-exam-student.js?v=20261206b"></script>
 <script src="/portal/backup-restore.js?v=20261204b"></script>
 <script src="/portal/pdf-mcq-extractor.js?v=20261207f"></script>
