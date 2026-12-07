@@ -7641,6 +7641,9 @@
   function isAdminUser() {
     return !!(state.currentUser && state.currentUser.role === 'admin');
   }
+  // Backwards-compatible alias for older deployed templates that may still
+  // reference the truncated helper name.
+  window.isAdminUs = isAdminUser;
 
   /* ---------------------------------------------------------------
      Loading helpers
@@ -9083,55 +9086,6 @@
     }
   }
 
-  /* ---------------------------------------------------------------
-     MCQ submit — fast, bounded, idempotent
-     - every attempt has its own hard timeout (a hung request can never freeze the UI)
-     - same nonce on every attempt, so a retry can never create a duplicate result
-     - at most MCQ_SUBMIT_MAX_ATTEMPTS attempts, no nested retry loops
-     --------------------------------------------------------------- */
-  var MCQ_SUBMIT_ATTEMPT_TIMEOUT_MS = 10000;
-  var MCQ_SUBMIT_MAX_ATTEMPTS = 3;
-  var MCQ_AUTO_SUBMIT_MAX_JITTER_MS = 1500;
-
-  function withRequestTimeout(factory, ms) {
-    return new Promise(function (resolve) {
-      var settled = false;
-      var timer = setTimeout(function () {
-        if (settled) return;
-        settled = true;
-        resolve({ error: { message: 'Request timeout - slow connection', __timeout: true } });
-      }, ms);
-      Promise.resolve().then(factory).then(function (r) {
-        if (settled) return;
-        settled = true; clearTimeout(timer); resolve(r);
-      }, function (e) {
-        if (settled) return;
-        settled = true; clearTimeout(timer);
-        resolve({ error: (e && e.message) ? e : { message: String(e || 'Network error') } });
-      });
-    });
-  }
-
-  function setMcqSubmitBannerText(text) {
-    var bt = document.getElementById('mcq-submitting-banner-text');
-    if (bt) bt.textContent = text;
-  }
-
-  async function submitMcqOnce(exam, paper, timeTaken, useSafeRpc) {
-    return withRequestTimeout(function () {
-      if (useSafeRpc && exam.attemptId) {
-        return sb.rpc('mcq_submit_exam_safe', {
-          p_paper: paper.id,
-          p_attempt: exam.attemptId,
-          p_answers: exam.answers,
-          p_time_taken: timeTaken,
-          p_nonce: exam.submissionNonce
-        });
-      }
-      return sb.rpc('submit_exam', { p_paper: paper.id, p_answers: exam.answers, p_time_taken: timeTaken });
-    }, MCQ_SUBMIT_ATTEMPT_TIMEOUT_MS);
-  }
-
   window.finalizeExamSubmission = async function (isAuto) {
     var exam = state.activeExam;
     if (!exam || exam._submitting) return;
@@ -9152,35 +9106,32 @@
     setMcqSubmittingLock(true, isAuto);
     var offBanner = document.getElementById('exam-offline-banner');
     if (offBanner) offBanner.classList.add('hidden');
-    try { saveMcqCheckpoint(); } catch (_) { /* never block submit on a local-storage problem */ }
+    saveMcqCheckpoint();
 
+    // Widen auto-submit jitter (0 - 12s) while UI stays locked to prevent thundering herd on Supabase Free Plan Nano
+    if (isAuto) {
+      await sleep(Math.floor(Math.random() * 12000));
+    }
+    showToast('Submitting answers\u2026', 'info');
+    var timeTaken = Math.max(1, paper.duration * 60 - exam.timeLeftSec);
     var res = null;
     try {
-      // Small jitter only for auto-submit (time up) to spread the load; it must never feel like a hang.
-      if (isAuto) await sleep(Math.floor(Math.random() * MCQ_AUTO_SUBMIT_MAX_JITTER_MS));
-
-      var timeTaken = Math.max(1, paper.duration * 60 - exam.timeLeftSec);
-      var useSafeRpc = !!exam.attemptId;
-      var base = isAuto
-        ? 'Submitting answers... Time is up \u2014 your answers are safe. Please stay on this page.'
-        : 'Submitting answers... Please stay on this page.';
-
-      for (var attempt = 1; attempt <= MCQ_SUBMIT_MAX_ATTEMPTS; attempt++) {
-        setMcqSubmitBannerText(attempt === 1 ? base : 'Slow connection \u2014 retrying (' + attempt + '/' + MCQ_SUBMIT_MAX_ATTEMPTS + ')... your answers are safe.');
-        res = await submitMcqOnce(exam, paper, timeTaken, useSafeRpc);
-        if (res && !res.error) break;
-
-        var msg = String((res && res.error && res.error.message) || '');
-        // New RPC not deployed -> use the old one ONCE (no retry storm)
-        if (useSafeRpc && /could not find the function|schema cache/i.test(msg)) {
-          useSafeRpc = false;
-          res = await submitMcqOnce(exam, paper, timeTaken, false);
-          if (res && !res.error) break;
-          msg = String((res && res.error && res.error.message) || '');
+      res = await resilientCall(function () {
+        if (exam.attemptId) {
+          return sb.rpc('mcq_submit_exam_safe', {
+            p_paper: paper.id,
+            p_attempt: exam.attemptId,
+            p_answers: exam.answers,
+            p_time_taken: timeTaken,
+            p_nonce: exam.submissionNonce
+          });
         }
-        var retryable = (res && res.error && (res.error.__timeout || isTransientError(res.error)));
-        if (!retryable || attempt === MCQ_SUBMIT_MAX_ATTEMPTS) break;
-        await sleep(500 * attempt);
+        return sb.rpc('submit_exam', { p_paper: paper.id, p_answers: exam.answers, p_time_taken: timeTaken });
+      }, 3);
+      if (res && res.error && /could not find the function|schema cache|mcq_submit_exam_safe/i.test(res.error.message || '')) {
+        res = await resilientCall(function () {
+          return sb.rpc('submit_exam', { p_paper: paper.id, p_answers: exam.answers, p_time_taken: timeTaken });
+        }, 3);
       }
     } catch (netErr) {
       res = { error: netErr };
@@ -9192,7 +9143,7 @@
       exam.submitFailed = true;
       setMcqSubmittingLock(false, false);
       if (offBanner) offBanner.classList.remove('hidden');
-      showToast('Could not submit: ' + ((res && res.error && res.error.message) || 'Network error') + '. Your answers are saved locally \u2014 press Retry Submit.', 'error');
+      showToast('Could not submit: ' + ((res && res.error && res.error.message) || 'Network error') + '. Your answers are saved locally — press Retry Submit.', 'error');
       return;
     }
 
@@ -9205,7 +9156,22 @@
     state.activeRoute = 'my-results';
     state.viewingResultId = result.id;
     showToast(result.passed ? 'Congratulations! You passed with ' + result.percentage + '%' : 'Exam submitted. Score: ' + result.percentage + '%', result.passed ? 'success' : 'info');
-    render();
+    try {
+      render();
+    } catch (renderErr) {
+      // Submission is already persisted. Never leave the student on the
+      // disabled "Submitting..." exam screen because a result view failed.
+      console.error('Exam submitted, but result detail rendering failed:', renderErr);
+      state.activeExam = null;
+      state.activeRoute = 'my-results';
+      state.viewingResultId = null;
+      try {
+        render();
+      } catch (fallbackRenderErr) {
+        console.error('Could not render the student results page:', fallbackRenderErr);
+        showToast('Your exam was submitted successfully. Please refresh to view your results.', 'warning');
+      }
+    }
   };
 
   /* ---------------------------------------------------------------
