@@ -8366,10 +8366,26 @@
     __historyDeleteBusyIds[idStr] = true;
     try {
       var res = await sb.from('published_exam_history').delete().eq('id', idStr).select('id');
-      if (res.error) {
-        return { ok: false, error: res.error.message || 'Could not delete published history entry.' };
+      var deletedOk = !res.error && Array.isArray(res.data) && res.data.length > 0;
+      if (!deletedOk) {
+        var rpcRes = await sb.rpc('admin_delete_published_exam_history', { p_id: idStr });
+        if (!rpcRes.error && rpcRes.data === true) {
+          deletedOk = true;
+        } else if (res.error) {
+          var errMsg = res.error.message || 'Could not delete published history entry.';
+          if (/permission denied|42501|row-level security/i.test(errMsg)) {
+            return {
+              ok: false,
+              missingPolicy: true,
+              error: 'Permission denied for published_exam_history. Run the updated consolidated-portal-fix.sql in Supabase SQL Editor and retry.'
+            };
+          }
+          return { ok: false, error: errMsg };
+        } else if (rpcRes.error && !/could not find the function|does not exist|schema cache/i.test(rpcRes.error.message || '')) {
+          return { ok: false, error: rpcRes.error.message || 'Could not delete published history entry.' };
+        }
       }
-      if (!res.data || res.data.length === 0) {
+      if (!deletedOk) {
         return {
           ok: false,
           missingPolicy: true,

@@ -149,39 +149,59 @@ ALTER TABLE public.published_exam_history
 CREATE INDEX IF NOT EXISTS idx_pub_history_type_date
   ON public.published_exam_history (exam_type, published_at DESC);
 
+REVOKE ALL ON TABLE public.published_exam_history FROM PUBLIC, anon;
+GRANT ALL ON TABLE public.published_exam_history TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.published_exam_history TO authenticated;
+
 ALTER TABLE public.published_exam_history ENABLE ROW LEVEL SECURITY;
 
-DO $$
+DROP POLICY IF EXISTS "Admins can view published exam history" ON public.published_exam_history;
+CREATE POLICY "Admins can view published exam history"
+  ON public.published_exam_history FOR SELECT TO authenticated
+  USING (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins can insert published exam history" ON public.published_exam_history;
+CREATE POLICY "Admins can insert published exam history"
+  ON public.published_exam_history FOR INSERT TO authenticated
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins can update published exam history" ON public.published_exam_history;
+CREATE POLICY "Admins can update published exam history"
+  ON public.published_exam_history FOR UPDATE TO authenticated
+  USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins can delete published exam history" ON public.published_exam_history;
+CREATE POLICY "Admins can delete published exam history"
+  ON public.published_exam_history FOR DELETE TO authenticated
+  USING (public.is_admin());
+
+CREATE OR REPLACE FUNCTION public.admin_delete_published_exam_history(p_id text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_deleted_id text;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'published_exam_history' AND policyname = 'Admins can view published exam history'
-  ) THEN
-    CREATE POLICY "Admins can view published exam history"
-      ON public.published_exam_history FOR SELECT TO authenticated
-      USING (public.is_admin());
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'published_exam_history' AND policyname = 'Admins can insert published exam history'
-  ) THEN
-    CREATE POLICY "Admins can insert published exam history"
-      ON public.published_exam_history FOR INSERT TO authenticated
-      WITH CHECK (public.is_admin());
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'published_exam_history' AND policyname = 'Admins can update published exam history'
-  ) THEN
-    CREATE POLICY "Admins can update published exam history"
-      ON public.published_exam_history FOR UPDATE TO authenticated
-      USING (public.is_admin()) WITH CHECK (public.is_admin());
+  IF COALESCE(trim(p_id), '') = '' THEN
+    RETURN false;
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'published_exam_history' AND policyname = 'Admins can delete published exam history'
-  ) THEN
-    CREATE POLICY "Admins can delete published exam history"
-      ON public.published_exam_history FOR DELETE TO authenticated
-      USING (public.is_admin());
-  END IF;
-END $$;
+  DELETE FROM public.published_exam_history
+  WHERE id = trim(p_id)
+  RETURNING id INTO v_deleted_id;
+  RETURN v_deleted_id IS NOT NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_delete_published_exam_history(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.admin_delete_published_exam_history(text) TO authenticated;
 
 -- 2c. public.pdf_exams & public.papers columns + indexes + R2/CDN-safe guard trigger
 ALTER TABLE IF EXISTS public.pdf_exams
