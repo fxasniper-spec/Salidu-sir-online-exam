@@ -69,12 +69,13 @@
       background: rgba(31, 61, 43, .38);
     }
 
-    /* Print Styles for PDF Report Card */
+    /* Print Styles for PDF Report Card & Ranking Result Sheet */
     @media print {
       body * {
         visibility: hidden;
       }
-      #printable-report, #printable-report * {
+      #printable-report, #printable-report *,
+      #rk-results-host, #rk-results-host * {
         visibility: visible;
       }
       #printable-report {
@@ -85,6 +86,27 @@
         background: white !important;
         padding: 20px !important;
         box-shadow: none !important;
+      }
+      #rk-results-host {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        padding: 8px 12px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      #rk-results-host table {
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+      #rk-results-host thead {
+        display: table-header-group;
+      }
+      #rk-results-host tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       .no-print {
         display: none !important;
@@ -8722,8 +8744,8 @@
     '/portal/pdf-exam-admin.js?v=20261207m',
     '/portal/backup-restore.js?v=20261204b',
     '/portal/pdf-mcq-extractor.js?v=20261207f',
-    '/portal/ranking-export.js?v=20261205d',
-    '/portal/ranking-system.js?v=20261207m'
+    '/portal/ranking-export.js?v=20261207p',
+    '/portal/ranking-system.js?v=20261207p'
   ];
   var adminAssetCache = {};
   var adminAssetsPromise = null;

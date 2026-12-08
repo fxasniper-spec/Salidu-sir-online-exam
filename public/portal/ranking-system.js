@@ -88,8 +88,28 @@
   function toast(msg, type) {
     if (typeof window.showToast === 'function') window.showToast(msg, type || 'info');
   }
+  function cleanText(v) {
+    if (window.rankingExport && typeof window.rankingExport.cleanText === 'function') {
+      return window.rankingExport.cleanText(v);
+    }
+    var s = String(v == null ? '' : v);
+    return s
+      .replace(/\$\$([^$\n]{1,60})\$\$/g, '$1')
+      .replace(/\$([\d#+\-][^$\n]{0,40})\$/g, '$1');
+  }
+  function fmtNum(n) {
+    var num = Number(n);
+    if (!isFinite(num)) return '';
+    return String(Math.round(num * 100) / 100);
+  }
+  function fmtPct(n) {
+    if (n == null || n === '') return '—';
+    var num = Number(n);
+    if (!isFinite(num)) return '—';
+    return num.toFixed(1).replace(/\.0$/, '') + '%';
+  }
   function esc(v) {
-    return String(v == null ? '' : v)
+    return cleanText(v)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -1284,6 +1304,61 @@
   /* -------------------------------------------------------------------
      HTML RENDERING
      ------------------------------------------------------------------- */
+  function computeScreenInstituteMeta(allRows) {
+    var cfg = window.RANKING_TEMPLATE_CONFIG || {};
+    if (window.rankingExport && typeof window.rankingExport.buildInstituteMeta === 'function') {
+      return window.rankingExport.buildInstituteMeta(allRows, cfg);
+    }
+    var palette = cfg.institutePalette || [
+      { bg: '#E4EBDD', text: '#1F3D2B', border: '#C7D6BC' },
+      { bg: '#F1E2BE', text: '#7C5314', border: '#DFC58A' },
+      { bg: '#F3EEDC', text: '#2F5A40', border: '#D7D1B8' },
+      { bg: '#E0F2FE', text: '#075985', border: '#BAE6FD' },
+      { bg: '#FCE7F3', text: '#9D174D', border: '#FBCFE8' },
+      { bg: '#F3E8FF', text: '#6B21A8', border: '#E9D5FF' }
+    ];
+    var instColorMap = {};
+    var uniqueInsts = [];
+    var byInst = {};
+    (allRows || []).forEach(function (r) {
+      var inst = cleanText(r.institute || '').trim();
+      if (inst && inst !== 'Unassigned') {
+        if (!Object.prototype.hasOwnProperty.call(instColorMap, inst)) {
+          instColorMap[inst] = palette[uniqueInsts.length % palette.length];
+          uniqueInsts.push(inst);
+        }
+        if (!byInst[inst]) byInst[inst] = [];
+        byInst[inst].push(r);
+      }
+    });
+    var instRankByRowKey = {};
+    Object.keys(byInst).forEach(function (inst) {
+      var list = byInst[inst].slice().sort(function (a, b) {
+        if (Number(a.rank || 0) && Number(b.rank || 0) && Number(a.rank) !== Number(b.rank)) {
+          return Number(a.rank) - Number(b.rank);
+        }
+        if (Number(b.percentage || 0) !== Number(a.percentage || 0)) return Number(b.percentage || 0) - Number(a.percentage || 0);
+        if (Number(b.score || 0) !== Number(a.score || 0)) return Number(b.score || 0) - Number(a.score || 0);
+        return (Number(a.time_taken_sec || 0) || 9999999) - (Number(b.time_taken_sec || 0) || 9999999);
+      });
+      var prevTieKey = null;
+      var curInstRank = 0;
+      list.forEach(function (item, idx) {
+        var overallRk = Number(item.rank || 0);
+        var tieKey = overallRk > 0
+          ? ('R:' + overallRk)
+          : ('S:' + Number(item.percentage || 0).toFixed(2) + '|' + Number(item.score || 0).toFixed(2));
+        if (tieKey !== prevTieKey) {
+          curInstRank = idx + 1;
+          prevTieKey = tieKey;
+        }
+        var k = (item.student_id || '') + '|' + (item.student_name || '');
+        instRankByRowKey[k] = curInstRank;
+      });
+    });
+    return { instColorMap: instColorMap, uniqueInsts: uniqueInsts, instRankByRowKey: instRankByRowKey };
+  }
+
   function podiumHtml(rows, showMarks, showInstitute) {
     var top3 = (rows || []).filter(function (r) { return Number(r.rank) >= 1 && Number(r.rank) <= 3; }).slice(0, 3);
     if (!top3.length) return '';
@@ -1295,20 +1370,23 @@
         var isCenter = ordered.length >= 3 ? colIdx === 1 : rk === 1;
         var ring = rk === 1 ? 'border-[#C9953A] bg-gradient-to-b from-[#F3EEDC] to-white shadow-md'
           : rk === 2 ? 'border-slate-300 bg-gradient-to-b from-slate-100 to-white'
-          : 'border-[#C9953A]/60 bg-gradient-to-b from-[#FBF7EC] to-white';
+          : 'border-[#D4A54A] bg-gradient-to-b from-[#FBF4E1] to-white';
         var pill = rk === 1 ? 'bg-[#1F3D2B] text-[#FBF7EC]' : rk === 2 ? 'bg-slate-200 text-slate-800' : 'bg-[#F1E2BE] text-[#1F3D2B]';
         var label = rk === 1 ? '1st Place · Gold' : rk === 2 ? '2nd Place · Silver' : '3rd Place · Bronze';
+        var scoreTxt = row.score != null
+          ? fmtNum(row.score) + (row.total_marks ? ' / ' + fmtNum(row.total_marks) : '')
+          : '—';
         return (
           '<div class="rounded-2xl border-2 ' + ring + ' p-5 text-center transition ' + (isCenter ? 'md:-translate-y-1.5' : '') + '">' +
             '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ' + pill + '">' +
               '#' + rk + ' · ' + label +
             '</span>' +
-            '<h3 class="mt-3 text-base font-extrabold text-slate-900 break-words leading-snug">' + esc(row.student_name) + '</h3>' +
-            (showInstitute ? '<p class="text-xs font-medium text-slate-500 mt-1 break-words leading-snug">' + esc(row.institute || 'Unassigned') + '</p>' : '') +
+            '<h3 class="mt-3 text-base font-extrabold text-[#1F3D2B] break-words leading-snug">' + esc(row.student_name) + '</h3>' +
+            (showInstitute ? '<p class="text-xs font-semibold text-[#6B7568] mt-1 break-words leading-snug">' + esc(row.institute || 'Unassigned') + '</p>' : '') +
             (showMarks
-              ? '<div class="mt-3 inline-flex items-baseline gap-2 px-3.5 py-1.5 rounded-xl bg-[#E4EBDD]/70 border border-[#C7D6BC]">' +
-                  '<span class="text-lg font-extrabold text-[#2F5A40]">' + esc(Number(row.percentage || 0).toFixed(1).replace(/\.0$/, '')) + '%</span>' +
-                  '<span class="text-xs font-bold text-slate-600">(' + esc(row.score) + (row.total_marks ? ' / ' + esc(row.total_marks) : '') + ')</span>' +
+              ? '<div class="mt-3 inline-flex items-baseline gap-2 px-3.5 py-1.5 rounded-xl bg-[#E4EBDD]/75 border border-[#C7D6BC]">' +
+                  '<span class="text-lg font-extrabold text-[#2F5A40]">' + esc(fmtPct(row.percentage)) + '</span>' +
+                  '<span class="text-xs font-bold text-slate-600">(' + esc(scoreTxt) + ')</span>' +
                 '</div>'
               : '') +
           '</div>'
@@ -1357,7 +1435,7 @@
       : '';
 
     return (
-      '<div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm space-y-2.5">' +
+      '<div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm space-y-2.5 no-print">' +
         '<div class="flex flex-wrap items-center gap-2">' +
           '<div class="relative flex-1 min-w-[190px]">' +
             '<i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>' +
@@ -1384,7 +1462,7 @@
     );
   }
 
-  function leaderboardTableHtml(rows, showMarks, showInstitute, examTitle, totalParticipants) {
+  function leaderboardTableHtml(rows, showMarks, showInstitute, examTitle, totalParticipants, instMetaOpt) {
     var filtered = applySearchFilter(rows);
     var total = filtered.length;
     var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -1392,59 +1470,88 @@
     var start = (R.page - 1) * PAGE_SIZE;
     var slice = filtered.slice(start, start + PAGE_SIZE);
     var showWhatsAppCol = isAdmin() && window.classproWhatsApp && typeof window.classproWhatsApp.buildResultAnchorHtml === 'function';
+    var instMeta = instMetaOpt || computeScreenInstituteMeta(filtered);
 
     if (!total) {
       return '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">No students match the selected filters yet.</div>';
     }
 
     return (
-      '<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">' +
+      '<div class="bg-white rounded-2xl border border-[#D8E2D0] shadow-sm overflow-hidden">' +
         '<div class="overflow-x-auto">' +
-          '<table class="w-full text-left border-collapse min-w-[540px]">' +
+          '<table class="w-full text-left border-collapse min-w-[620px]">' +
             '<thead>' +
-              '<tr class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">' +
-                '<th class="py-3.5 px-4 w-20 text-center">Rank</th>' +
-                '<th class="py-3.5 px-4">Name</th>' +
-                (showInstitute ? '<th class="py-3.5 px-4">Institute</th>' : '') +
-                (showMarks ? '<th class="py-3.5 px-4 text-right">Marks</th>' : '') +
-                (showMarks ? '<th class="py-3.5 px-4 text-right">%</th>' : '') +
-                '<th class="py-3.5 px-4 text-right hidden sm:table-cell">Time</th>' +
-                (showWhatsAppCol ? '<th class="py-3.5 px-4 text-right">Share</th>' : '') +
+              '<tr class="bg-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wider text-[#FBF7EC] border-b-2 border-[#C9953A]">' +
+                '<th class="py-3 px-4 w-16 text-center">Rank</th>' +
+                '<th class="py-3 px-4">Student Name</th>' +
+                (showInstitute ? '<th class="py-3 px-4">Institute</th>' : '') +
+                (showInstitute ? '<th class="py-3 px-3 w-24 text-center">Inst. Rank</th>' : '') +
+                (showMarks ? '<th class="py-3 px-4 w-28 text-right">Marks</th>' : '') +
+                (showMarks ? '<th class="py-3 px-4 w-20 text-right">%</th>' : '') +
+                '<th class="py-3 px-4 w-24 text-right hidden sm:table-cell">Time</th>' +
+                (showWhatsAppCol ? '<th class="py-3 px-4 w-20 text-right no-print">Share</th>' : '') +
               '</tr>' +
             '</thead>' +
-            '<tbody class="divide-y divide-slate-100 text-sm">' +
-            slice.map(function (r) {
+            '<tbody class="divide-y divide-[#E4EBDD] text-sm">' +
+            slice.map(function (r, idx) {
               var rk = Number(r.rank);
-              var badge = rk === 1 ? 'bg-[#1F3D2B] text-[#FBF7EC]'
-                : rk === 2 ? 'bg-slate-200 text-slate-800'
-                : rk === 3 ? 'bg-[#F1E2BE] text-[#1F3D2B]'
-                : 'bg-[#F3EEDC] text-[#1F3D2B]';
-              var rowBg = r.is_me ? 'bg-[#E4EBDD]/70 ring-1 ring-inset ring-[#5B7355]' : 'hover:bg-slate-50/70';
+              var isTop3 = rk > 0 && rk <= 3;
+              var isTop10 = rk > 0 && rk <= 10;
+              var badge = rk === 1 ? 'bg-[#1F3D2B] text-[#FBF7EC] ring-2 ring-[#C9953A]'
+                : rk === 2 ? 'bg-slate-200 text-slate-800 ring-2 ring-slate-300'
+                : rk === 3 ? 'bg-[#F1E2BE] text-[#1F3D2B] ring-2 ring-[#C9953A]'
+                : isTop10 ? 'bg-[#1F3D2B] text-[#FBF7EC] ring-1 ring-[#C9953A]'
+                : 'bg-[#F3EEDC] text-[#1F3D2B] border border-[#DFC58A]';
+              var rowBg = r.is_me
+                ? 'bg-[#E4EBDD]/70 ring-1 ring-inset ring-[#5B7355]'
+                : isTop3
+                  ? 'bg-[#FBF5E4]/85 hover:bg-[#FBF5E4]'
+                  : (idx % 2 === 1 ? 'bg-[#FFFDF7] hover:bg-[#FBF7EC]' : 'bg-white hover:bg-[#FBF7EC]');
+              var instName = cleanText(r.institute || 'Unassigned').trim() || 'Unassigned';
+              var chipSt = (instMeta.instColorMap && instMeta.instColorMap[instName]) || { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
+              var rowKey = (r.student_id || '') + '|' + (r.student_name || '');
+              var instRk = instMeta.instRankByRowKey && instMeta.instRankByRowKey[rowKey];
+              var scoreStr = r.score != null
+                ? fmtNum(r.score) + (r.total_marks ? ' / ' + fmtNum(r.total_marks) : '')
+                : '—';
               return (
                 '<tr class="' + rowBg + ' transition">' +
-                  '<td class="py-3 px-4 text-center">' +
+                  '<td class="py-3 px-4 text-center align-middle">' +
                     '<span class="inline-flex items-center justify-center w-8 h-8 rounded-full font-extrabold text-xs ' + badge + '">' + rk + '</span>' +
                   '</td>' +
-                  '<td class="py-3 px-4">' +
-                    '<div class="font-bold text-slate-900 flex items-center gap-2">' +
-                      '<span>' + esc(r.student_name) + '</span>' +
-                      (r.is_me ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2F5A40] text-white">YOU</span>' : '') +
+                  '<td class="py-3 px-4 align-middle">' +
+                    '<div class="font-bold text-[#1F3D2B] flex items-center gap-2 leading-snug">' +
+                      '<span class="break-words">' + esc(r.student_name) + '</span>' +
+                      (r.is_me ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2F5A40] text-white shrink-0">YOU</span>' : '') +
                     '</div>' +
-                    '<div class="text-[11px] text-slate-400 font-mono">' +
+                    '<div class="text-[11px] text-slate-500 font-mono mt-0.5">' +
                       esc(r.student_id || '') + (r.batch ? ' · ' + esc(r.batch) : '') + (r.district ? ' · ' + esc(r.district) : '') +
                     '</div>' +
                   '</td>' +
-                  (showInstitute ? '<td class="py-3 px-4 text-xs font-semibold text-slate-600">' + esc(r.institute || 'Unassigned') + '</td>' : '') +
-                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#2F5A40] tabular-nums">' + esc(r.score) + (r.total_marks ? '<span class="text-slate-400 font-medium text-xs"> / ' + esc(r.total_marks) + '</span>' : '') + '</td>' : '') +
-                  (showMarks ? '<td class="py-3 px-4 text-right font-bold text-slate-900 tabular-nums">' + esc(Number(r.percentage || 0).toFixed(1)) + '%</td>' : '') +
-                  '<td class="py-3 px-4 text-right text-xs font-medium text-slate-500 hidden sm:table-cell tabular-nums">' + fmtTime(r.time_taken_sec) + '</td>' +
+                  (showInstitute
+                    ? '<td class="py-3 px-4 align-middle">' +
+                        '<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold leading-snug" style="background:' + chipSt.bg + ';color:' + chipSt.text + ';border:1px solid ' + chipSt.border + ';">' +
+                          esc(instName) +
+                        '</span>' +
+                      '</td>'
+                    : '') +
+                  (showInstitute
+                    ? '<td class="py-3 px-3 text-center align-middle">' +
+                        (instRk
+                          ? '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FBF7EC] text-[#1F3D2B] border border-[#DFC58A]">#' + instRk + '</span>'
+                          : '<span class="text-xs text-slate-400">—</span>') +
+                      '</td>'
+                    : '') +
+                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#2F5A40] tabular-nums align-middle whitespace-nowrap">' + esc(scoreStr) + '</td>' : '') +
+                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#1F3D2B] tabular-nums align-middle whitespace-nowrap">' + esc(fmtPct(r.percentage)) + '</td>' : '') +
+                  '<td class="py-3 px-4 text-right text-xs font-medium text-slate-500 hidden sm:table-cell tabular-nums align-middle whitespace-nowrap">' + fmtTime(r.time_taken_sec) + '</td>' +
                   (showWhatsAppCol
-                    ? '<td class="py-3 px-4 text-right">' +
+                    ? '<td class="py-3 px-4 text-right align-middle no-print">' +
                         window.classproWhatsApp.buildResultAnchorHtml({
                           studentId: r.student_id,
                           studentName: r.student_name,
                           phone: r.whatsapp || r.phone || '',
-                          examTitle: examTitle || 'Exam Ranking',
+                          examTitle: cleanText(examTitle || 'Exam Ranking'),
                           score: r.score,
                           totalMarks: r.total_marks,
                           percentage: r.percentage,
@@ -1460,16 +1567,74 @@
           '</table>' +
         '</div>' +
         (pages > 1
-          ? '<div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-600">' +
+          ? '<div class="px-4 py-3 bg-[#FBF7EC] border-t border-[#E4EBDD] flex items-center justify-between text-xs font-semibold text-[#1F3D2B] no-print">' +
               '<span>Showing ' + (start + 1) + '–' + Math.min(start + PAGE_SIZE, total) + ' of ' + total + '</span>' +
               '<div class="flex items-center gap-1.5">' +
-                '<button type="button" ' + (R.page <= 1 ? 'disabled' : '') + ' onclick="rankingPortal.setPage(' + (R.page - 1) + ')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40">Prev</button>' +
-                '<span class="px-2">Page ' + R.page + ' / ' + pages + '</span>' +
-                '<button type="button" ' + (R.page >= pages ? 'disabled' : '') + ' onclick="rankingPortal.setPage(' + (R.page + 1) + ')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40">Next</button>' +
+                '<button type="button" ' + (R.page <= 1 ? 'disabled' : '') + ' onclick="rankingPortal.setPage(' + (R.page - 1) + ')" class="px-3 py-1.5 rounded-lg border border-[#D8E2D0] bg-white disabled:opacity-40">Prev</button>' +
+                '<span class="px-2 font-bold">Page ' + R.page + ' / ' + pages + '</span>' +
+                '<button type="button" ' + (R.page >= pages ? 'disabled' : '') + ' onclick="rankingPortal.setPage(' + (R.page + 1) + ')" class="px-3 py-1.5 rounded-lg border border-[#D8E2D0] bg-white disabled:opacity-40">Next</button>' +
               '</div>' +
             '</div>'
           : '') +
       '</div>'
+    );
+  }
+
+  function renderResultSheetHtml(snap, visibleRows) {
+    var cfg = window.RANKING_TEMPLATE_CONFIG || {};
+    var siteCfg = window.SITE_CONFIG || {};
+    var subject = cfg.subjectHeading || siteCfg.subject || 'උසස් පෙළ සිංහල';
+    var teacher = cfg.teacherName || siteCfg.teacherName || 'සලිදු මදුක්‍රිශාන්';
+    var phone = cfg.whatsappNumber || siteCfg.phoneIntl || '+94 71 954 8350';
+    var filterLabel = buildFilterLabel();
+    var todayLabel = fmtDateShort(new Date());
+    var instMeta = computeScreenInstituteMeta(visibleRows);
+    var total = visibleRows.length;
+    var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    var curPage = Math.min(R.page, pages);
+
+    var headerHtml =
+      '<div class="rounded-2xl bg-[#FBF7EC] border border-[#D8E2D0] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">' +
+        '<div class="min-w-0">' +
+          '<div class="text-xs font-extrabold text-[#2F5A40] tracking-wide">' + esc(subject) + ' · <span class="text-[#1F3D2B]">' + esc(teacher) + '</span></div>' +
+          '<div class="text-lg font-extrabold text-[#1F3D2B] leading-snug mt-0.5 break-words">' + esc(snap.title) + '</div>' +
+          (filterLabel ? '<div class="text-xs font-semibold text-[#2F5A40] mt-1">' + esc(filterLabel) + '</div>' : '') +
+        '</div>' +
+        '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
+          '<span class="px-3 py-1 rounded-full bg-white border border-[#D8E2D0] text-xs font-bold text-[#1F3D2B]">Date: ' + esc(todayLabel) + '</span>' +
+          '<span class="px-3 py-1 rounded-full bg-[#1F3D2B] text-[#FBF7EC] text-xs font-extrabold">' + esc(total) + ' Students</span>' +
+        '</div>' +
+      '</div>';
+
+    var legendHtml = instMeta.uniqueInsts && instMeta.uniqueInsts.length
+      ? '<div class="flex flex-wrap items-center gap-2 px-1">' +
+          '<span class="text-[11px] font-extrabold uppercase tracking-wider text-[#1F3D2B]">Institutes:</span>' +
+          instMeta.uniqueInsts.map(function (inst) {
+            var st = instMeta.instColorMap[inst];
+            return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold" style="background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.text + ';">' +
+              '<span class="w-1.5 h-1.5 rounded-full" style="background:' + st.text + ';"></span>' + esc(inst) + '</span>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    var footerHtml =
+      '<div class="rounded-2xl bg-[#FBF7EC] border border-[#D8E2D0] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[#1F3D2B]">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="font-extrabold text-[#2F5A40]">WhatsApp:</span>' +
+          '<span class="font-extrabold">' + esc(phone) + '</span>' +
+        '</div>' +
+        '<div class="flex items-center gap-3">' +
+          '<span class="text-[#6B7568]">Generated on ' + esc(todayLabel) + '</span>' +
+          '<span class="px-2.5 py-0.5 rounded-full bg-[#1F3D2B] text-[#FBF7EC] font-extrabold">Page ' + curPage + ' of ' + pages + '</span>' +
+        '</div>' +
+      '</div>';
+
+    return (
+      headerHtml +
+      podiumHtml(visibleRows, true, true) +
+      leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants, instMeta) +
+      legendHtml +
+      footerHtml
     );
   }
 
@@ -1515,9 +1680,12 @@
           '<h1 class="text-2xl font-extrabold text-slate-900">' + (isSi() ? 'විභාග ශ්‍රේණිගත කිරීම් (Rankings)' : 'Exam Rankings & Leaderboards') + '</h1>' +
           '<p class="text-sm text-slate-500 mt-0.5">Combine multiple MCQ & PDF sittings, filter across multiple institutes/batches, and export PDF, PNG, or CSV.</p>' +
         '</div>' +
-        '<div class="flex flex-wrap items-center gap-2">' +
+        '<div class="flex flex-wrap items-center gap-2 no-print">' +
           '<button type="button" onclick="rankingPortal.refreshBoard()" title="Refresh latest results" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="refresh-cw" class="w-4 h-4"></i> Refresh' +
+          '</button>' +
+          '<button type="button" onclick="window.print()" title="Print ranking sheet" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
+            '<i data-lucide="printer" class="w-4 h-4"></i> Print' +
           '</button>' +
           '<button type="button" onclick="rankingPortal.exportPdf()" class="px-4 py-2.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
             '<i data-lucide="file-down" class="w-4 h-4"></i> PDF' +
@@ -1530,7 +1698,7 @@
           '</button>' +
         '</div>' +
       '</div>' +
-      '<div class="flex flex-wrap items-center justify-between gap-3">' +
+      '<div class="flex flex-wrap items-center justify-between gap-3 no-print">' +
         '<div class="flex flex-wrap gap-2">' +
           tabBtn('groups', 'Ranking Groups (Combined Sittings)') +
           tabBtn('single', 'Single Exam (MCQ & PDF)') +
@@ -1664,20 +1832,20 @@
       var showBoard = snap.isMulti || !!selectedGrp;
       body =
         '<div class="grid grid-cols-1 lg:grid-cols-[290px_minmax(0,1fr)] gap-5 items-start">' +
-          '<div>' + groupSidebar + '</div>' +
+          '<div class="no-print">' + groupSidebar + '</div>' +
           '<div class="space-y-4">' +
-            controlsBar +
+            '<div class="no-print">' + controlsBar + '</div>' +
             (showBoard ? filtersBarHtml(snap.filters, visibleRows.length) : '') +
             (R.loadingBoard
               ? '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Calculating rankings…</div>'
               : showBoard
-                ? '<div id="rk-results-host" class="space-y-4">' + podiumHtml(visibleRows, true, true) + leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) + '</div>'
+                ? '<div id="rk-results-host" class="space-y-4">' + renderResultSheetHtml(snap, visibleRows) + '</div>'
                 : '') +
           '</div>' +
         '</div>';
     } else if (R.tab === 'single') {
       var selectorBar =
-        '<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-wrap items-center gap-3">' +
+        '<div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-wrap items-center gap-3 no-print">' +
           '<div class="flex-1 min-w-[220px]">' +
             '<label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select MCQ or PDF Exam</label>' +
             '<select onchange="rankingPortal.selectSingleExam(this.value)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 outline-none focus:border-[#1F3D2B]">' +
@@ -1706,19 +1874,18 @@
           filtersBarHtml(snap.filters, visibleRows.length) +
           (R.loadingBoard
             ? '<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Calculating ranking…</div>'
-            : '<div id="rk-results-host" class="space-y-4">' + podiumHtml(visibleRows, true, true) + leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) + '</div>') +
+            : '<div id="rk-results-host" class="space-y-4">' + renderResultSheetHtml(snap, visibleRows) + '</div>') +
         '</div>';
     } else {
       body =
         '<div class="space-y-4">' +
-          '<div class="rounded-2xl bg-[#FBF7EC] border border-[#E4EBDD] p-4 flex flex-wrap items-center justify-between gap-3">' +
+          '<div class="rounded-2xl bg-[#FBF7EC] border border-[#E4EBDD] p-4 flex flex-wrap items-center justify-between gap-3 no-print">' +
             '<div class="text-xs sm:text-sm font-semibold text-[#1F3D2B]"><strong>Sample Sandbox (30 Students · 3 Institutes):</strong> Test Sinhala/English rendering, tie handling (#2 = #2 -> #4), multi-filters, and Hero-styled A4 PDF / PNG / CSV export.</div>' +
             '<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#2F5A40]">' + snap.totalParticipants + ' Participants</span>' +
           '</div>' +
           filtersBarHtml(snap.filters, visibleRows.length) +
           '<div id="rk-results-host" class="space-y-4">' +
-            podiumHtml(visibleRows, true, true) +
-            leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants) +
+            renderResultSheetHtml(snap, visibleRows) +
           '</div>' +
         '</div>';
     }
@@ -1738,9 +1905,7 @@
     }
     var snap = getActiveBoardSnapshot();
     var visibleRows = applySearchFilter(snap.rows);
-    host.innerHTML =
-      podiumHtml(visibleRows, true, true) +
-      leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants);
+    host.innerHTML = renderResultSheetHtml(snap, visibleRows);
 
     var summaryEl = $('rk-filter-summary');
     if (summaryEl) {

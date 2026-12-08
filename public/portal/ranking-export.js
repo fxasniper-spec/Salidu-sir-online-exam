@@ -63,16 +63,41 @@
     showCongratsLine: true
   };
 
+  var FONT_UI = "'Plus Jakarta Sans','Noto Sans Sinhala',sans-serif";
+  var FONT_SI = "'Noto Sans Sinhala','Plus Jakarta Sans',sans-serif";
+  var FONT_MONO = "'JetBrains Mono',monospace";
+
+  function cleanText(v) {
+    var s = String(v == null ? '' : v);
+    // Strip accidental LaTeX/Markdown math wrappers like $95/100$, $95%$, $#1$, $$95$$
+    return s
+      .replace(/\$\$([^$\n]{1,60})\$\$/g, '$1')
+      .replace(/\$([\d#+\-][^$\n]{0,40})\$/g, '$1');
+  }
+
   function esc(v) {
-    return String(v == null ? '' : v)
+    return cleanText(v)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
 
+  function fmtNum(n) {
+    var num = Number(n);
+    if (!isFinite(num)) return '';
+    return String(Math.round(num * 100) / 100);
+  }
+
+  function fmtPct(n) {
+    if (n == null || n === '') return '—';
+    var num = Number(n);
+    if (!isFinite(num)) return '—';
+    return num.toFixed(1).replace(/\.0$/, '') + '%';
+  }
+
   function safeSlug(title) {
-    return String(title || 'ranking')
+    return cleanText(title || 'ranking')
       .toLowerCase()
       .replace(/[^\w\u0D80-\u0DFF\-]+/g, '-')
       .replace(/-+/g, '-')
@@ -322,7 +347,7 @@
     var byInst = {};
 
     (allRows || []).forEach(function (r) {
-      var inst = String(r.institute || '').trim();
+      var inst = cleanText(r.institute || '').trim();
       if (inst && inst !== 'Unassigned') {
         if (!Object.prototype.hasOwnProperty.call(instColorMap, inst)) {
           instColorMap[inst] = palette[uniqueInsts.length % palette.length] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
@@ -370,58 +395,58 @@
   /* ---------- Header (Hero-Style) ---------- */
   function buildHeroHeaderHtml(meta, teacherImgUrl, cfg, isPng) {
     var c = cfg.colors;
-    var h = isPng ? 250 : 216;
-    var subjSize = isPng ? 44 : 38;
-    var nameSize = isPng ? 24 : 21;
-    var pillSize = isPng ? 15 : 13.5;
-    var photoH = isPng ? 256 : 220;
-    var letterBSize = isPng ? 215 : 185;
-    var letterSSize = isPng ? 210 : 180;
+    var h = isPng ? 248 : 206;
+    var subjSize = isPng ? 42 : 36;
+    var nameSize = isPng ? 24 : 20;
+    var pillSize = isPng ? 15 : 13;
+    var photoH = isPng ? 252 : 210;
+    var letterBSize = isPng ? 210 : 178;
+    var letterSSize = isPng ? 205 : 174;
 
     return (
       '<div style="position:relative;min-height:' + h + 'px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;' +
-      'padding-bottom:14px;margin-bottom:12px;border-bottom:2px solid rgba(47,90,64,0.18);z-index:2;">' +
-        '<div style="flex:1;min-width:0;max-width:' + (isPng ? '64%' : '62%') + ';padding-top:4px;position:relative;z-index:3;">' +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:11px;">' +
+      'padding-bottom:12px;margin-bottom:10px;border-bottom:2px solid rgba(47,90,64,0.18);z-index:2;flex-shrink:0;">' +
+        '<div style="flex:1;min-width:0;max-width:' + (isPng ? '64%' : '62%') + ';padding-top:2px;position:relative;z-index:3;">' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">' +
             (cfg.logoUrl ? '<img src="' + esc(cfg.logoUrl) + '" alt="" style="height:36px;width:36px;object-fit:contain;border-radius:8px;" />' : '') +
-            '<div style="font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:' + subjSize + 'px;line-height:1.08;color:' + c.green + ';letter-spacing:-0.02em;">' +
+            '<div style="font-family:' + FONT_SI + ';font-weight:800;font-size:' + subjSize + 'px;line-height:1.12;color:' + c.green + ';letter-spacing:-0.02em;">' +
               esc(cfg.subjectHeading) +
             '</div>' +
           '</div>' +
-          '<div style="margin-bottom:12px;">' +
-            '<span style="display:inline-block;background:' + c.navy + ';color:#FBF7EC;padding:8px 18px;border-radius:999px;' +
-            'font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:' + pillSize + 'px;line-height:1.25;' +
-            'box-shadow:0 6px 16px rgba(31,61,43,0.18);">' +
+          '<div style="margin-bottom:10px;">' +
+            '<span style="display:inline-block;background:' + c.navy + ';color:#FBF7EC;padding:7px 17px;border-radius:999px;' +
+            'font-family:' + FONT_SI + ';font-weight:800;font-size:' + pillSize + 'px;line-height:1.25;' +
+            'box-shadow:0 6px 16px rgba(31,61,43,0.16);">' +
               esc(meta.title) +
             '</span>' +
           '</div>' +
-          '<div style="font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:' + nameSize + 'px;color:' + c.navy + ';letter-spacing:0.01em;line-height:1.2;">' +
+          '<div style="font-family:' + FONT_SI + ';font-weight:800;font-size:' + nameSize + 'px;color:' + c.navy + ';letter-spacing:0.01em;line-height:1.24;">' +
             esc(cfg.teacherName) +
           '</div>' +
-          '<div style="font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;font-weight:600;font-size:' + (isPng ? '13.5px' : '12px') + ';color:' + c.green + ';margin-top:2px;margin-bottom:11px;">' +
+          '<div style="font-family:' + FONT_SI + ';font-weight:600;font-size:' + (isPng ? '13.5px' : '11.8px') + ';color:' + c.green + ';margin-top:2px;margin-bottom:10px;line-height:1.3;">' +
             esc(cfg.teacherQualification) +
           '</div>' +
-          '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
-            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(31,61,43,0.06);">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;">' +
+            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:4px 11px;font-family:' + FONT_UI + ';font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;line-height:1.2;">' +
               svgCalendar(c.green) + '<span>Date: ' + esc(meta.dateLabel) + '</span>' +
             '</span>' +
-            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(31,61,43,0.06);">' +
+            '<span style="background:#FFFFFF;border:1px solid ' + c.creamBorder + ';border-radius:999px;padding:4px 11px;font-family:' + FONT_UI + ';font-size:11px;font-weight:700;color:' + c.navy + ';display:inline-flex;align-items:center;gap:6px;line-height:1.2;">' +
               svgUsers(c.green) + '<span>Total Students: <strong style="color:' + c.green + ';">' + esc(meta.totalStudents) + '</strong></span>' +
             '</span>' +
             (meta.filterLabel
-              ? '<span style="background:' + c.greenSoft + ';border:1px solid #C7D6BC;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700;color:' + c.navy + ';">' + esc(meta.filterLabel) + '</span>'
+              ? '<span style="background:' + c.greenSoft + ';border:1px solid #C7D6BC;border-radius:999px;padding:4px 11px;font-family:' + FONT_SI + ';font-size:11px;font-weight:700;color:' + c.navy + ';line-height:1.2;">' + esc(meta.filterLabel) + '</span>'
               : '') +
           '</div>' +
         '</div>' +
 
         /* Right Hero Visual: Configurable monogram letter + Bottom-anchored Teacher Cutout */
-        '<div style="width:' + (isPng ? '310px' : '256px') + ';height:' + h + 'px;flex-shrink:0;position:relative;overflow:visible;">' +
+        '<div style="width:' + (isPng ? '310px' : '252px') + ';height:' + h + 'px;flex-shrink:0;position:relative;overflow:visible;">' +
           '<div style="position:absolute;left:-4px;top:6px;font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:' + letterBSize + 'px;line-height:0.86;color:' + c.yellow + ';opacity:0.28;z-index:1;user-select:none;">' + esc(cfg.monogramLeft || 'ස') + '</div>' +
           (cfg.monogramRight
             ? '<div style="position:absolute;right:0px;top:24px;font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:' + letterSSize + 'px;line-height:0.86;color:' + c.green + ';opacity:0.22;z-index:1;user-select:none;">' + esc(cfg.monogramRight) + '</div>'
             : '') +
           (teacherImgUrl
-            ? '<img src="' + esc(teacherImgUrl) + '" alt="' + esc(cfg.teacherName || 'සලිදු මදුක්‍රිශාන්') + '" style="position:absolute;bottom:-14px;right:' + (isPng ? '22px' : '16px') + ';height:' + photoH + 'px;width:auto;max-width:' + (isPng ? '250px' : '215px') + ';object-fit:contain;z-index:2;filter:drop-shadow(0 10px 16px rgba(31,61,43,0.22));" />'
+            ? '<img src="' + esc(teacherImgUrl) + '" alt="' + esc(cfg.teacherName || 'සලිදු මදුක්‍රිශාන්') + '" style="position:absolute;bottom:-12px;right:' + (isPng ? '22px' : '16px') + ';height:' + photoH + 'px;width:auto;max-width:' + (isPng ? '250px' : '212px') + ';object-fit:contain;z-index:2;" />'
             : '') +
         '</div>' +
       '</div>'
@@ -437,14 +462,14 @@
     var ordered = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3.slice();
 
     return (
-      '<div style="display:flex;gap:' + (isPng ? '16px' : '12px') + ';align-items:flex-end;margin:10px 0 12px 0;position:relative;z-index:2;">' +
+      '<div style="display:flex;gap:' + (isPng ? '16px' : '11px') + ';align-items:flex-end;margin:6px 0 11px 0;position:relative;z-index:2;flex-shrink:0;">' +
       ordered.map(function (row, colIdx) {
         var r = Number(row.rank || 1);
         var isCenter = ordered.length >= 3 ? colIdx === 1 : r === 1;
 
         var grad, borderCol, badgeBg, badgeText, avatarBg, avatarText, iconHtml;
         if (r === 1) {
-          grad = 'linear-gradient(180deg, #F3EEDC 0%, #FFFFFF 68%)';
+          grad = 'linear-gradient(180deg, #F3EEDC 0%, #FFFFFF 70%)';
           borderCol = '#C9953A';
           badgeBg = '#1F3D2B';
           badgeText = '#FBF7EC';
@@ -452,7 +477,7 @@
           avatarText = '#FFFFFF';
           iconHtml = svgCrown('#C9953A');
         } else if (r === 2) {
-          grad = 'linear-gradient(180deg, #E8EEF5 0%, #FFFFFF 68%)';
+          grad = 'linear-gradient(180deg, #E8EEF5 0%, #FFFFFF 70%)';
           borderCol = '#CBD5E1';
           badgeBg = '#E2E8F0';
           badgeText = '#1E293B';
@@ -460,55 +485,55 @@
           avatarText = '#0F172A';
           iconHtml = svgMedal('#475569');
         } else {
-          grad = 'linear-gradient(180deg, #FFE4C7 0%, #FFFFFF 68%)';
-          borderCol = '#F59E0B';
-          badgeBg = '#FDE68A';
-          badgeText = '#78350F';
-          avatarBg = '#FBBF24';
-          avatarText = '#451A03';
-          iconHtml = svgMedal('#B45309');
+          grad = 'linear-gradient(180deg, #FBF4E1 0%, #FFFFFF 70%)';
+          borderCol = '#D4A54A';
+          badgeBg = '#F1E2BE';
+          badgeText = '#1F3D2B';
+          avatarBg = '#DFC58A';
+          avatarText = '#1F3D2B';
+          iconHtml = svgMedal('#9A6B1C');
         }
 
-        // Stepped heights across the 3 podium slots (left medium, center tallest, right slightly shorter)
         var minH = ordered.length >= 3
-          ? (colIdx === 1 ? (isPng ? 206 : 186) : colIdx === 0 ? (isPng ? 188 : 170) : (isPng ? 178 : 162))
-          : (r === 1 ? 182 : 166);
+          ? (colIdx === 1 ? (isPng ? 202 : 178) : colIdx === 0 ? (isPng ? 184 : 164) : (isPng ? 174 : 156))
+          : (r === 1 ? 176 : 160);
 
-        var name = String(row.student_name || 'Student');
-        var inst = String(row.institute || '—');
-        var nameSize = name.length > 34 ? (isPng ? '12.5px' : '11.5px') : name.length > 22 ? (isPng ? '13.5px' : '12.5px') : (isFirstSize(isCenter, isPng));
-        var instSize = inst.length > 32 ? '10px' : '10.8px';
-        var pctText = row.percentage != null ? Number(row.percentage).toFixed(1).replace(/\.0$/, '') + '%' : '—';
+        var name = cleanText(row.student_name || 'Student');
+        var inst = cleanText(row.institute || '—');
+        var nameSize = name.length > 34 ? (isPng ? '12.5px' : '11px') : name.length > 22 ? (isPng ? '13.5px' : '12px') : isFirstSize(isCenter, isPng);
+        var instSize = inst.length > 32 ? '9.8px' : '10.5px';
+        var pctText = fmtPct(row.percentage);
         var scoreText = row.score != null
-          ? Number(row.score) + (row.total_marks ? ' / ' + Number(row.total_marks) : '')
+          ? fmtNum(row.score) + (row.total_marks ? ' / ' + fmtNum(row.total_marks) : '')
           : '';
         var initial = getInitialGrapheme(name);
 
         return (
           '<div style="flex:1;min-width:0;min-height:' + minH + 'px;background:' + grad + ';border:2px solid ' + borderCol + ';' +
-          'border-radius:18px;box-shadow:0 10px 24px rgba(11,31,75,0.09), inset 0 0 0 2px rgba(255,255,255,0.75);' +
-          'padding:' + (isCenter ? '13px 12px 13px' : '11px 10px 12px') + ';display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;">' +
-            '<div style="width:100%;display:flex;flex-direction:column;align-items:center;">' +
-              '<div style="display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:4px 12px;border-radius:999px;background:' + badgeBg + ';color:' + badgeText + ';font-family:Montserrat,sans-serif;font-weight:800;font-size:10.5px;letter-spacing:0.04em;line-height:1.1;">' +
-                iconHtml + '<span>#' + r + '</span>' +
+          'border-radius:16px;box-shadow:0 8px 20px rgba(31,61,43,0.08), inset 0 0 0 2px rgba(255,255,255,0.75);' +
+          'padding:' + (isCenter ? '11px 11px 11px' : '10px 9px 10px') + ';display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;box-sizing:border-box;">' +
+            '<div style="width:100%;text-align:center;">' +
+              '<div style="display:inline-block;padding:4px 11px;border-radius:999px;background:' + badgeBg + ';color:' + badgeText + ';font-family:' + FONT_UI + ';font-weight:800;font-size:10.5px;letter-spacing:0.04em;line-height:1.15;">' +
+                '<span style="display:inline-block;vertical-align:middle;margin-right:4px;">' + iconHtml + '</span>' +
+                '<span style="display:inline-block;vertical-align:middle;">#' + r + '</span>' +
               '</div>' +
-              '<div style="margin-top:8px;width:38px;height:38px;border-radius:999px;background:' + avatarBg + ';color:' + avatarText + ';border:2px solid #FFFFFF;box-shadow:0 4px 10px rgba(11,31,75,0.10);' +
-              'display:inline-flex;align-items:center;justify-content:center;font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:15px;line-height:1;">' +
+              '<div style="margin:7px auto 0 auto;width:36px;height:36px;line-height:32px;text-align:center;border-radius:999px;background:' + avatarBg + ';color:' + avatarText + ';border:2px solid #FFFFFF;box-shadow:0 4px 10px rgba(31,61,43,0.10);' +
+              'font-family:' + FONT_SI + ';font-weight:800;font-size:14.5px;box-sizing:border-box;">' +
                 esc(initial) +
               '</div>' +
-              '<div style="margin-top:7px;font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:' + nameSize + ';color:' + c.navy + ';line-height:1.32;word-break:break-word;overflow-wrap:anywhere;">' +
+              '<div style="margin-top:6px;font-family:' + FONT_SI + ';font-weight:700;font-size:' + nameSize + ';color:' + c.navy + ';line-height:1.34;word-break:normal;overflow-wrap:break-word;">' +
                 esc(name) +
               '</div>' +
               (opts.showInstitute && cfg.showInstitute !== false
-                ? '<div style="margin-top:4px;font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;font-size:' + instSize + ';font-weight:600;color:' + c.muted + ';line-height:1.28;word-break:break-word;overflow-wrap:anywhere;">' +
+                ? '<div style="margin-top:3px;font-family:' + FONT_SI + ';font-size:' + instSize + ';font-weight:600;color:' + c.muted + ';line-height:1.3;word-break:normal;overflow-wrap:break-word;">' +
                     esc(inst) +
                   '</div>'
                 : '') +
             '</div>' +
             (opts.showMarks
-              ? '<div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(11,31,75,0.08);width:100%;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">' +
-                  (scoreText ? '<span style="font-family:Montserrat,sans-serif;font-weight:900;font-size:' + (isCenter ? '15px' : '13.5px') + ';color:' + c.green + ';">' + esc(scoreText) + '</span>' : '') +
-                  '<span style="background:' + c.greenSoft + ';border:1px solid #B4E3CD;color:' + c.green + ';padding:2px 9px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:11px;">' + esc(pctText) + '</span>' +
+              ? '<div style="margin-top:7px;padding-top:6px;border-top:1px solid rgba(31,61,43,0.10);width:100%;text-align:center;">' +
+                  (scoreText ? '<span style="display:inline-block;vertical-align:middle;font-family:' + FONT_UI + ';font-weight:800;font-size:' + (isCenter ? '14.5px' : '13px') + ';color:' + c.green + ';margin-right:6px;">' + esc(scoreText) + '</span>' : '') +
+                  '<span style="display:inline-block;vertical-align:middle;background:' + c.greenSoft + ';border:1px solid #C7D6BC;color:' + c.green + ';padding:2px 8px;border-radius:999px;font-family:' + FONT_UI + ';font-weight:800;font-size:10.5px;line-height:1.2;">' + esc(pctText) + '</span>' +
                 '</div>'
               : '') +
           '</div>'
@@ -520,10 +545,99 @@
 
   function isFirstSize(isCenter, isPng) {
     if (isPng) return isCenter ? '15.5px' : '14px';
-    return isCenter ? '14px' : '12.8px';
+    return isCenter ? '13.5px' : '12.2px';
   }
 
-  /* ---------- Table with Perfectly Centered Rank, Pastel Chips, Inst Rank & Progress Bar ---------- */
+  /* ---------- Table (html2canvas-safe separate borders, colgroup locks, zero td-flex) ---------- */
+  function buildTableRowHtml(row, idx, isLast, opts, cfg, instMeta, isPng) {
+    var c = cfg.colors;
+    var showInst = opts.showInstitute && cfg.showInstitute !== false;
+    var showMarks = opts.showMarks !== false;
+    var showInstRank = showInst && cfg.showInstituteRank !== false;
+    var showId = cfg.showStudentId !== false;
+    var showBar = showMarks && cfg.showProgressBar !== false;
+
+    var rk = Number(row.rank || 0);
+    var isTop3 = rk > 0 && rk <= 3;
+    var isTop10 = rk > 0 && rk <= 10;
+
+    var bg = isTop3 ? '#FBF5E4' : (idx % 2 === 0 ? '#FFFFFF' : c.creamSoft);
+    var tdBorder = isLast ? 'border-bottom:none;' : 'border-bottom:1px solid #E4EBDD;';
+    var padCell = isPng ? '9px 11px' : '6px 9px';
+
+    var circleSz = isTop10 ? (isPng ? 30 : 26) : (isPng ? 28 : 24);
+    var ringPx = isTop10 ? 2 : 1;
+    var lineH = circleSz - ringPx * 2;
+    var ringCss = isTop10 ? ('border:2px solid ' + c.yellow + ';') : ('border:1px solid ' + c.yellow + ';');
+    var circleBg = isTop10 ? c.navy : '#F3EEDC';
+    var circleTxt = isTop10 ? '#FBF7EC' : c.navy;
+
+    var instName = cleanText(row.institute || 'Unassigned').trim() || 'Unassigned';
+    var chipStyle = (instMeta.instColorMap && instMeta.instColorMap[instName]) || { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
+    var rowKey = (row.student_id || '') + '|' + (row.student_name || '');
+    var instRk = instMeta.instRankByRowKey && instMeta.instRankByRowKey[rowKey];
+
+    var pctNum = row.percentage != null ? Math.max(0, Math.min(100, Number(row.percentage))) : 0;
+    var scoreStr = row.score != null
+      ? fmtNum(row.score) + (row.total_marks ? ' / ' + fmtNum(row.total_marks) : '')
+      : '—';
+    var pctStr = fmtPct(row.percentage);
+    var tdCommon = 'padding:' + padCell + ';vertical-align:middle;box-sizing:border-box;background:' + bg + ';' + tdBorder;
+
+    var idLine = '';
+    if (showId && row.student_id) {
+      var idTxt = cleanText(row.student_id);
+      var batchTxt = row.batch ? cleanText(row.batch) : '';
+      idLine =
+        '<div style="margin-top:2px;font-family:' + FONT_MONO + ';font-size:' + (isPng ? '10.5px' : '9px') + ';font-weight:600;line-height:1.3;color:#64748B;word-break:normal;overflow-wrap:break-word;">' +
+          esc(idTxt) + (batchTxt ? ' · ' + esc(batchTxt) : '') +
+        '</div>';
+    }
+
+    return (
+      '<tr class="rk-export-row">' +
+        '<td style="' + tdCommon + 'text-align:center;">' +
+          '<span style="display:inline-block;width:' + circleSz + 'px;height:' + circleSz + 'px;line-height:' + lineH + 'px;text-align:center;border-radius:999px;background:' + circleBg + ';' + ringCss +
+          'font-family:' + FONT_UI + ';font-weight:800;font-size:' + (isTop10 ? '11px' : '10.2px') + ';color:' + circleTxt + ';box-sizing:border-box;vertical-align:middle;">' + rk + '</span>' +
+        '</td>' +
+        '<td style="' + tdCommon + 'text-align:left;">' +
+          '<div style="font-family:' + FONT_SI + ';font-weight:700;font-size:' + (isPng ? '13.5px' : '11.4px') + ';color:' + c.navy + ';line-height:1.38;word-break:normal;overflow-wrap:break-word;margin:0;">' +
+            esc(row.student_name || 'Student') +
+          '</div>' +
+          idLine +
+        '</td>' +
+        (showInst
+          ? '<td style="' + tdCommon + 'text-align:left;">' +
+              '<span style="display:inline-block;max-width:100%;box-sizing:border-box;background:' + chipStyle.bg + ';color:' + chipStyle.text + ';border:1px solid ' + chipStyle.border + ';' +
+              'border-radius:7px;padding:3px 7px;font-family:' + FONT_SI + ';font-size:' + (isPng ? '11px' : '9.6px') + ';font-weight:700;line-height:1.32;word-break:normal;overflow-wrap:break-word;vertical-align:middle;">' +
+                esc(instName) +
+              '</span>' +
+            '</td>'
+          : '') +
+        (showInstRank
+          ? '<td style="' + tdCommon + 'text-align:center;">' +
+              (instRk
+                ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#FBF7EC;border:1px solid #DFC58A;font-family:' + FONT_UI + ';font-weight:800;font-size:10px;line-height:1.25;color:' + c.navy + ';vertical-align:middle;">#' + instRk + '</span>'
+                : '<span style="color:#94A3B8;font-size:10px;">—</span>') +
+            '</td>'
+          : '') +
+        (showMarks
+          ? '<td style="' + tdCommon + 'text-align:right;">' +
+              '<div style="font-family:' + FONT_UI + ';font-weight:800;font-size:' + (isPng ? '13px' : '11.2px') + ';line-height:1.25;color:' + c.green + ';white-space:nowrap;">' + esc(scoreStr) + '</div>' +
+              (showBar
+                ? '<div style="margin-top:4px;width:100%;height:4px;border-radius:999px;background:#E5E7EB;overflow:hidden;">' +
+                    '<div style="width:' + pctNum + '%;height:4px;border-radius:999px;background:' + c.green + ';"></div>' +
+                  '</div>'
+                : '') +
+            '</td>'
+          : '') +
+        (showMarks
+          ? '<td style="' + tdCommon + 'text-align:right;font-family:' + FONT_UI + ';font-weight:800;font-size:' + (isPng ? '13px' : '11.2px') + ';line-height:1.25;color:' + c.navy + ';white-space:nowrap;">' + esc(pctStr) + '</td>'
+          : '') +
+      '</tr>'
+    );
+  }
+
   function buildTableHtml(rows, opts, cfg, instMeta, isPng) {
     var c = cfg.colors;
     if (!rows || !rows.length) return '';
@@ -531,93 +645,34 @@
     var showInst = opts.showInstitute && cfg.showInstitute !== false;
     var showMarks = opts.showMarks !== false;
     var showInstRank = showInst && cfg.showInstituteRank !== false;
-    var showId = cfg.showStudentId !== false;
-    var showBar = showMarks && cfg.showProgressBar !== false;
 
-    var padCell = isPng ? '9px 12px' : '6px 9px';
-    var thStyle = 'padding:' + (isPng ? '11px 12px' : '8px 9px') + ';font-family:Montserrat,sans-serif;font-size:' + (isPng ? '11px' : '9.8px') + ';font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#FFFFFF;background:' + c.navy + ';text-align:left;';
+    var thStyle = 'padding:' + (isPng ? '10px 11px' : '7px 9px') + ';font-family:' + FONT_UI + ';font-size:' + (isPng ? '11px' : '9.5px') + ';font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#FBF7EC;background:' + c.navy + ';border-bottom:2px solid ' + c.yellow + ';vertical-align:middle;box-sizing:border-box;';
+
+    var colgroupHtml =
+      '<colgroup>' +
+        '<col style="width:' + (isPng ? '66px' : '52px') + ';" />' +
+        '<col />' +
+        (showInst ? '<col style="width:' + (isPng ? '232px' : '168px') + ';" />' : '') +
+        (showInstRank ? '<col style="width:' + (isPng ? '84px' : '66px') + ';" />' : '') +
+        (showMarks ? '<col style="width:' + (isPng ? '132px' : '102px') + ';" />' : '') +
+        (showMarks ? '<col style="width:' + (isPng ? '74px' : '58px') + ';" />' : '') +
+      '</colgroup>';
 
     return (
-      '<div style="background:' + c.cardBg + ';border-radius:14px;overflow:hidden;border:1.5px solid ' + c.creamBorder + ';box-shadow:0 8px 22px rgba(11,31,75,0.06);position:relative;z-index:2;">' +
-      '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">' +
+      '<div class="rk-export-table-wrap" style="background:' + c.cardBg + ';border-radius:12px;overflow:hidden;border:1.5px solid #D8E2D0;box-shadow:0 6px 18px rgba(31,61,43,0.06);position:relative;z-index:2;">' +
+      '<table style="width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;padding:0;">' +
+        colgroupHtml +
         '<thead><tr>' +
-          '<th style="' + thStyle + 'width:' + (isPng ? '70px' : '56px') + ';text-align:center;">Rank</th>' +
-          '<th style="' + thStyle + '">Student Name</th>' +
-          (showInst ? '<th style="' + thStyle + 'width:' + (isPng ? '255px' : '188px') + ';">Institute</th>' : '') +
-          (showInstRank ? '<th style="' + thStyle + 'width:' + (isPng ? '86px' : '64px') + ';text-align:center;">Inst. Rank</th>' : '') +
-          (showMarks ? '<th style="' + thStyle + 'width:' + (isPng ? '138px' : '106px') + ';text-align:right;">Marks</th>' : '') +
-          (showMarks ? '<th style="' + thStyle + 'width:' + (isPng ? '78px' : '58px') + ';text-align:right;">%</th>' : '') +
+          '<th style="' + thStyle + 'text-align:center;">Rank</th>' +
+          '<th style="' + thStyle + 'text-align:left;">Student Name</th>' +
+          (showInst ? '<th style="' + thStyle + 'text-align:left;">Institute</th>' : '') +
+          (showInstRank ? '<th style="' + thStyle + 'text-align:center;">Inst. Rank</th>' : '') +
+          (showMarks ? '<th style="' + thStyle + 'text-align:right;">Marks</th>' : '') +
+          (showMarks ? '<th style="' + thStyle + 'text-align:right;">%</th>' : '') +
         '</tr></thead>' +
         '<tbody>' +
         rows.map(function (row, idx) {
-          var bg = idx % 2 === 0 ? '#FFFFFF' : c.creamSoft;
-          var isLast = idx === rows.length - 1;
-          var rk = Number(row.rank || 0);
-          var isTop10 = rk > 0 && rk <= 10;
-          var circleSz = isTop10 ? (isPng ? 32 : 28) : (isPng ? 29 : 25);
-          var ringCss = isTop10 ? ('border:2px solid ' + c.yellow + ';') : ('border:1px solid ' + c.yellow + ';');
-          var circleBg = isTop10 ? c.navy : '#F3EEDC';
-          var circleTxt = isTop10 ? '#FBF7EC' : c.navy;
-
-          var instName = String(row.institute || 'Unassigned').trim();
-          var chipStyle = (instMeta.instColorMap && instMeta.instColorMap[instName]) || { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
-          var rowKey = (row.student_id || '') + '|' + (row.student_name || '');
-          var instRk = instMeta.instRankByRowKey && instMeta.instRankByRowKey[rowKey];
-
-          var pctNum = row.percentage != null ? Math.max(0, Math.min(100, Number(row.percentage))) : 0;
-          var scoreStr = row.score != null
-            ? Number(row.score) + (row.total_marks ? ' / ' + Number(row.total_marks) : '')
-            : '—';
-          var pctStr = row.percentage != null ? Number(row.percentage).toFixed(1).replace(/\.0$/, '') + '%' : '—';
-
-          return (
-            '<tr style="background:' + bg + ';' + (isLast ? '' : 'border-bottom:1px solid #E4EBDD;') + '">' +
-              '<td style="padding:' + padCell + ';text-align:center;vertical-align:middle;">' +
-                '<div style="width:' + circleSz + 'px;height:' + circleSz + 'px;margin:0 auto;border-radius:999px;background:' + circleBg + ';' + ringCss +
-                'display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
-                  '<span style="font-family:Montserrat,sans-serif;font-weight:800;font-size:' + (isTop10 ? '11.5px' : '10.8px') + ';line-height:1;color:' + circleTxt + ';display:block;margin:0;padding:0;">' + rk + '</span>' +
-                '</div>' +
-              '</td>' +
-              '<td style="padding:' + padCell + ';vertical-align:middle;">' +
-                '<div style="font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:' + (isPng ? '13.5px' : '11.8px') + ';color:' + c.navy + ';line-height:1.28;word-break:break-word;overflow-wrap:anywhere;">' +
-                  esc(row.student_name || 'Student') +
-                '</div>' +
-                (showId && row.student_id
-                  ? '<div style="margin-top:1px;font-family:\'JetBrains Mono\',monospace;font-size:9.5px;font-weight:600;color:#64748B;">' +
-                      esc(row.student_id) + (row.batch ? ' · ' + esc(row.batch) : '') +
-                    '</div>'
-                  : '') +
-              '</td>' +
-              (showInst
-                ? '<td style="padding:' + padCell + ';vertical-align:middle;">' +
-                    '<span style="display:inline-block;background:' + chipStyle.bg + ';color:' + chipStyle.text + ';border:1px solid ' + chipStyle.border + ';' +
-                    'border-radius:8px;padding:3px 8px;font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;font-size:' + (isPng ? '11px' : '9.8px') + ';font-weight:700;line-height:1.25;word-break:break-word;overflow-wrap:anywhere;">' +
-                      esc(instName) +
-                    '</span>' +
-                  '</td>'
-                : '') +
-              (showInstRank
-                ? '<td style="padding:' + padCell + ';vertical-align:middle;text-align:center;">' +
-                    (instRk
-                      ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#F8FAFC;border:1px solid #E2E8F0;font-family:Montserrat,sans-serif;font-weight:800;font-size:10px;color:' + c.navy + ';">#' + instRk + '</span>'
-                      : '<span style="color:#94A3B8;font-size:10px;">—</span>') +
-                  '</td>'
-                : '') +
-              (showMarks
-                ? '<td style="padding:' + padCell + ';vertical-align:middle;text-align:right;">' +
-                    '<div style="font-family:Montserrat,sans-serif;font-weight:800;font-size:' + (isPng ? '13px' : '11.5px') + ';color:' + c.green + ';white-space:nowrap;">' + esc(scoreStr) + '</div>' +
-                    (showBar
-                      ? '<div style="margin-top:3px;width:100%;height:4px;border-radius:999px;background:#E5E7EB;overflow:hidden;margin-left:auto;">' +
-                          '<div style="width:' + pctNum + '%;height:100%;border-radius:999px;background:' + c.green + ';"></div>' +
-                        '</div>'
-                      : '') +
-                  '</td>'
-                : '') +
-              (showMarks
-                ? '<td style="padding:' + padCell + ';vertical-align:middle;text-align:right;font-family:Montserrat,sans-serif;font-weight:800;font-size:' + (isPng ? '13px' : '11.5px') + ';color:' + c.navy + ';white-space:nowrap;">' + esc(pctStr) + '</td>'
-                : '') +
-            '</tr>'
-          );
+          return buildTableRowHtml(row, idx, idx === rows.length - 1, opts, cfg, instMeta, isPng);
         }).join('') +
         '</tbody>' +
       '</table>' +
@@ -629,14 +684,14 @@
     if (!opts.showInstitute || cfg.showInstitute === false || cfg.showInstituteLegend === false) return '';
     if (!instMeta.uniqueInsts || !instMeta.uniqueInsts.length) return '';
     return (
-      '<div style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:relative;z-index:2;">' +
-        '<span style="font-family:Montserrat,sans-serif;font-weight:800;font-size:9.5px;text-transform:uppercase;color:' + cfg.colors.navy + ';margin-right:2px;">Institutes:</span>' +
+      '<div style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:relative;z-index:2;flex-shrink:0;">' +
+        '<span style="font-family:' + FONT_UI + ';font-weight:800;font-size:9.5px;text-transform:uppercase;color:' + cfg.colors.navy + ';margin-right:2px;">Institutes:</span>' +
         instMeta.uniqueInsts.map(function (inst) {
           var st = instMeta.instColorMap[inst];
           return (
-            '<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.text + ';font-size:9.5px;font-weight:700;">' +
-              '<span style="width:6px;height:6px;border-radius:999px;background:' + st.text + ';"></span>' +
-              esc(inst) +
+            '<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.text + ';font-family:' + FONT_SI + ';font-size:9.5px;font-weight:700;line-height:1.25;">' +
+              '<span style="width:6px;height:6px;border-radius:999px;background:' + st.text + ';flex-shrink:0;"></span>' +
+              '<span>' + esc(inst) + '</span>' +
             '</span>'
           );
         }).join('') +
@@ -644,18 +699,37 @@
     );
   }
 
+  function buildContinuationHeaderHtml(meta, cfg) {
+    var c = cfg.colors;
+    return (
+      '<div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:9px;margin-bottom:10px;border-bottom:2px solid ' + c.yellow + ';flex-shrink:0;">' +
+        '<div style="min-width:0;">' +
+          '<div style="font-family:' + FONT_SI + ';font-weight:800;font-size:16px;line-height:1.25;color:' + c.green + ';">' +
+            esc(cfg.subjectHeading) + ' <span style="color:' + c.navy + ';">· ' + esc(cfg.teacherName) + '</span>' +
+          '</div>' +
+          '<div style="font-family:' + FONT_SI + ';font-weight:700;font-size:11.2px;line-height:1.3;color:' + c.navy + ';margin-top:2px;">' +
+            esc(meta.title) + (meta.filterLabel ? ' — ' + esc(meta.filterLabel) : '') +
+          '</div>' +
+        '</div>' +
+        '<span style="background:' + c.navy + ';color:#FBF7EC;padding:4px 12px;border-radius:999px;font-family:' + FONT_UI + ';font-weight:800;font-size:10.5px;white-space:nowrap;flex-shrink:0;">' +
+          esc(meta.totalStudents) + ' Students' +
+        '</span>' +
+      '</div>'
+    );
+  }
+
   function buildFooterHtml(pageIdx, totalPages, meta, cfg, isLast, isPng) {
     var c = cfg.colors;
-    var qrSvg = isLast && cfg.showQrCode !== false ? buildQrSvgHtml(meta.qrUrl || cfg.resultsUrl, isPng ? 64 : 52, c.navy) : '';
+    var qrSvg = isLast && cfg.showQrCode !== false ? buildQrSvgHtml(meta.qrUrl || cfg.resultsUrl, isPng ? 64 : 50, c.navy) : '';
 
     var congratsBlock = isLast && cfg.showCongratsLine !== false
       ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">' +
-          '<div style="font-family:Montserrat,\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:' + (isPng ? '15px' : '13px') + ';color:' + c.green + ';">' +
+          '<div style="font-family:' + FONT_SI + ';font-weight:800;font-size:' + (isPng ? '15px' : '12.5px') + ';line-height:1.3;color:' + c.green + ';">' +
             esc(cfg.congratsText) +
           '</div>' +
           (qrSvg
-            ? '<div style="display:flex;align-items:center;gap:8px;background:#FFFFFF;border:1.5px solid ' + c.creamBorder + ';border-radius:12px;padding:5px 8px;box-shadow:0 4px 12px rgba(11,31,75,0.06);">' +
-                '<div style="text-align:right;font-size:9.5px;font-weight:700;color:' + c.navy + ';line-height:1.25;">Scan to view<br/><span style="color:' + c.green + ';">Online Results</span></div>' +
+            ? '<div style="display:flex;align-items:center;gap:8px;background:#FFFFFF;border:1.5px solid ' + c.creamBorder + ';border-radius:12px;padding:5px 8px;box-shadow:0 4px 12px rgba(31,61,43,0.06);flex-shrink:0;">' +
+                '<div style="text-align:right;font-family:' + FONT_UI + ';font-size:9.2px;font-weight:700;color:' + c.navy + ';line-height:1.25;">Scan to view<br/><span style="color:' + c.green + ';">Online Results</span></div>' +
                 qrSvg +
               '</div>'
             : '') +
@@ -663,36 +737,43 @@
       : '';
 
     var bar =
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;' +
-      'padding-top:8px;border-top:1.5px solid ' + c.creamBorder + ';font-size:' + (isPng ? '11.5px' : '10.2px') + ';font-weight:600;color:' + c.navy + ';">' +
-        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:nowrap;' +
+      'padding-top:8px;border-top:1.5px solid ' + c.creamBorder + ';font-family:' + FONT_UI + ';font-size:' + (isPng ? '11.5px' : '10px') + ';font-weight:600;color:' + c.navy + ';line-height:1.2;">' +
+        '<div style="display:flex;align-items:center;gap:8px;white-space:nowrap;">' +
           (cfg.websiteUrl
             ? '<span style="color:' + c.green + ';font-weight:800;">' + esc(cfg.websiteUrl) + '</span><span style="color:#CBD5E1;">|</span>'
             : '') +
-          '<span style="display:inline-flex;align-items:center;gap:5px;">' + svgWhatsApp() + ' <strong>' + esc(cfg.whatsappNumber) + '</strong></span>' +
+          '<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">' + svgWhatsApp() + ' <strong>' + esc(cfg.whatsappNumber) + '</strong></span>' +
         '</div>' +
-        '<div style="display:inline-flex;align-items:center;gap:10px;">' +
+        '<div style="display:inline-flex;align-items:center;gap:9px;white-space:nowrap;">' +
           '<span style="color:' + c.muted + ';">Generated on ' + esc(meta.generatedOn) + '</span>' +
           (!isPng
-            ? '<span style="background:' + c.navy + ';color:#FBF7EC;padding:3px 10px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:10px;">Page ' + (pageIdx + 1) + ' of ' + totalPages + '</span>'
+            ? '<span style="background:' + c.navy + ';color:#FBF7EC;padding:3px 10px;border-radius:999px;font-family:' + FONT_UI + ';font-weight:800;font-size:10px;line-height:1.2;">Page ' + (pageIdx + 1) + ' of ' + totalPages + '</span>'
             : '') +
         '</div>' +
       '</div>';
 
     if (isPng) {
-      return '<div style="margin-top:16px;position:relative;z-index:2;">' + congratsBlock + bar + '</div>';
+      return '<div style="margin-top:16px;position:relative;z-index:2;flex-shrink:0;">' + congratsBlock + bar + '</div>';
     }
-    return '<div style="position:absolute;left:32px;right:32px;bottom:16px;z-index:2;">' + congratsBlock + bar + '</div>';
+    return '<div style="margin-top:auto;padding-top:10px;position:relative;z-index:2;flex-shrink:0;">' + congratsBlock + bar + '</div>';
   }
 
-  /* ---------- Balanced Auto-Pagination ---------- */
-  function paginateRows(rows, cfg) {
+  /* ---------- Fallback Count-Based Auto-Pagination (also exposed as _paginateRows) ---------- */
+  function splitPodiumAndRest(rows, cfg) {
     var list = Array.isArray(rows) ? rows : [];
     var podium = cfg.showPodium === false
       ? []
       : list.filter(function (r) { return Number(r.rank) >= 1 && Number(r.rank) <= 3; }).slice(0, 3);
     var podiumIds = new Set(podium.map(function (r) { return r.student_id || (r.rank + ':' + r.student_name); }));
     var rest = list.filter(function (r) { return !podiumIds.has(r.student_id || (r.rank + ':' + r.student_name)); });
+    return { podium: podium, rest: rest };
+  }
+
+  function paginateRows(rows, cfg) {
+    var parts = splitPodiumAndRest(rows, cfg);
+    var podium = parts.podium;
+    var rest = parts.rest;
 
     var maxFirst = podium.length > 0 ? (cfg.rowsFirstPageWithPodium || 14) : (cfg.rowsPerPage || 19);
     var maxLater = cfg.rowsPerPage || 19;
@@ -705,11 +786,9 @@
     var pages = [];
 
     if (extraPages === 1) {
-      // Balance Page 1 and Page 2 so Page 2 isn't sparse (e.g., 30 total -> 15 on P1, 15 on P2)
       var totalStudents = podium.length + rest.length;
       var targetFirstTotal = Math.ceil(totalStudents / 2);
       var firstTableCount = Math.max(1, Math.min(maxFirst, targetFirstTotal - podium.length));
-      // Ensure page 2 doesn't exceed maxLater
       if (rest.length - firstTableCount > maxLater) {
         firstTableCount = rest.length - maxLater;
       }
@@ -718,7 +797,6 @@
       return pages;
     }
 
-    // 3+ pages: keep Page 1 near full capacity, then evenly distribute remaining across extraPages
     var firstCount = Math.min(maxFirst, rest.length);
     pages.push({ podium: podium, tableRows: rest.slice(0, firstCount) });
     var remaining = rest.length - firstCount;
@@ -732,19 +810,143 @@
     return pages;
   }
 
+  /* ---------- Exact DOM-Measured A4 Pagination (Zero Clipping / Zero Footer Overlap) ---------- */
+  async function paginateRowsMeasured(host, rows, meta, teacherImgUrl, instMeta, cfg) {
+    var parts = splitPodiumAndRest(rows, cfg);
+    var podium = parts.podium;
+    var rest = parts.rest;
+    if (!rest.length) {
+      return [{ podium: podium, tableRows: [] }];
+    }
+
+    var PAGE_H = 1123;
+    var PAD_TOP = 22;
+    var PAD_BOT = 16;
+    var SAFE_GAP = 14;
+    var TABLE_CHROME_H = 4; // 1.5px top + 1.5px bottom border + rounding margin
+
+    var probe = document.createElement('div');
+    probe.style.cssText =
+      'width:794px;box-sizing:border-box;padding:' + PAD_TOP + 'px 32px ' + PAD_BOT + 'px 32px;' +
+      'font-family:' + FONT_SI + ';visibility:hidden;position:relative;';
+    probe.innerHTML =
+      '<div id="rk-m-h1">' + buildHeroHeaderHtml(meta, teacherImgUrl, cfg, false) + '</div>' +
+      '<div id="rk-m-h2">' + buildContinuationHeaderHtml(meta, cfg) + '</div>' +
+      '<div id="rk-m-pod">' + buildPodiumCardsHtml(podium, meta, cfg, false) + '</div>' +
+      '<div id="rk-m-leg">' + buildLegendHtml(instMeta, meta, cfg) + '</div>' +
+      '<div id="rk-m-tbl">' + buildTableHtml(rest, meta, cfg, instMeta, false) + '</div>' +
+      '<div id="rk-m-fn">' + buildFooterHtml(0, 2, meta, cfg, false, false) + '</div>' +
+      '<div id="rk-m-fl">' + buildFooterHtml(1, 2, meta, cfg, true, false) + '</div>';
+
+    host.appendChild(probe);
+    await waitImages(probe);
+
+    var hHero = probe.querySelector('#rk-m-h1').getBoundingClientRect().height;
+    var hCont = probe.querySelector('#rk-m-h2').getBoundingClientRect().height;
+    var hPod = probe.querySelector('#rk-m-pod').getBoundingClientRect().height;
+    var hLeg = probe.querySelector('#rk-m-leg').getBoundingClientRect().height;
+    var hFootNorm = probe.querySelector('#rk-m-fn').getBoundingClientRect().height;
+    var hFootLast = probe.querySelector('#rk-m-fl').getBoundingClientRect().height;
+    var theadEl = probe.querySelector('#rk-m-tbl thead');
+    var hThead = theadEl ? theadEl.getBoundingClientRect().height : 32;
+    var rowEls = probe.querySelectorAll('#rk-m-tbl tbody tr');
+    var rowHeights = Array.prototype.map.call(rowEls, function (tr) {
+      return Math.ceil(tr.getBoundingClientRect().height);
+    });
+
+    host.removeChild(probe);
+
+    var innerBudget = PAGE_H - PAD_TOP - PAD_BOT - SAFE_GAP;
+    var firstFixedNorm = hHero + hPod + hLeg + hFootNorm + TABLE_CHROME_H + hThead;
+    var laterFixedNorm = hCont + hFootNorm + TABLE_CHROME_H + hThead;
+    var extraLastFoot = Math.max(0, Math.ceil(hFootLast - hFootNorm));
+
+    var availFirst = Math.max(120, Math.floor(innerBudget - firstFixedNorm));
+    var availLater = Math.max(180, Math.floor(innerBudget - laterFixedNorm));
+
+    // Check if everything fits cleanly onto a single page (including last-page QR footer)
+    var totalRestH = rowHeights.reduce(function (a, b) { return a + b; }, 0);
+    if (totalRestH <= (availFirst - extraLastFoot)) {
+      return [{ podium: podium, tableRows: rest }];
+    }
+
+    // Greedily pack rows by exact measured pixel heights
+    var pageRanges = [];
+    var idx = 0;
+    while (idx < rest.length) {
+      var isFirst = pageRanges.length === 0;
+      var cap = isFirst ? availFirst : availLater;
+      var used = 0;
+      var start = idx;
+      while (idx < rest.length) {
+        var rh = rowHeights[idx] || 36;
+        if (idx > start && (used + rh) > cap) break;
+        used += rh;
+        idx++;
+      }
+      pageRanges.push({ start: start, end: idx, used: used, cap: cap });
+    }
+
+    // Ensure the last page also leaves room for the taller QR + Congrats footer
+    var last = pageRanges[pageRanges.length - 1];
+    var lastMaxWithQr = last.cap - extraLastFoot;
+    if (last.used > lastMaxWithQr && (last.end - last.start) > 1) {
+      var overflowRows = [];
+      var curEnd = last.end;
+      var curUsed = last.used;
+      while (curEnd - last.start > 1 && curUsed > lastMaxWithQr) {
+        curEnd--;
+        curUsed -= (rowHeights[curEnd] || 36);
+        overflowRows.unshift(curEnd);
+      }
+      last.end = curEnd;
+      last.used = curUsed;
+      if (overflowRows.length) {
+        pageRanges.push({
+          start: overflowRows[0],
+          end: overflowRows[overflowRows.length - 1] + 1,
+          used: overflowRows.reduce(function (s, rIdx) { return s + (rowHeights[rIdx] || 36); }, 0),
+          cap: availLater
+        });
+      }
+    }
+
+    // Gentle 2-page visual balance only when both pages stay strictly inside measured pixel budgets
+    if (pageRanges.length === 2) {
+      var p1 = pageRanges[0];
+      var p2 = pageRanges[1];
+      var p2Budget = p2.cap - extraLastFoot;
+      while ((p1.end - p1.start) - (p2.end - p2.start) >= 3) {
+        var moveIdx = p1.end - 1;
+        var moveH = rowHeights[moveIdx] || 36;
+        if (p2.used + moveH > p2Budget) break;
+        p1.end--;
+        p1.used -= moveH;
+        p2.start--;
+        p2.used += moveH;
+      }
+    }
+
+    return pageRanges.map(function (rg, pIdx) {
+      return {
+        podium: pIdx === 0 ? podium : [],
+        tableRows: rest.slice(rg.start, rg.end)
+      };
+    });
+  }
+
   /* ---------- Build A4 Page Node ---------- */
   function buildA4PageNode(pageData, pageIdx, totalPages, meta, teacherImgUrl, instMeta, cfg) {
     var c = cfg.colors;
     var isFirst = pageIdx === 0;
     var isLast = pageIdx === totalPages - 1;
     var pageEl = document.createElement('div');
-    var bottomReserve = isLast && (cfg.showQrCode !== false || cfg.showCongratsLine !== false) ? 108 : 60;
 
     pageEl.style.cssText =
       'width:794px;height:1123px;box-sizing:border-box;position:relative;overflow:hidden;' +
       'background-color:' + c.creamBg + ';background-image:' + diamondPatternDataUri() + ';' +
-      'font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;color:' + c.navy + ';' +
-      'padding:22px 32px ' + bottomReserve + 'px 32px;display:flex;flex-direction:column;';
+      'font-family:' + FONT_SI + ';color:' + c.navy + ';' +
+      'padding:22px 32px 16px 32px;display:flex;flex-direction:column;';
 
     var bgWatermark = !isFirst
       ? '<div style="position:absolute;right:24px;bottom:56px;pointer-events:none;user-select:none;z-index:0;line-height:0.85;opacity:0.10;">' +
@@ -757,26 +959,19 @@
 
     var headerHtml = isFirst
       ? buildHeroHeaderHtml(meta, teacherImgUrl, cfg, false)
-      : '<div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding-bottom:9px;margin-bottom:10px;border-bottom:2px solid ' + c.yellow + ';">' +
-          '<div>' +
-            '<div style="font-family:\'Noto Sans Sinhala\',Montserrat,sans-serif;font-weight:800;font-size:17px;color:' + c.green + ';">' +
-              esc(cfg.subjectHeading) + ' <span style="color:' + c.navy + ';">· ' + esc(cfg.teacherName) + '</span>' +
-            '</div>' +
-            '<div style="font-family:\'Noto Sans Sinhala\',sans-serif;font-weight:700;font-size:11.5px;color:' + c.navy + ';margin-top:2px;">' +
-              esc(meta.title) + (meta.filterLabel ? ' — ' + esc(meta.filterLabel) : '') +
-            '</div>' +
-          '</div>' +
-          '<span style="background:' + c.navy + ';color:#FBF7EC;padding:4px 12px;border-radius:999px;font-family:Montserrat,sans-serif;font-weight:800;font-size:10.5px;">' +
-            esc(meta.totalStudents) + ' Students' +
-          '</span>' +
-        '</div>';
+      : buildContinuationHeaderHtml(meta, cfg);
 
     var podiumHtml = isFirst ? buildPodiumCardsHtml(pageData.podium, meta, cfg, false) : '';
     var tableHtml = buildTableHtml(pageData.tableRows, meta, cfg, instMeta, false);
     var legendHtml = isFirst ? buildLegendHtml(instMeta, meta, cfg) : '';
     var footerHtml = buildFooterHtml(pageIdx, totalPages, meta, cfg, isLast, false);
 
-    pageEl.innerHTML = bgWatermark + headerHtml + podiumHtml + '<div style="flex:1;position:relative;z-index:2;">' + tableHtml + legendHtml + '</div>' + footerHtml;
+    pageEl.innerHTML =
+      bgWatermark +
+      headerHtml +
+      podiumHtml +
+      '<div style="flex:1 1 auto;min-height:0;position:relative;z-index:2;">' + tableHtml + legendHtml + '</div>' +
+      footerHtml;
     return pageEl;
   }
 
@@ -784,17 +979,15 @@
   function buildLongPngNode(allRows, meta, teacherImgUrl, instMeta, cfg) {
     var c = cfg.colors;
     var w = cfg.pngWidth || 1080;
-    var podium = cfg.showPodium === false
-      ? []
-      : allRows.filter(function (r) { return Number(r.rank) >= 1 && Number(r.rank) <= 3; }).slice(0, 3);
-    var podiumIds = new Set(podium.map(function (r) { return r.student_id || (r.rank + ':' + r.student_name); }));
-    var rest = allRows.filter(function (r) { return !podiumIds.has(r.student_id || (r.rank + ':' + r.student_name)); });
+    var parts = splitPodiumAndRest(allRows, cfg);
+    var podium = parts.podium;
+    var rest = parts.rest;
 
     var node = document.createElement('div');
     node.style.cssText =
       'width:' + w + 'px;box-sizing:border-box;position:relative;overflow:hidden;' +
       'background-color:' + c.creamBg + ';background-image:' + diamondPatternDataUri() + ';' +
-      'font-family:\'Noto Sans Sinhala\',\'Plus Jakarta Sans\',sans-serif;color:' + c.navy + ';' +
+      'font-family:' + FONT_SI + ';color:' + c.navy + ';' +
       'padding:30px 42px 28px 42px;display:flex;flex-direction:column;';
 
     var headerHtml = buildHeroHeaderHtml(meta, teacherImgUrl, cfg, true);
@@ -809,10 +1002,10 @@
 
   function prepareMeta(payload, cfg) {
     return {
-      title: payload.title || 'Exam Ranking',
-      dateLabel: payload.dateLabel || fmtDate(new Date()),
+      title: cleanText(payload.title || 'Exam Ranking'),
+      dateLabel: cleanText(payload.dateLabel || fmtDate(new Date())),
       totalStudents: payload.totalStudents != null ? payload.totalStudents : (payload.rows ? payload.rows.length : 0),
-      filterLabel: payload.filterLabel || '',
+      filterLabel: cleanText(payload.filterLabel || ''),
       showMarks: payload.showMarks !== false,
       showInstitute: payload.showInstitute !== false,
       qrUrl: payload.resultsUrl || cfg.resultsUrl || window.location.href,
@@ -839,20 +1032,28 @@
     var meta = prepareMeta(payload, cfg);
     var rows = Array.isArray(payload.rows) ? payload.rows : [];
     var instMeta = buildInstituteMeta(rows, cfg);
-    var pages = paginateRows(rows, cfg);
 
     var host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;z-index:-1;pointer-events:none;';
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;z-index:-1;pointer-events:none;margin:0;padding:0;';
     document.body.appendChild(host);
 
     var canvases = [];
     try {
+      var pages = await paginateRowsMeasured(host, rows, meta, teacherImgUrl, instMeta, cfg);
       for (var i = 0; i < pages.length; i++) {
         var node = buildA4PageNode(pages[i], i, pages.length, meta, teacherImgUrl, instMeta, cfg);
         host.appendChild(node);
         await waitImages(node);
         var canvas = await window.html2canvas(node, {
           scale: 2.2,
+          width: 794,
+          height: 1123,
+          windowWidth: 794,
+          windowHeight: 1123,
+          x: 0,
+          y: 0,
+          scrollX: 0,
+          scrollY: 0,
           useCORS: true,
           backgroundColor: cfg.colors.creamBg,
           logging: false
@@ -915,6 +1116,11 @@
         canvas = await window.html2canvas(node, {
           scale: 1,
           width: pngW,
+          windowWidth: pngW,
+          x: 0,
+          y: 0,
+          scrollX: 0,
+          scrollY: 0,
           useCORS: true,
           backgroundColor: cfg.colors.creamBg,
           logging: false
@@ -966,7 +1172,7 @@
   }
 
   function csvCell(v) {
-    var s = String(v == null ? '' : v);
+    var s = cleanText(v == null ? '' : v);
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
@@ -997,17 +1203,17 @@
         var instRk = instMeta.instRankByRowKey && instMeta.instRankByRowKey[rowKey];
         var cols = [
           r.rank != null ? r.rank : '',
-          r.student_name || 'Student',
-          r.student_id || '',
-          r.batch || ''
+          cleanText(r.student_name || 'Student'),
+          cleanText(r.student_id || ''),
+          cleanText(r.batch || '')
         ];
         if (showInst) {
-          cols.push(r.institute || 'Unassigned', instRk ? ('#' + instRk) : '');
+          cols.push(cleanText(r.institute || 'Unassigned'), instRk ? ('#' + instRk) : '');
         }
         if (showMarks) {
           cols.push(
-            r.score != null ? r.score : '',
-            r.total_marks != null ? r.total_marks : '',
+            r.score != null ? fmtNum(r.score) : '',
+            r.total_marks != null ? fmtNum(r.total_marks) : '',
             r.percentage != null ? Number(r.percentage).toFixed(1).replace(/\.0$/, '') : ''
           );
         }
@@ -1039,6 +1245,10 @@
     fmtDuration: fmtDuration,
     formatSriLankaPhone: formatSriLankaPhone,
     buildWhatsAppResultUrl: buildWhatsAppResultUrl,
+    buildInstituteMeta: buildInstituteMeta,
+    cleanText: cleanText,
+    fmtNum: fmtNum,
+    fmtPct: fmtPct,
     _paginateRows: paginateRows
   };
 })();
