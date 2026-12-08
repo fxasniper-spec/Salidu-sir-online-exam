@@ -4976,14 +4976,6 @@
                       </td>
                       <td class="py-4 px-6 text-right">
                         <div class="inline-flex items-center gap-1.5">
-                          ${window.classproWhatsApp ? window.classproWhatsApp.buildResultAnchorHtml({
-                            studentId: r.studentId,
-                            studentName: r.studentName,
-                            examTitle: r.paperTitle,
-                            score: r.score,
-                            totalMarks: r.totalMarks,
-                            percentage: r.percentage
-                          }) : ''}
                           <button onclick="viewResultDetail('${r.id}')" class="px-3 py-1.5 rounded-xl bg-[#F3EEDC] hover:bg-[#F1E2BE] text-[#2F5A40] text-xs font-bold inline-flex items-center gap-1.5 transition">
                             <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Inspect / PDF
                           </button>
