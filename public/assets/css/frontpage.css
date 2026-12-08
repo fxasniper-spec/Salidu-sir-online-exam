@@ -1075,6 +1075,114 @@
   font-weight: 600;
 }
 
+.contact-number-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 20px 18px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--cream) 0%, var(--cream-2) 100%);
+  border: 1px solid rgba(201, 149, 58, 0.38);
+}
+
+.contact-number-label {
+  margin: 0 !important;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--green-700);
+}
+
+.contact-number-value {
+  display: inline-block;
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: clamp(1.65rem, 4.5vw, 2.05rem);
+  letter-spacing: 0.04em;
+  color: var(--green-900);
+  text-decoration: none;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background-color: var(--paper);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  user-select: all;
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.contact-number-value:hover {
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.contact-number-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.contact-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 15px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform var(--transition), background-color var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.contact-action-btn:hover {
+  transform: translateY(-1px);
+}
+
+.contact-action-btn--call {
+  background-color: var(--green-900);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+}
+
+.contact-action-btn--call:hover {
+  background-color: var(--green-700);
+}
+
+.contact-action-btn--wa {
+  background-color: #15803D;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+}
+
+.contact-action-btn--wa:hover {
+  background-color: #166534;
+}
+
+.contact-action-btn--copy {
+  background-color: var(--paper);
+  color: var(--green-900);
+  border-color: var(--border);
+}
+
+.contact-action-btn--copy:hover {
+  border-color: var(--gold);
+  background-color: var(--cream);
+}
+
+.contact-action-btn--copy.is-copied {
+  background-color: var(--green-100);
+  border-color: var(--green-700);
+  color: var(--green-900);
+}
+
 /* ==========================================================================
    Animations (Subtle Load Fade-Up, Gentle Photo Float, WhatsApp Pulse)
    ========================================================================== */
