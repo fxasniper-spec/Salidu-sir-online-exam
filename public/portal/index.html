@@ -7530,7 +7530,6 @@
                       <div>
                         <span class="text-2xl font-extrabold text-slate-900">${r.percentage}%</span>
                         <span class="text-xs text-slate-500 ml-1">(${r.score}/${r.totalMarks} marks)</span>
-                        ${isPdf && r.correctCount != null ? `<div class="text-[11px] text-slate-500 mt-0.5">&#10003; ${r.correctCount} &nbsp;&#10007; ${r.wrongCount || 0} &nbsp;&ndash; ${r.skippedCount || 0}</div>` : ''}
                       </div>
                       <button onclick="${isPdf ? `openStudentPdfResultReview('${escHtml(r.id)}')` : `viewResultDetail('${escHtml(r.id)}')`}" class="px-4 py-2 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0">
                         <i data-lucide="file-check" class="w-3.5 h-3.5"></i> Review
