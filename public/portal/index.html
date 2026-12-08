@@ -6888,7 +6888,7 @@
                 <span class="font-bold text-[#1F3D2B]">${escHtml(attText)}</span>
               </div>
 
-              <button type="button" ${disabled ? 'disabled' : ''} onclick="pdfxStudent.start('${escHtml(e.id)}')" class="w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-md shadow-[#1F3D2B]/20'}">
+              <button type="button" ${disabled ? 'disabled' : ''} onpointerenter="window.pdfxStudent && window.pdfxStudent.prefetch('${escHtml(e.id)}')" onfocus="window.pdfxStudent && window.pdfxStudent.prefetch('${escHtml(e.id)}')" onclick="pdfxStudent.start('${escHtml(e.id)}', this)" class="w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-md shadow-[#1F3D2B]/20'}">
                 <i data-lucide="play" class="w-4 h-4"></i> ${btnLabel}
               </button>
             </div>
@@ -6896,6 +6896,9 @@
         `;
       };
 
+      if (publishedPdfExams.length > 0 && window.pdfxStudent && typeof window.pdfxStudent.warm === 'function') {
+        window.pdfxStudent.warm();
+      }
       return `
         <div class="space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -11307,6 +11310,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-student.js?v=20261207r"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207s"></script>
 </body>
 </html>

@@ -72,6 +72,26 @@
       document.head.appendChild(link);
     } catch (_) {}
   }
+  var workerPreloadPromise = null;
+  function warmWorkerScript() {
+    if (workerPreloadPromise) return workerPreloadPromise;
+    injectPreconnect(PDFJS_WORKER_URL);
+    if (typeof document !== 'undefined' && document.head) {
+      try {
+        if (!document.querySelector('link[rel="preload"][href="' + PDFJS_WORKER_URL + '"]')) {
+          var l = document.createElement('link');
+          l.rel = 'preload';
+          l.as = 'script';
+          l.href = PDFJS_WORKER_URL;
+          l.crossOrigin = 'anonymous';
+          document.head.appendChild(l);
+        }
+      } catch (_) {}
+    }
+    workerPreloadPromise = fetch(PDFJS_WORKER_URL, { mode: 'cors', credentials: 'omit' })
+      .then(function () { return true; }, function () { workerPreloadPromise = null; return false; });
+    return workerPreloadPromise;
+  }
   function ensurePdfJs() {
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
@@ -79,6 +99,7 @@
     }
     if (pdfjsLoadPromise) return pdfjsLoadPromise;
     injectPreconnect(PDFJS_URL);
+    warmWorkerScript();
     pdfjsLoadPromise = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = PDFJS_URL;
@@ -100,6 +121,23 @@
       document.head.appendChild(s);
     });
     return pdfjsLoadPromise;
+  }
+  var warmScheduled = false;
+  function warmPdfViewer() {
+    if (warmScheduled) return;
+    warmScheduled = true;
+    var run = function () {
+      ensurePdfJs().catch(function () {});
+      S.exams.forEach(function (ex) {
+        var u = getDirectExamPdfUrl(ex);
+        if (u) injectPreconnect(u);
+      });
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 1200 });
+    } else {
+      setTimeout(run, 120);
+    }
   }
   function getServerNow() {
     return typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
@@ -306,16 +344,17 @@
     });
   }
   async function getCachedPdfBytes(cacheKey) {
-    try {
-      if (typeof caches !== 'undefined') {
+    if (typeof caches !== 'undefined') {
+      try {
         var cache = await caches.open(CACHE_NAME);
         var match = await cache.match(new Request('https://classpro-cache.local/' + encodeURIComponent(cacheKey)));
         if (match) {
           var ab = await match.arrayBuffer();
           if (ab && ab.byteLength > 100) return new Uint8Array(ab);
         }
-      }
-    } catch (_) {}
+        return null;
+      } catch (_) {}
+    }
     try {
       var db = await openIdb();
       return await new Promise(function (resolve) {
@@ -362,6 +401,65 @@
     } catch (_) {}
   }
 
+  function formatMb(bytes) {
+    return (Math.max(0, Number(bytes || 0)) / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+  function setPdfLoadStatus(phase, pct, loadedBytes, totalBytes) {
+    S.loadStatus = {
+      phase: phase || 'loading',
+      pct: (typeof pct === 'number' && isFinite(pct)) ? Math.max(0, Math.min(100, Math.round(pct))) : null,
+      loaded: Number(loadedBytes || 0),
+      total: Number(totalBytes || 0)
+    };
+    updatePdfLoadingUi();
+  }
+  function getPdfLoadingCopy() {
+    var st = S.loadStatus || { phase: 'preparing', pct: null, loaded: 0, total: 0 };
+    var title = 'Preparing question paper…';
+    var sub = 'Connecting to paper server…';
+    var barWidth = 14;
+    if (st.phase === 'resolving') {
+      title = 'Preparing question paper…';
+      sub = 'Fetching secure paper link…';
+      barWidth = 18;
+    } else if (st.phase === 'cached') {
+      title = 'Opening cached paper…';
+      sub = 'Loaded instantly from browser cache';
+      barWidth = 85;
+    } else if (st.phase === 'downloading') {
+      title = 'Downloading question paper…';
+      if (st.total > 0 && st.pct !== null) {
+        barWidth = Math.max(15, Math.min(90, Math.round(15 + st.pct * 0.75)));
+        sub = formatMb(st.loaded) + ' / ' + formatMb(st.total) + ' (' + st.pct + '%)';
+      } else if (st.loaded > 0) {
+        barWidth = 55;
+        sub = formatMb(st.loaded) + ' downloaded…';
+      } else {
+        barWidth = 24;
+        sub = 'Starting PDF download…';
+      }
+    } else if (st.phase === 'parsing') {
+      title = 'Opening PDF pages…';
+      sub = st.loaded > 0 ? ('Processing ' + formatMb(st.loaded) + ' paper…') : 'Preparing document structure…';
+      barWidth = 93;
+    } else if (st.phase === 'rendering') {
+      title = 'Rendering Page 1…';
+      sub = S.numPages ? ('Preparing page 1 of ' + S.numPages + '…') : 'Drawing first page…';
+      barWidth = 98;
+    }
+    return { title: title, sub: sub, barWidth: barWidth };
+  }
+  function updatePdfLoadingUi() {
+    var tEl = $('pdfx-load-title');
+    var bEl = $('pdfx-load-bar');
+    var sEl = $('pdfx-load-sub');
+    if (!tEl && !bEl && !sEl) return;
+    var c = getPdfLoadingCopy();
+    if (tEl) tEl.textContent = c.title;
+    if (bEl) bEl.style.width = c.barWidth + '%';
+    if (sEl) sEl.textContent = c.sub;
+  }
+
   function getExamCacheKey(exam) {
     if (!exam) return 'exam:none';
     return (exam.id || 'exam') + ':' + (exam.external_pdf_url || exam.pdf_path || '');
@@ -399,12 +497,49 @@
     var closed = e.ends_at && now > new Date(e.ends_at).getTime();
     return !upcoming && !closed;
   }
-  function downloadPdfBytesDeduped(exam, cacheKey) {
+  async function readResponseWithProgress(resp, knownTotal, reportProgress) {
+    if (!resp.body || typeof resp.body.getReader !== 'function') {
+      var ab = await resp.arrayBuffer();
+      if (reportProgress) reportProgress(ab.byteLength, knownTotal || ab.byteLength);
+      return new Uint8Array(ab);
+    }
+    var reader = resp.body.getReader();
+    var chunks = [];
+    var loaded = 0;
+    var lastReportAt = 0;
+    if (reportProgress) reportProgress(0, knownTotal);
+    for (;;) {
+      var step = await reader.read();
+      if (step.done) break;
+      if (step.value && step.value.byteLength) {
+        chunks.push(step.value);
+        loaded += step.value.byteLength;
+        var now = Date.now();
+        if (reportProgress && (now - lastReportAt >= 80)) {
+          lastReportAt = now;
+          reportProgress(loaded, knownTotal);
+        }
+      }
+    }
+    if (reportProgress) reportProgress(loaded, knownTotal || loaded);
+    if (chunks.length === 1) return chunks[0];
+    var out = new Uint8Array(loaded);
+    var offset = 0;
+    for (var i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], offset);
+      offset += chunks[i].byteLength;
+    }
+    return out;
+  }
+  function downloadPdfBytesDeduped(exam, cacheKey, reportProgress) {
     if (pdfDownloadInFlight[cacheKey]) return pdfDownloadInFlight[cacheKey];
-    var startSeq = S.renderSeq;
+    var targetExamId = exam && exam.id;
     pdfDownloadInFlight[cacheKey] = (async function () {
+      if (reportProgress && S.exam && S.exam.id === targetExamId) {
+        setPdfLoadStatus('resolving', 10, 0, Number((exam && exam.pdf_size) || 0));
+      }
       var downloadUrl = await resolveExamPdfUrl(exam);
-      if (exam === S.exam) S.pdfUrl = downloadUrl;
+      if (exam === S.exam || (S.exam && S.exam.id === targetExamId)) S.pdfUrl = downloadUrl;
       var lastErr;
       for (var attempt = 0; attempt < 2; attempt++) {
         var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -424,19 +559,27 @@
             httpErr.httpStatus = resp.status;
             throw httpErr;
           }
-          var ab = await resp.arrayBuffer();
-          if (!ab || ab.byteLength < 100) throw new Error('Downloaded PDF file appears empty.');
-          await putCachedPdfBytes(cacheKey, ab);
-          return new Uint8Array(ab);
+          var hdrLen = Number(resp.headers && resp.headers.get && resp.headers.get('content-length')) || 0;
+          var knownTotal = hdrLen > 0 ? hdrLen : Number((exam && exam.pdf_size) || 0);
+          var bytes = await readResponseWithProgress(resp, knownTotal, function (loaded, total) {
+            if (S.exam && S.exam.id === targetExamId) {
+              var pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : null;
+              setPdfLoadStatus('downloading', pct, loaded, total);
+            }
+          });
+          if (!bytes || bytes.byteLength < 100) throw new Error('Downloaded PDF file appears empty.');
+          // Cache asynchronously on a separate buffer copy so PDF.js worker transfer doesn't race with Cache API write
+          var cacheCopy = bytes.slice().buffer;
+          putCachedPdfBytes(cacheKey, cacheCopy).catch(function () {});
+          return bytes;
         } catch (err) {
           if (tid) clearTimeout(tid);
           lastErr = err;
           var st = err && err.httpStatus;
           var nonRetryableHttp = st === 400 || st === 401 || st === 403 || st === 404 || st === 410 || st === 429;
           var isTimeoutAbort = err && err.name === 'AbortError';
-          if (attempt === 1 || nonRetryableHttp || isTimeoutAbort || S.renderSeq !== startSeq) break;
-          await sleep(1500);
-          if (S.renderSeq !== startSeq) break;
+          if (attempt === 1 || nonRetryableHttp || isTimeoutAbort || (S.exam && targetExamId && S.exam.id !== targetExamId)) break;
+          await sleep(1200);
         }
       }
       throw lastErr || new Error('Failed to download PDF.');
@@ -445,7 +588,7 @@
     });
     return pdfDownloadInFlight[cacheKey];
   }
-  async function getCachedOrDownloadPdfBytes(exam, cacheKey) {
+  async function getCachedOrDownloadPdfBytes(exam, cacheKey, reportProgress) {
     if (pdfDownloadInFlight[cacheKey]) {
       var sharedBytes = await pdfDownloadInFlight[cacheKey];
       if (sharedBytes && sharedBytes.byteLength > 100) return sharedBytes;
@@ -453,21 +596,25 @@
       if (postCache) return postCache;
     }
     var cached = await getCachedPdfBytes(cacheKey);
-    if (cached) return cached;
-    return await downloadPdfBytesDeduped(exam, cacheKey);
+    if (cached) {
+      if (reportProgress) setPdfLoadStatus('cached', 85, cached.byteLength, cached.byteLength);
+      return cached;
+    }
+    return await downloadPdfBytesDeduped(exam, cacheKey, reportProgress);
   }
   function prefetchExamPdf(examOrId) {
     var exam = typeof examOrId === 'string'
       ? S.exams.find(function (x) { return x.id === examOrId; })
       : examOrId;
     if (!exam || !isExamAvailable(exam)) return Promise.resolve(false);
+    ensurePdfJs().catch(function () {});
     var cacheKey = getExamCacheKey(exam);
     if (pdfDownloadInFlight[cacheKey]) {
       return pdfDownloadInFlight[cacheKey].then(function () { return true; }, function () { return false; });
     }
     return getCachedPdfBytes(cacheKey).then(function (existing) {
       if (existing) return true;
-      return downloadPdfBytesDeduped(exam, cacheKey).then(function () { return true; }, function () { return false; });
+      return downloadPdfBytesDeduped(exam, cacheKey, false).then(function () { return true; }, function () { return false; });
     });
   }
 
@@ -603,6 +750,9 @@
           }
           S.loaded = true;
           S.lastLoadedAt = Date.now();
+          if (S.exams.some(function (ex) { return isExamAvailable(ex) && !isExamExhausted(ex); })) {
+            warmPdfViewer();
+          }
         }
       } catch (err) {
         S.message = (err && err.message) || String(err);
@@ -659,14 +809,14 @@
         '<div class="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center"><div><b class="block text-slate-900">' + e.duration_min + '</b><small class="text-slate-500">Minutes</small></div><div><b class="block text-slate-900">' + e.question_count + '</b><small class="text-slate-500">Questions</small></div><div><b class="block text-slate-900">' + (Number(e.question_count) * Number(e.marks_per_question)) + '</b><small class="text-slate-500">Total marks</small></div></div>' +
         '<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2"><span>Attempts</span><span class="font-bold text-[#1F3D2B]">' + esc(attText) + '</span></div>' +
         (+e.negative_marks > 0 ? '<div class="text-xs font-semibold text-amber-700 bg-amber-50 rounded-xl px-3 py-2">Negative marking: −' + +e.negative_marks + ' mark(s) per wrong answer</div>' : '') +
-        '<button type="button" ' + (disabled ? 'disabled' : '') + ' onclick="pdfxStudent.start(\'' + esc(e.id) + '\')" class="w-full rounded-xl px-4 py-3 text-sm font-bold ' + (disabled ? 'bg-slate-200 text-slate-500' : primary) + '">' + btnLabel + '</button></article>';
+        '<button type="button" ' + (disabled ? 'disabled' : '') + ' onpointerenter="pdfxStudent.prefetch(\'' + esc(e.id) + '\')" onfocus="pdfxStudent.prefetch(\'' + esc(e.id) + '\')" onclick="pdfxStudent.start(\'' + esc(e.id) + '\', this)" class="w-full rounded-xl px-4 py-3 text-sm font-bold ' + (disabled ? 'bg-slate-200 text-slate-500' : primary) + '">' + btnLabel + '</button></article>';
     }).join('');
     return '<div class="space-y-5"><div><h1 class="text-2xl font-extrabold text-slate-900">PDF MCQ Exams</h1><p class="text-sm text-slate-500 mt-1">Published question papers assigned to your exam year & institute.</p></div>' +
       (S.message ? '<div class="rounded-xl border border-rose-200 bg-rose-50 text-rose-700 p-4 text-sm">' + esc(S.message) + '</div>' : '') +
       (cards ? '<div class="grid gap-4 md:grid-cols-2">' + cards + '</div>' : '<div class="' + card + ' p-10 text-center text-slate-500">No available PDF exams remaining for you right now.</div>') + '</div>';
   }
 
-  async function start(id) {
+  async function start(id, btnEl) {
     if (S.starting || S.busy) return;
     var preMeta = S.exams.find(function (x) { return x.id === id; });
     if (preMeta && isExamExhausted(preMeta)) {
@@ -674,12 +824,22 @@
       return;
     }
     S.starting = true;
+    var origBtnHtml = '';
+    if (btnEl && btnEl.tagName === 'BUTTON') {
+      origBtnHtml = btnEl.innerHTML;
+      btnEl.disabled = true;
+      btnEl.innerHTML = '<span class="inline-flex items-center justify-center gap-2"><span class="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin inline-block"></span> Opening Exam…</span>';
+    }
     try {
-      if (preMeta) {
+      // Kick off PDF.js loading AND PDF fetch/cache lookup immediately in parallel with pdfx_start_exam RPC
+      var prePdfPromise = null;
+      ensurePdfJs().catch(function () {});
+      if (preMeta && isExamAvailable(preMeta)) {
         var preDirect = getDirectExamPdfUrl(preMeta);
         if (preDirect) injectPreconnect(preDirect);
+        var preKey = getExamCacheKey(preMeta);
+        prePdfPromise = getCachedOrDownloadPdfBytes(preMeta, preKey, false).catch(function () { return null; });
       }
-      ensurePdfJs().catch(function () {});
       var t0 = Date.now();
       var r = await resilient(function () { t0 = Date.now(); return sb().rpc('pdfx_start_exam', { p_exam: id }); }, 3);
       var t1 = Date.now();
@@ -687,8 +847,9 @@
       var data = r.data;
       if (data && data.server_now && typeof window.__classproSyncServerClock === 'function') {
         window.__classproSyncServerClock(data.server_now, t0, t1);
-      } else if (typeof window.__classproEnsureServerClock === 'function') {
-        await window.__classproEnsureServerClock();
+      } else if (typeof window.__classproEnsureServerClock === 'function' && !(typeof window.__classproHasServerClock === 'function' && window.__classproHasServerClock())) {
+        // Sync clock in background so it never stalls first-page PDF load
+        window.__classproEnsureServerClock().catch(function () {});
       }
       cleanupPdfViewer();
       if (data.submitted_at) {
@@ -733,19 +894,31 @@
       S.pdfUrl = '';
       S.pdf = null; S.pdfError = ''; S.result = null; S.review = null; S.reviewLoading = false; S.reviewError = ''; S.autoSubmitting = false;
       S.page = 1; S.currentQ = 1; S.prevQ = 1; S.zoom = 1; S.zoomMode = 'fit'; S.filter = 'all'; S.mobileOmrOpen = false;
+      S.loadStatus = { phase: 'preparing', pct: 12, loaded: 0, total: Number(S.exam.pdf_size || 0) };
       saveCheckpoint();
       render();
       startTimer();
       if (S.seconds > 0) {
-        await loadPdf();
+        await loadPdf(prePdfPromise);
       }
       if (S.seconds > 0 && hasDirty()) scheduleFlush(400);
-    } catch (e) { toast(e.message || String(e), 'error'); }
-    finally { S.starting = false; }
+    } catch (e) {
+      if (btnEl && btnEl.isConnected && !S.attempt && origBtnHtml) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = origBtnHtml;
+      }
+      toast(e.message || String(e), 'error');
+    } finally {
+      S.starting = false;
+      if (btnEl && btnEl.isConnected && !S.attempt && origBtnHtml) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = origBtnHtml;
+      }
+    }
   }
 
   /* ---------- Persistent Cached & Deduplicated PDF Viewer ---------- */
-  async function loadPdf() {
+  async function loadPdf(prePdfPromise) {
     var seq = S.renderSeq;
     if (pdfLoadInFlight && pdfLoadInFlight.seq === seq) {
       return pdfLoadInFlight.promise;
@@ -753,13 +926,19 @@
     var run = (async function () {
       try {
         var cacheKey = getExamCacheKey(S.exam);
+        setPdfLoadStatus('downloading', 15, 0, Number((S.exam && S.exam.pdf_size) || 0));
+        var bytesPromise = prePdfPromise
+          ? prePdfPromise.then(function (b) { return (b && b.byteLength > 100) ? b : getCachedOrDownloadPdfBytes(S.exam, cacheKey, true); })
+          : getCachedOrDownloadPdfBytes(S.exam, cacheKey, true);
         var results = await Promise.all([
           ensurePdfJs(),
-          getCachedOrDownloadPdfBytes(S.exam, cacheKey)
+          bytesPromise
         ]);
         if (seq !== S.renderSeq) return;
         var pdfjs = results[0];
         var pdfBytes = results[1];
+        if (!pdfBytes || pdfBytes.byteLength < 100) throw new Error('Could not download PDF.');
+        setPdfLoadStatus('parsing', 92, pdfBytes.byteLength, pdfBytes.byteLength);
         if (S.pdf) {
           try { if (typeof S.pdf.destroy === 'function') S.pdf.destroy(); } catch (_) {}
           S.pdf = null;
@@ -777,6 +956,7 @@
         S.pdf = doc;
         S.numPages = doc.numPages;
         S.pdfError = '';
+        setPdfLoadStatus('rendering', 98, pdfBytes.byteLength, pdfBytes.byteLength);
         await buildPdfPages(seq);
       } catch (e) {
         if (seq !== S.renderSeq) return;
@@ -860,7 +1040,7 @@
         if (S.pageState[pn] === 'done' || S.pageState[pn] === 'rendering') continue;
         await renderPdfPage(pn, seq, true);
       }
-    }, 20);
+    }, 120);
   }
 
   function previewZoomCssScale(skipScrollRestore) {
@@ -1081,6 +1261,11 @@
 
     // Prioritize Page 1 (or active page) render immediately before attaching observer or pre-rendering adjacent pages
     await renderPdfPage(startPage, seq, false);
+    if (seq !== S.renderSeq) return;
+    await new Promise(function (resolve) {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { resolve(); });
+      else resolve();
+    });
     if (seq !== S.renderSeq) return;
 
     var scroller = $('pdfx-pdf-scroll');
@@ -1570,7 +1755,8 @@
 
   function examPage() {
     var answered = Object.keys(S.answers).length, total = Number(S.exam.question_count);
-    return '<div class="h-screen flex flex-col bg-slate-100 overflow-hidden">' +
+    var loadCopy = getPdfLoadingCopy();
+    return '<div id="pdfx-exam-shell" data-attempt-id="' + esc(S.attempt && S.attempt.id ? S.attempt.id : '') + '" class="h-screen flex flex-col bg-slate-100 overflow-hidden">' +
       /* Persistent offline / retry submission banner */
       '<div id="pdfx-offline-banner" class="' + (S.submitFailed ? '' : 'hidden ') + 'shrink-0 bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs font-bold text-amber-900 flex items-center justify-between gap-2 z-30">' +
         '<span>Network issue detected — all marked answers are safely stored locally.</span>' +
@@ -1626,7 +1812,14 @@
       '<div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_420px]">' +
         /* PDF Scrollable Canvas Pane */
         '<div id="pdfx-pdf-scroll" class="overflow-auto overscroll-contain [-webkit-overflow-scrolling:touch] bg-slate-200/75 p-2 sm:p-5 pb-36 lg:pb-8">' +
-          '<div id="pdfx-pages-host" class="space-y-4"><div class="py-16 text-center text-slate-500 text-sm font-semibold">Loading question paper PDF…</div></div>' +
+          '<div id="pdfx-pages-host" class="space-y-4">' +
+            '<div id="pdfx-loading-card" class="my-10 mx-auto max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center space-y-3">' +
+              '<div class="w-9 h-9 mx-auto rounded-full border-[3px] border-[#E4EBDD] border-t-[#1F3D2B] animate-spin"></div>' +
+              '<div id="pdfx-load-title" class="text-sm font-extrabold text-slate-900">' + esc(loadCopy.title) + '</div>' +
+              '<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div id="pdfx-load-bar" class="h-full bg-[#1F3D2B] transition-all duration-150" style="width:' + loadCopy.barWidth + '%"></div></div>' +
+              '<div id="pdfx-load-sub" class="text-xs font-medium text-slate-500">' + esc(loadCopy.sub) + '</div>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
 
         /* Desktop Sticky OMR Panel */
@@ -2001,6 +2194,12 @@
     var root = $('app'), st = getState();
     if (!root || !isStudent() || !st) return;
     if (S.attempt && !S.result) {
+      var existingShell = $('pdfx-exam-shell');
+      if (existingShell && existingShell.getAttribute('data-attempt-id') === String(S.attempt.id)) {
+        updateSyncPill();
+        updatePageIndicator();
+        return;
+      }
       root.innerHTML = examPage();
       if (window.lucide) lucide.createIcons();
       syncAllAnswerUI();
@@ -2137,7 +2336,7 @@
   }
 
   window.pdfxStudent = {
-    start: start, prefetch: prefetchExamPdf, answer: answer, flag: flag, goQ: goQ, focusQ: focusQ,
+    start: start, prefetch: prefetchExamPdf, warm: warmPdfViewer, answer: answer, flag: flag, goQ: goQ, focusQ: focusQ,
     changePage: changePage, setZoom: setZoom, setFilter: setFilter,
     toggleMobileOmr: toggleMobileOmr, toggleAutoNext: toggleAutoNext,
     jumpUnanswered: jumpUnanswered, submit: submit, retrySubmit: function () { performSubmit(false); },
@@ -2149,8 +2348,17 @@
     retryPdf: function () {
       if (pdfLoadInFlight && pdfLoadInFlight.seq === S.renderSeq) return;
       S.pdfError = '';
+      S.loadStatus = { phase: 'downloading', pct: 15, loaded: 0, total: Number((S.exam && S.exam.pdf_size) || 0) };
       var host = $('pdfx-pages-host');
-      if (host) host.innerHTML = '<div class="p-10 text-center text-slate-400 text-sm">Loading question paper PDF…</div>';
+      var loadCopy = getPdfLoadingCopy();
+      if (host) {
+        host.innerHTML = '<div id="pdfx-loading-card" class="my-10 mx-auto max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center space-y-3">' +
+          '<div class="w-9 h-9 mx-auto rounded-full border-[3px] border-[#E4EBDD] border-t-[#1F3D2B] animate-spin"></div>' +
+          '<div id="pdfx-load-title" class="text-sm font-extrabold text-slate-900">' + esc(loadCopy.title) + '</div>' +
+          '<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div id="pdfx-load-bar" class="h-full bg-[#1F3D2B] transition-all duration-150" style="width:' + loadCopy.barWidth + '%"></div></div>' +
+          '<div id="pdfx-load-sub" class="text-xs font-medium text-slate-500">' + esc(loadCopy.sub) + '</div>' +
+        '</div>';
+      }
       loadPdf();
     },
     ensureLoaded: function (silent) {
