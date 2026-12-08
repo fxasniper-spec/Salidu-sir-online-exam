@@ -69,16 +69,16 @@
       background: rgba(31, 61, 43, .38);
     }
 
-    /* Print Styles for PDF Report Card & Ranking Result Sheet */
+    /* Print Styles for Student Report Card (Ranking sheet injects its own #rk-print-style) */
     @media print {
-      body * {
+      body:not(.rk-print-active) * {
         visibility: hidden;
       }
-      #printable-report, #printable-report *,
-      #rk-results-host, #rk-results-host * {
+      body:not(.rk-print-active) #printable-report,
+      body:not(.rk-print-active) #printable-report * {
         visibility: visible;
       }
-      #printable-report {
+      body:not(.rk-print-active) #printable-report {
         position: fixed;
         left: 0;
         top: 0;
@@ -87,34 +87,8 @@
         padding: 20px !important;
         box-shadow: none !important;
       }
-      #rk-results-host {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        background: #ffffff !important;
-        padding: 8px 12px !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
-      #rk-results-host table {
-        width: 100% !important;
-        min-width: 0 !important;
-      }
-      #rk-results-host thead {
-        display: table-header-group;
-      }
-      #rk-results-host tr {
-        break-inside: avoid;
-        page-break-inside: avoid;
-      }
       .no-print {
         display: none !important;
-      }
-      #app, #app > div, #app main {
-        height: auto !important;
-        overflow: visible !important;
-        padding-left: 0 !important;
       }
     }
 
@@ -8744,8 +8718,8 @@
     '/portal/pdf-exam-admin.js?v=20261207m',
     '/portal/backup-restore.js?v=20261204b',
     '/portal/pdf-mcq-extractor.js?v=20261207f',
-    '/portal/ranking-export.js?v=20261207p',
-    '/portal/ranking-system.js?v=20261207p'
+    '/portal/ranking-export.js?v=20261207q',
+    '/portal/ranking-system.js?v=20261207q'
   ];
   var adminAssetCache = {};
   var adminAssetsPromise = null;

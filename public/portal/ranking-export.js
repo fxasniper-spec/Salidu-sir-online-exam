@@ -69,10 +69,10 @@
 
   function cleanText(v) {
     var s = String(v == null ? '' : v);
-    // Strip accidental LaTeX/Markdown math wrappers like $95/100$, $95%$, $#1$, $$95$$
+    // Strip accidental LaTeX/Markdown math wrappers like $95/100$, $(95/100)$, $95%$, $#1$, $$95$$
     return s
-      .replace(/\$\$([^$\n]{1,60})\$\$/g, '$1')
-      .replace(/\$([\d#+\-][^$\n]{0,40})\$/g, '$1');
+      .replace(/\$\$([^$\n]{1,80})\$\$/g, '$1')
+      .replace(/\$([^$\n]{0,40}[\d#%][^$\n]{0,40})\$/g, '$1');
   }
 
   function esc(v) {
@@ -650,12 +650,12 @@
 
     var colgroupHtml =
       '<colgroup>' +
-        '<col style="width:' + (isPng ? '66px' : '52px') + ';" />' +
+        '<col style="width:' + (isPng ? '66px' : '50px') + ';" />' +
         '<col />' +
-        (showInst ? '<col style="width:' + (isPng ? '232px' : '168px') + ';" />' : '') +
+        (showInst ? '<col style="width:' + (isPng ? '236px' : '176px') + ';" />' : '') +
         (showInstRank ? '<col style="width:' + (isPng ? '84px' : '66px') + ';" />' : '') +
-        (showMarks ? '<col style="width:' + (isPng ? '132px' : '102px') + ';" />' : '') +
-        (showMarks ? '<col style="width:' + (isPng ? '74px' : '58px') + ';" />' : '') +
+        (showMarks ? '<col style="width:' + (isPng ? '130px' : '98px') + ';" />' : '') +
+        (showMarks ? '<col style="width:' + (isPng ? '74px' : '56px') + ';" />' : '') +
       '</colgroup>';
 
     return (

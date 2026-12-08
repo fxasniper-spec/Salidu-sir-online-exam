@@ -94,8 +94,8 @@
     }
     var s = String(v == null ? '' : v);
     return s
-      .replace(/\$\$([^$\n]{1,60})\$\$/g, '$1')
-      .replace(/\$([\d#+\-][^$\n]{0,40})\$/g, '$1');
+      .replace(/\$\$([^$\n]{1,80})\$\$/g, '$1')
+      .replace(/\$([^$\n]{0,40}[\d#%][^$\n]{0,40})\$/g, '$1');
   }
   function fmtNum(n) {
     var num = Number(n);
@@ -1479,12 +1479,12 @@
     return (
       '<div class="bg-white rounded-2xl border border-[#D8E2D0] shadow-sm overflow-hidden">' +
         '<div class="overflow-x-auto">' +
-          '<table class="w-full text-left border-collapse min-w-[620px]">' +
+          '<table class="w-full text-left border-collapse min-w-[680px]">' +
             '<thead>' +
               '<tr class="bg-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wider text-[#FBF7EC] border-b-2 border-[#C9953A]">' +
                 '<th class="py-3 px-4 w-16 text-center">Rank</th>' +
-                '<th class="py-3 px-4">Student Name</th>' +
-                (showInstitute ? '<th class="py-3 px-4">Institute</th>' : '') +
+                '<th class="py-3 px-4 min-w-[210px]">Student Name</th>' +
+                (showInstitute ? '<th class="py-3 px-4 min-w-[145px]">Institute</th>' : '') +
                 (showInstitute ? '<th class="py-3 px-3 w-24 text-center">Inst. Rank</th>' : '') +
                 (showMarks ? '<th class="py-3 px-4 w-28 text-right">Marks</th>' : '') +
                 (showMarks ? '<th class="py-3 px-4 w-20 text-right">%</th>' : '') +
@@ -1520,7 +1520,7 @@
                     '<span class="inline-flex items-center justify-center w-8 h-8 rounded-full font-extrabold text-xs ' + badge + '">' + rk + '</span>' +
                   '</td>' +
                   '<td class="py-3 px-4 align-middle">' +
-                    '<div class="font-bold text-[#1F3D2B] flex items-center gap-2 leading-snug">' +
+                    '<div class="font-bold text-[#1F3D2B] flex items-center gap-2 leading-relaxed">' +
                       '<span class="break-words">' + esc(r.student_name) + '</span>' +
                       (r.is_me ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2F5A40] text-white shrink-0">YOU</span>' : '') +
                     '</div>' +
@@ -1589,6 +1589,8 @@
     var filterLabel = buildFilterLabel();
     var todayLabel = fmtDateShort(new Date());
     var instMeta = computeScreenInstituteMeta(visibleRows);
+    var showMarks = snap.group ? snap.group.show_marks !== false : snap.showMarks !== false;
+    var showInstitute = snap.group ? snap.group.show_institute !== false : snap.showInstitute !== false;
     var total = visibleRows.length;
     var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     var curPage = Math.min(R.page, pages);
@@ -1606,7 +1608,7 @@
         '</div>' +
       '</div>';
 
-    var legendHtml = instMeta.uniqueInsts && instMeta.uniqueInsts.length
+    var legendHtml = showInstitute && instMeta.uniqueInsts && instMeta.uniqueInsts.length
       ? '<div class="flex flex-wrap items-center gap-2 px-1">' +
           '<span class="text-[11px] font-extrabold uppercase tracking-wider text-[#1F3D2B]">Institutes:</span>' +
           instMeta.uniqueInsts.map(function (inst) {
@@ -1631,11 +1633,301 @@
 
     return (
       headerHtml +
-      podiumHtml(visibleRows, true, true) +
-      leaderboardTableHtml(snap.rows, true, true, snap.title, snap.totalParticipants, instMeta) +
+      podiumHtml(visibleRows, showMarks, showInstitute) +
+      leaderboardTableHtml(visibleRows, showMarks, showInstitute, snap.title, snap.totalParticipants, instMeta) +
       legendHtml +
       footerHtml
     );
+  }
+
+  /* -------------------------------------------------------------------
+     DEDICATED PRINT SHEET (FULL LIST, CLEAN A4 MARGINS, ZERO URL CHROME)
+     ------------------------------------------------------------------- */
+  var printListenersBound = false;
+
+  function ensurePrintSheetInfra() {
+    if (!document.head || !document.body) return null;
+    if (!document.getElementById('rk-print-style')) {
+      var style = document.createElement('style');
+      style.id = 'rk-print-style';
+      style.textContent =
+        '#rk-print-sheet { display: none; }\n' +
+        '@media print {\n' +
+        '  @page { size: A4 portrait; margin: 0; }\n' +
+        '  html, body {\n' +
+        '    margin: 0 !important;\n' +
+        '    padding: 0 !important;\n' +
+        '    background: #ffffff !important;\n' +
+        '    height: auto !important;\n' +
+        '    -webkit-print-color-adjust: exact !important;\n' +
+        '    print-color-adjust: exact !important;\n' +
+        '  }\n' +
+        '  body.rk-print-active > *:not(#rk-print-sheet) { display: none !important; }\n' +
+        '  body.rk-print-active #rk-print-sheet { display: block !important; width: 100% !important; background: #ffffff !important; }\n' +
+        '  #rk-print-sheet .rk-print-frame { width: 100%; border-collapse: collapse; table-layout: fixed; }\n' +
+        '  #rk-print-sheet .rk-print-frame > thead { display: table-header-group; }\n' +
+        '  #rk-print-sheet .rk-print-frame > tfoot { display: table-footer-group; }\n' +
+        '  #rk-print-sheet .rk-print-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }\n' +
+        '  #rk-print-sheet .rk-print-table > thead { display: table-header-group; }\n' +
+        '  #rk-print-sheet .rk-print-tr,\n' +
+        '  #rk-print-sheet .rk-print-podium-table,\n' +
+        '  #rk-print-sheet .rk-print-podium-table tr,\n' +
+        '  #rk-print-sheet .rk-print-header,\n' +
+        '  #rk-print-sheet .rk-print-legend {\n' +
+        '    break-inside: avoid !important;\n' +
+        '    page-break-inside: avoid !important;\n' +
+        '  }\n' +
+        '  #rk-print-sheet .rk-print-footer {\n' +
+        '    position: fixed;\n' +
+        '    left: 10mm;\n' +
+        '    right: 10mm;\n' +
+        '    bottom: 5mm;\n' +
+        '    z-index: 20;\n' +
+        '  }\n' +
+        '}';
+      document.head.appendChild(style);
+    }
+
+    var sheet = document.getElementById('rk-print-sheet');
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'rk-print-sheet';
+      document.body.appendChild(sheet);
+    }
+
+    if (!printListenersBound) {
+      printListenersBound = true;
+      window.addEventListener('beforeprint', function () {
+        var st = getState();
+        if (st && st.currentUser && isAdmin() && st.activeRoute === 'rankings') {
+          syncCurrentPrintSheet();
+          document.body.classList.add('rk-print-active');
+        }
+      });
+      window.addEventListener('afterprint', function () {
+        document.body.classList.remove('rk-print-active');
+      });
+    }
+    return sheet;
+  }
+
+  function clearPrintSheet() {
+    if (document.body) document.body.classList.remove('rk-print-active');
+    var style = document.getElementById('rk-print-style');
+    if (style && style.parentNode) style.parentNode.removeChild(style);
+    var sheet = document.getElementById('rk-print-sheet');
+    if (sheet) sheet.innerHTML = '';
+  }
+
+  function buildPrintSheetHtml(snap, visibleRows) {
+    var rows = visibleRows || [];
+    var cfg = window.RANKING_TEMPLATE_CONFIG || {};
+    var siteCfg = window.SITE_CONFIG || {};
+    var subject = cfg.subjectHeading || siteCfg.subject || 'උසස් පෙළ සිංහල';
+    var teacher = cfg.teacherName || siteCfg.teacherName || 'සලිදු මදුක්‍රිශාන්';
+    var phone = cfg.whatsappNumber || siteCfg.phoneIntl || '+94 71 954 8350';
+    var filterLabel = buildFilterLabel();
+    var todayLabel = fmtDateShort(new Date());
+    var instMeta = computeScreenInstituteMeta(rows);
+    var showMarks = snap.group ? snap.group.show_marks !== false : snap.showMarks !== false;
+    var showInstitute = snap.group ? snap.group.show_institute !== false : snap.showInstitute !== false;
+    var fontSi = "'Noto Sans Sinhala','Plus Jakarta Sans',sans-serif";
+    var fontUi = "'Plus Jakarta Sans','Noto Sans Sinhala',sans-serif";
+    var fontMono = "'JetBrains Mono',monospace";
+
+    if (!rows.length) return '';
+
+    var headerHtml =
+      '<div class="rk-print-header" style="background:#FBF7EC;border:1.5px solid #D8E2D0;border-bottom:2.5px solid #C9953A;border-radius:12px;padding:10px 14px;margin-bottom:10px;">' +
+        '<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><tr>' +
+          '<td style="vertical-align:middle;text-align:left;padding-right:10px;">' +
+            '<div style="font-family:' + fontSi + ';font-size:10.5px;font-weight:800;color:#2F5A40;letter-spacing:0.02em;line-height:1.3;">' +
+              esc(subject) + ' · <span style="color:#1F3D2B;">' + esc(teacher) + '</span>' +
+            '</div>' +
+            '<div style="font-family:' + fontSi + ';font-size:16px;font-weight:800;color:#1F3D2B;line-height:1.32;margin-top:2px;word-break:normal;overflow-wrap:break-word;">' +
+              esc(snap.title) +
+            '</div>' +
+            (filterLabel
+              ? '<div style="font-family:' + fontSi + ';font-size:10.5px;font-weight:700;color:#2F5A40;line-height:1.35;margin-top:3px;">' + esc(filterLabel) + '</div>'
+              : '') +
+          '</td>' +
+          '<td style="width:175px;vertical-align:middle;text-align:right;">' +
+            '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#FFFFFF;border:1px solid #D8E2D0;font-family:' + fontUi + ';font-size:10px;font-weight:700;color:#1F3D2B;margin-bottom:4px;">Date: ' + esc(todayLabel) + '</span><br/>' +
+            '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#1F3D2B;font-family:' + fontUi + ';font-size:10px;font-weight:800;color:#FBF7EC;">' + esc(rows.length) + ' Students</span>' +
+          '</td>' +
+        '</tr></table>' +
+      '</div>';
+
+    var top3 = rows.filter(function (r) { return Number(r.rank) >= 1 && Number(r.rank) <= 3; }).slice(0, 3);
+    var podiumBlock = '';
+    if (top3.length) {
+      var ordered = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3;
+      podiumBlock =
+        '<table class="rk-print-podium-table" style="width:100%;border-collapse:separate;border-spacing:8px 0;table-layout:fixed;margin:0 -8px 10px -8px;">' +
+          '<tr>' +
+          ordered.map(function (row) {
+            var rk = Number(row.rank);
+            var bg = rk === 1 ? '#FBF5E4' : rk === 2 ? '#F8FAFC' : '#FFFBF0';
+            var borderCol = rk === 1 ? '#C9953A' : rk === 2 ? '#CBD5E1' : '#D4A54A';
+            var pillBg = rk === 1 ? '#1F3D2B' : rk === 2 ? '#E2E8F0' : '#F1E2BE';
+            var pillTxt = rk === 1 ? '#FBF7EC' : rk === 2 ? '#1E293B' : '#1F3D2B';
+            var label = rk === 1 ? '1st · Gold' : rk === 2 ? '2nd · Silver' : '3rd · Bronze';
+            var scoreTxt = row.score != null
+              ? fmtNum(row.score) + (row.total_marks ? ' / ' + fmtNum(row.total_marks) : '')
+              : '—';
+            return (
+              '<td style="vertical-align:stretch;background:' + bg + ';border:1.5px solid ' + borderCol + ';border-radius:12px;padding:9px 8px;text-align:center;">' +
+                '<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:' + pillBg + ';color:' + pillTxt + ';font-family:' + fontUi + ';font-size:9.5px;font-weight:800;">#' + rk + ' · ' + label + '</span>' +
+                '<div style="margin-top:5px;font-family:' + fontSi + ';font-size:11.5px;font-weight:800;color:#1F3D2B;line-height:1.38;word-break:normal;overflow-wrap:break-word;">' + esc(row.student_name || 'Student') + '</div>' +
+                (showInstitute
+                  ? '<div style="margin-top:2px;font-family:' + fontSi + ';font-size:9.5px;font-weight:600;color:#6B7568;line-height:1.3;word-break:normal;overflow-wrap:break-word;">' + esc(row.institute || 'Unassigned') + '</div>'
+                  : '') +
+                (showMarks
+                  ? '<div style="margin-top:5px;display:inline-block;padding:2px 8px;border-radius:8px;background:#E4EBDD;border:1px solid #C7D6BC;font-family:' + fontUi + ';font-size:11px;font-weight:800;color:#1F3D2B;">' +
+                      '<span style="color:#2F5A40;">' + esc(fmtPct(row.percentage)) + '</span> ' +
+                      '<span style="font-size:9.5px;color:#475569;font-weight:700;">(' + esc(scoreTxt) + ')</span>' +
+                    '</div>'
+                  : '') +
+              '</td>'
+            );
+          }).join('') +
+          '</tr>' +
+        '</table>';
+    }
+
+    var thCss = 'padding:7px 8px;font-family:' + fontUi + ';font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#FBF7EC;background:#1F3D2B;border-bottom:2px solid #C9953A;vertical-align:middle;box-sizing:border-box;';
+    var colgroup =
+      '<colgroup>' +
+        '<col style="width:48px;" />' +
+        '<col />' +
+        (showInstitute ? '<col style="width:172px;" />' : '') +
+        (showInstitute ? '<col style="width:64px;" />' : '') +
+        (showMarks ? '<col style="width:96px;" />' : '') +
+        (showMarks ? '<col style="width:54px;" />' : '') +
+      '</colgroup>';
+
+    var rowsHtml = rows.map(function (r, idx) {
+      var rk = Number(r.rank);
+      var isTop3 = rk > 0 && rk <= 3;
+      var isTop10 = rk > 0 && rk <= 10;
+      var bg = isTop3 ? '#FBF5E4' : (idx % 2 === 1 ? '#FFFDF7' : '#FFFFFF');
+      var borderBot = idx === rows.length - 1 ? 'border-bottom:1.5px solid #D8E2D0;' : 'border-bottom:1px solid #E4EBDD;';
+      var tdCss = 'padding:6.5px 8px;vertical-align:middle;box-sizing:border-box;background:' + bg + ';' + borderBot;
+      var circleBg = isTop10 ? '#1F3D2B' : '#F3EEDC';
+      var circleTxt = isTop10 ? '#FBF7EC' : '#1F3D2B';
+      var circleBorder = isTop10 ? '2px solid #C9953A' : '1px solid #DFC58A';
+      var instName = cleanText(r.institute || 'Unassigned').trim() || 'Unassigned';
+      var chipSt = (instMeta.instColorMap && instMeta.instColorMap[instName]) || { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
+      var rowKey = (r.student_id || '') + '|' + (r.student_name || '');
+      var instRk = instMeta.instRankByRowKey && instMeta.instRankByRowKey[rowKey];
+      var scoreStr = r.score != null
+        ? fmtNum(r.score) + (r.total_marks ? ' / ' + fmtNum(r.total_marks) : '')
+        : '—';
+      var subMeta = [r.student_id || '', r.batch || '', r.district || ''].filter(Boolean).join(' · ');
+
+      return (
+        '<tr class="rk-print-tr">' +
+          '<td style="' + tdCss + 'border-left:1.5px solid #D8E2D0;text-align:center;">' +
+            '<span style="display:inline-block;width:24px;height:24px;line-height:20px;text-align:center;border-radius:999px;background:' + circleBg + ';color:' + circleTxt + ';border:' + circleBorder + ';font-family:' + fontUi + ';font-size:10px;font-weight:800;box-sizing:border-box;">' + rk + '</span>' +
+          '</td>' +
+          '<td style="' + tdCss + 'text-align:left;">' +
+            '<div style="font-family:' + fontSi + ';font-size:11.2px;font-weight:700;color:#1F3D2B;line-height:1.44;word-break:normal;overflow-wrap:break-word;">' + esc(r.student_name || 'Student') + '</div>' +
+            (subMeta ? '<div style="font-family:' + fontMono + ';font-size:9px;font-weight:600;color:#64748B;line-height:1.3;margin-top:1.5px;word-break:normal;overflow-wrap:break-word;">' + esc(subMeta) + '</div>' : '') +
+          '</td>' +
+          (showInstitute
+            ? '<td style="' + tdCss + 'text-align:left;">' +
+                '<span style="display:inline-block;max-width:100%;box-sizing:border-box;padding:2.5px 7px;border-radius:7px;background:' + chipSt.bg + ';color:' + chipSt.text + ';border:1px solid ' + chipSt.border + ';font-family:' + fontSi + ';font-size:9.6px;font-weight:700;line-height:1.34;word-break:normal;overflow-wrap:break-word;">' + esc(instName) + '</span>' +
+              '</td>'
+            : '') +
+          (showInstitute
+            ? '<td style="' + tdCss + 'text-align:center;">' +
+                (instRk
+                  ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#FBF7EC;border:1px solid #DFC58A;font-family:' + fontUi + ';font-size:9.8px;font-weight:800;color:#1F3D2B;">#' + instRk + '</span>'
+                  : '<span style="color:#94A3B8;font-size:10px;">—</span>') +
+              '</td>'
+            : '') +
+          (showMarks
+            ? '<td style="' + tdCss + 'text-align:right;font-family:' + fontUi + ';font-size:11px;font-weight:800;color:#2F5A40;white-space:nowrap;">' + esc(scoreStr) + '</td>'
+            : '') +
+          (showMarks
+            ? '<td style="' + tdCss + 'border-right:1.5px solid #D8E2D0;text-align:right;font-family:' + fontUi + ';font-size:11px;font-weight:800;color:#1F3D2B;white-space:nowrap;">' + esc(fmtPct(r.percentage)) + '</td>'
+            : '') +
+        '</tr>'
+      );
+    }).join('');
+
+    var legendHtml = showInstitute && instMeta.uniqueInsts && instMeta.uniqueInsts.length
+      ? '<div class="rk-print-legend" style="margin-top:9px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;">' +
+          '<span style="font-family:' + fontUi + ';font-size:9.5px;font-weight:800;text-transform:uppercase;color:#1F3D2B;margin-right:3px;">Institutes:</span>' +
+          instMeta.uniqueInsts.map(function (inst) {
+            var st = instMeta.instColorMap[inst];
+            return '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.text + ';font-family:' + fontSi + ';font-size:9.5px;font-weight:700;">' +
+              '<span style="width:5px;height:5px;border-radius:999px;background:' + st.text + ';"></span>' + esc(inst) + '</span>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    var fixedFooterHtml =
+      '<div class="rk-print-footer" style="background:#FBF7EC;border:1px solid #D8E2D0;border-top:1.5px solid #C9953A;border-radius:10px;padding:5px 12px;font-family:' + fontUi + ';font-size:9.5px;font-weight:700;color:#1F3D2B;">' +
+        '<table style="width:100%;border-collapse:collapse;"><tr>' +
+          '<td style="text-align:left;"><span style="color:#2F5A40;font-weight:800;">WhatsApp:</span> ' + esc(phone) + '</td>' +
+          '<td style="text-align:right;color:#6B7568;">Generated on ' + esc(todayLabel) + ' &nbsp;·&nbsp; <span style="color:#1F3D2B;font-weight:800;">Total: ' + esc(rows.length) + ' Students</span></td>' +
+        '</tr></table>' +
+      '</div>';
+
+    return (
+      '<table class="rk-print-frame">' +
+        '<thead><tr><td style="height:9mm;padding:0;border:none;"></td></tr></thead>' +
+        '<tfoot><tr><td style="height:15mm;padding:0;border:none;"></td></tr></tfoot>' +
+        '<tbody><tr><td style="padding:0 10mm 2mm 10mm;border:none;vertical-align:top;">' +
+          headerHtml +
+          podiumBlock +
+          '<table class="rk-print-table">' +
+            colgroup +
+            '<thead><tr>' +
+              '<th style="' + thCss + 'border-top-left-radius:10px;text-align:center;">Rank</th>' +
+              '<th style="' + thCss + 'text-align:left;">Student Name</th>' +
+              (showInstitute ? '<th style="' + thCss + 'text-align:left;">Institute</th>' : '') +
+              (showInstitute ? '<th style="' + thCss + 'text-align:center;">Inst. Rank</th>' : '') +
+              (showMarks ? '<th style="' + thCss + 'text-align:right;">Marks</th>' : '') +
+              (showMarks ? '<th style="' + thCss + 'border-top-right-radius:10px;text-align:right;">%</th>' : '') +
+            '</tr></thead>' +
+            '<tbody>' + rowsHtml + '</tbody>' +
+          '</table>' +
+          legendHtml +
+        '</td></tr></tbody>' +
+      '</table>' +
+      fixedFooterHtml
+    );
+  }
+
+  function syncPrintSheet(snap, visibleRows) {
+    var st = getState();
+    if (!st || !st.currentUser || !isAdmin() || st.activeRoute !== 'rankings') return;
+    var sheet = ensurePrintSheetInfra();
+    if (!sheet) return;
+    sheet.innerHTML = buildPrintSheetHtml(snap, visibleRows);
+  }
+
+  function syncCurrentPrintSheet() {
+    var snap = getActiveBoardSnapshot();
+    var visibleRows = applySearchFilter(snap.rows);
+    syncPrintSheet(snap, visibleRows);
+  }
+
+  function printSheet() {
+    if (!isAdmin()) return;
+    syncCurrentPrintSheet();
+    document.body.classList.add('rk-print-active');
+    setTimeout(function () {
+      try {
+        window.print();
+      } finally {
+        setTimeout(function () {
+          document.body.classList.remove('rk-print-active');
+        }, 400);
+      }
+    }, 30);
   }
 
   function renderSetupBanner() {
@@ -1684,7 +1976,7 @@
           '<button type="button" onclick="rankingPortal.refreshBoard()" title="Refresh latest results" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="refresh-cw" class="w-4 h-4"></i> Refresh' +
           '</button>' +
-          '<button type="button" onclick="window.print()" title="Print ranking sheet" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
+          '<button type="button" onclick="rankingPortal.printSheet()" title="Print clean A4 ranking sheet" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="printer" class="w-4 h-4"></i> Print' +
           '</button>' +
           '<button type="button" onclick="rankingPortal.exportPdf()" class="px-4 py-2.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
@@ -1906,6 +2198,7 @@
     var snap = getActiveBoardSnapshot();
     var visibleRows = applySearchFilter(snap.rows);
     host.innerHTML = renderResultSheetHtml(snap, visibleRows);
+    syncPrintSheet(snap, visibleRows);
 
     var summaryEl = $('rk-filter-summary');
     if (summaryEl) {
@@ -1935,6 +2228,7 @@
     if (typeof window.renderAppShell === 'function') {
       root.innerHTML = window.renderAppShell(html);
       if (window.lucide) window.lucide.createIcons();
+      syncCurrentPrintSheet();
       window.dispatchEvent(new CustomEvent('classpro-rendered', { detail: { route: st.activeRoute } }));
     }
   }
@@ -1962,6 +2256,7 @@
       var st = getState();
       if (!st || !st.currentUser) return oldNavigate ? oldNavigate.apply(this, arguments) : undefined;
       if (!isAdmin()) {
+        clearPrintSheet();
         return oldNavigate ? oldNavigate.call(this, 'dashboard') : undefined;
       }
       st.activeRoute = 'rankings';
@@ -1973,6 +2268,7 @@
       loadGroups(true, false);
       return;
     }
+    clearPrintSheet();
     return oldNavigate ? oldNavigate.apply(this, arguments) : undefined;
   };
 
@@ -1981,12 +2277,14 @@
     var st = getState();
     if (st && st.currentUser && st.activeRoute === 'rankings') {
       if (!isAdmin()) {
+        clearPrintSheet();
         st.activeRoute = 'dashboard';
         return oldRender ? oldRender.apply(this, arguments) : undefined;
       }
       renderHost();
       return;
     }
+    clearPrintSheet();
     return oldRender ? oldRender.apply(this, arguments) : undefined;
   };
 
@@ -2149,6 +2447,7 @@
       R.page = Math.max(1, p);
       renderSearchResultsOnly();
     },
+    printSheet: printSheet,
     exportPdf: function () { if (isAdmin()) exportCurrent('pdf'); },
     exportPng: function () { if (isAdmin()) exportCurrent('png'); },
     exportCsv: function () { if (isAdmin()) exportCurrent('csv'); }
