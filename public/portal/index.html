@@ -593,6 +593,10 @@
       data: null
     };
 
+    function isAdminUser() {
+      return !!(typeof state !== 'undefined' && state && state.currentUser && state.currentUser.role === 'admin');
+    }
+
     let examTimerInterval = null;
     let examTimerVisibilityHandler = null;
     function stopMcqCountdownTimer() {
@@ -708,6 +712,45 @@
       return state.data.papers.filter(p => canStudentAccessPaper(student, p));
     }
 
+    function getMcqAttemptInfo(paper, student, nowMs) {
+      const user = student || (state && state.currentUser);
+      const tNow = typeof nowMs === 'number'
+        ? nowMs
+        : (typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now());
+      const maxAttempts = (!paper || paper.maxAttempts === undefined)
+        ? 1
+        : (paper.maxAttempts === null ? null : Math.max(1, Number(paper.maxAttempts)));
+      const resultsList = (state && state.data && Array.isArray(state.data.results) && user && paper)
+        ? state.data.results.filter(r => r && r.studentId === user.id && r.paperId === paper.id)
+        : [];
+      const used = Math.max(Number((paper && paper.attemptsUsed) || 0), resultsList.length);
+      const cp = (paper && paper.id && typeof loadMcqCheckpoint === 'function') ? loadMcqCheckpoint(paper.id) : null;
+      const hasServerClock = typeof window.__classproHasServerClock === 'function' ? window.__classproHasServerClock() : false;
+      const cpStartedMs = (cp && cp.startedAt)
+        ? ((!cp.clockSynced && hasServerClock) ? (cp.startedAt + (tNow - Date.now())) : cp.startedAt)
+        : 0;
+      const cpActive = !!(cp && cpStartedMs && ((tNow - cpStartedMs) < (Number((paper && paper.duration) || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
+      const hasRetry = !!(cp && cp.submitFailed);
+      const hasResume = !!(paper && paper.hasInProgress) || hasRetry || (cpActive && (maxAttempts === null || used < maxAttempts));
+      const remaining = maxAttempts === null ? null : Math.max(0, maxAttempts - used);
+      const exhausted = maxAttempts !== null && used >= maxAttempts && !hasResume;
+      return {
+        maxAttempts,
+        used,
+        remaining,
+        hasResume,
+        hasRetry,
+        exhausted,
+        cp,
+        resultsList
+      };
+    }
+
+    function getStudentAvailableMcqPapers(student) {
+      const papers = getStudentAuthorizedPapers(student);
+      return papers.filter(p => !getMcqAttemptInfo(p, student).exhausted);
+    }
+
     function getPdfStudentBridgeData() {
       if (window.pdfxStudent && typeof window.pdfxStudent.getData === 'function') {
         return window.pdfxStudent.getData();
@@ -726,6 +769,18 @@
         if (!ex || !ex.id || seen.has(ex.id)) return false;
         seen.add(ex.id);
         return canStudentMatchExamTargets(user, ex.target_batches, examYears, ex.exam_year_id, true);
+      });
+    }
+
+    function getStudentAvailablePdfExams(student) {
+      return getStudentAuthorizedPdfExams(student).filter(ex => {
+        if (window.pdfxStudent && typeof window.pdfxStudent.isExamExhausted === 'function') {
+          return !window.pdfxStudent.isExamExhausted(ex);
+        }
+        const ma = ex.max_attempts === undefined ? 1 : (ex.max_attempts === null ? null : Number(ex.max_attempts));
+        const used = Number(ex.attempts_used || 0);
+        const inProg = !!ex.has_in_progress;
+        return !(ma !== null && used >= ma && !inProg);
       });
     }
 
@@ -3483,6 +3538,11 @@
               </div>
             ` : ''}
             <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+              ${(() => {
+                const ma = paper.maxAttempts === undefined ? 1 : (paper.maxAttempts === null ? null : Number(paper.maxAttempts));
+                const maLabel = ma === null ? 'Attempts: Unlimited' : `Max ${ma} ${ma === 1 ? 'attempt' : 'attempts'}`;
+                return `<span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">${maLabel}</span>`;
+              })()}
               ${getMcqAnswerReleaseBadge(paper)}
             </div>
           </div>
@@ -3918,7 +3978,7 @@
               </div>
               ${renderBatchSelectorCheckboxes(selectedBatches, 'pap-batches')}
             </div>
-            <div class="grid grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Duration (Minutes)</label>
                 <input type="number" id="pap-duration" min="1" max="240" required value="${existing ? existing.duration : 15}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
@@ -3926,6 +3986,25 @@
               <div>
                 <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Pass Mark (%)</label>
                 <input type="number" id="pap-pass" min="1" max="100" required value="${existing ? existing.passMark : state.data.settings.defaultPassMark}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#C9953A]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Max Attempts / Student</label>
+                <select id="pap-max-attempts" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-[#C9953A]">
+                  ${(() => {
+                    const cur = !existing || existing.maxAttempts === undefined ? '1' : (existing.maxAttempts === null ? '' : String(existing.maxAttempts));
+                    const opts = [
+                      { v: '1', label: '1 Attempt' },
+                      { v: '2', label: '2 Attempts' },
+                      { v: '3', label: '3 Attempts' },
+                      { v: '5', label: '5 Attempts' },
+                      { v: '', label: 'Unlimited' }
+                    ];
+                    if (cur && !['1', '2', '3', '5'].includes(cur)) {
+                      opts.unshift({ v: cur, label: `${cur} Attempts` });
+                    }
+                    return opts.map(o => `<option value="${escAttr(o.v)}" ${cur === o.v ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('');
+                  })()}
+                </select>
               </div>
             </div>
             ${renderMcqScheduleAndReleaseSection(existing, 'pap')}
@@ -3976,6 +4055,8 @@
       const subject = document.getElementById('pap-subject').value.trim();
       const duration = parseInt(document.getElementById('pap-duration').value, 10) || 15;
       const passMark = parseInt(document.getElementById('pap-pass').value, 10) || 50;
+      const rawMaxAtt = (document.getElementById('pap-max-attempts')?.value ?? '1').trim();
+      const maxAttempts = rawMaxAtt === '' ? null : Math.max(1, parseInt(rawMaxAtt, 10) || 1);
       const instructions = document.getElementById('pap-instructions').value.trim();
 
       if (existingId) {
@@ -3986,6 +4067,7 @@
           paper.targetBatches = targetBatches;
           paper.duration = duration;
           paper.passMark = passMark;
+          paper.maxAttempts = maxAttempts;
           paper.instructions = instructions;
           paper.startsAt = sched.startsAt;
           paper.endsAt = sched.endsAt;
@@ -4006,6 +4088,7 @@
         targetBatches,
         duration,
         passMark,
+        maxAttempts,
         status: "Draft",
         instructions,
         startsAt: sched.startsAt,
@@ -4169,6 +4252,7 @@
         targetBatches: getPaperTargetBatches(orig).slice(),
         duration: orig.duration,
         passMark: orig.passMark,
+        maxAttempts: orig.maxAttempts === undefined ? 1 : orig.maxAttempts,
         status: 'Draft',
         instructions: orig.instructions || '',
         startsAt: null,
@@ -4210,6 +4294,8 @@
       const totalMarks = paper.questions.reduce((acc, q) => acc + Number(q.marks || 0), 0);
       const unansweredCount = paper.questions.filter(q => q.correctIndex == null || q.correctIndex < 0).length;
       const targetBatches = getPaperTargetBatches(paper);
+      const ma = paper.maxAttempts === undefined ? 1 : (paper.maxAttempts === null ? null : Number(paper.maxAttempts));
+      const maText = ma === null ? 'Unlimited attempts' : `Max ${ma} ${ma === 1 ? 'attempt' : 'attempts'}`;
 
       return `
         <div class="space-y-6">
@@ -4226,7 +4312,7 @@
                   ${renderExamTargetBadgesHtml(targetBatches, 'No classes')}
                 </div>
                 <h1 class="text-xl font-extrabold text-slate-900 mt-1">${escHtml(paper.title)}</h1>
-                <p class="text-xs text-slate-500 mt-0.5">${escHtml(paper.subject)} • ${paper.duration} mins • Pass: ${paper.passMark}% • Total Marks: <strong>${totalMarks}</strong>${paper.questions.length ? ` • Answers Set: <strong>${paper.questions.length - unansweredCount}/${paper.questions.length}</strong>` : ''}</p>
+                <p class="text-xs text-slate-500 mt-0.5">${escHtml(paper.subject)} • ${paper.duration} mins • Pass: ${paper.passMark}% • ${maText} • Total Marks: <strong>${totalMarks}</strong>${paper.questions.length ? ` • Answers Set: <strong>${paper.questions.length - unansweredCount}/${paper.questions.length}</strong>` : ''}</p>
               </div>
             </div>
 
@@ -4743,11 +4829,12 @@
       const result = state.data.results.find(r => r.id === resultId);
       if (!result) {
         state.viewingResultId = null;
-        return renderAdminResultsPage();
+        return isAdminUser() ? renderAdminResultsPage() : renderStudentResultsPage();
       }
       const paper = state.data.papers.find(p => p.id === result.paperId);
       const mins = Math.floor((result.timeTakenSec || 0) / 60);
       const secs = (result.timeTakenSec || 0) % 60;
+      const isReleased = isAdminUser() || (typeof isStudentResultReleased === 'function' ? isStudentResultReleased(result) : true);
 
       return `
         <div class="space-y-6">
@@ -4756,9 +4843,11 @@
             <button onclick="state.viewingResultId = null; render();" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-bold inline-flex items-center gap-2">
               <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Results
             </button>
-            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-sm font-bold shadow-sm inline-flex items-center gap-2">
-              <i data-lucide="printer" class="w-4 h-4"></i> ${t('printReport')}
-            </button>
+            ${isReleased ? `
+              <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-sm font-bold shadow-sm inline-flex items-center gap-2">
+                <i data-lucide="printer" class="w-4 h-4"></i> ${t('printReport')}
+              </button>
+            ` : ''}
           </div>
 
           <!-- Printable Report Card Container -->
@@ -4773,9 +4862,15 @@
                 </div>
               </div>
               <div class="sm:text-right">
-                <span class="inline-block px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider ${result.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
-                  ${result.passed ? t('passed') : t('failed')}
-                </span>
+                ${isReleased ? `
+                  <span class="inline-block px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider ${result.passed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+                    ${result.passed ? t('passed') : t('failed')}
+                  </span>
+                ` : `
+                  <span class="inline-block px-3.5 py-1.5 rounded-xl text-xs font-extrabold tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
+                    PENDING RELEASE
+                  </span>
+                `}
                 <div class="text-xs text-slate-400 font-mono mt-1">Ref: ${result.id}</div>
               </div>
             </div>
@@ -4794,7 +4889,11 @@
               </div>
               <div>
                 <div class="text-[11px] font-bold uppercase text-slate-400">Final Score</div>
-                <div class="font-extrabold text-[#2F5A40] text-xl mt-0.5">${result.score} / ${result.totalMarks} (${result.percentage}%)</div>
+                ${isReleased ? `
+                  <div class="font-extrabold text-[#2F5A40] text-xl mt-0.5">${result.score != null ? result.score : '—'} / ${result.totalMarks} (${result.percentage != null ? result.percentage : '—'}%)</div>
+                ` : `
+                  <div class="font-extrabold text-amber-700 text-base mt-1">Pending Release</div>
+                `}
               </div>
               <div>
                 <div class="text-[11px] font-bold uppercase text-slate-400">Submission & Time</div>
@@ -6331,16 +6430,150 @@
        9. STUDENT PORTAL PAGES
        ========================================================================== */
 
+    function isStudentResultReleased(item) {
+      if (!item) return false;
+      if (isAdminUser()) return true;
+      const tNow = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
+      let reviewMode = String(item.reviewMode || item.review_mode || '').toLowerCase();
+      let answersReleased = !!(item.answersReleased || item.answers_released);
+      let endsAt = item.endsAt || item.ends_at || null;
+
+      if (item.kind === 'PDF') {
+        const pdfData = getPdfStudentBridgeData();
+        const linkedExam = (pdfData.exams || []).find(ex => ex && (ex.id === item.examId || ex.id === item.paperId));
+        if (linkedExam) {
+          if (linkedExam.answers_released) answersReleased = true;
+          if (!reviewMode && linkedExam.review_mode) reviewMode = String(linkedExam.review_mode).toLowerCase();
+          if (linkedExam.review_mode) reviewMode = String(linkedExam.review_mode).toLowerCase();
+          if (linkedExam.ends_at) endsAt = linkedExam.ends_at;
+        }
+      } else {
+        const linkedPaper = (state.data && Array.isArray(state.data.papers))
+          ? state.data.papers.find(p => p && p.id === item.paperId)
+          : null;
+        if (linkedPaper) {
+          if (linkedPaper.answersReleased || linkedPaper.answers_released) answersReleased = true;
+          if (linkedPaper.reviewMode || linkedPaper.review_mode) {
+            reviewMode = String(linkedPaper.reviewMode || linkedPaper.review_mode).toLowerCase();
+          }
+          if (linkedPaper.endsAt || linkedPaper.ends_at) endsAt = linkedPaper.endsAt || linkedPaper.ends_at;
+        }
+      }
+
+      if (answersReleased) return true;
+      if (!reviewMode) {
+        if (typeof item.resultsReleased === 'boolean') return item.resultsReleased;
+        reviewMode = 'immediately';
+      }
+      if (reviewMode === 'immediately') return true;
+      if (reviewMode === 'never') return false;
+      if (reviewMode === 'after_close') {
+        if (!endsAt) return false;
+        return tNow >= new Date(endsAt).getTime();
+      }
+      return typeof item.resultsReleased === 'boolean' ? item.resultsReleased : true;
+    }
+
+    function getStudentPendingLabel(item) {
+      let reviewMode = String((item && (item.reviewMode || item.review_mode)) || '').toLowerCase();
+      let endsAt = (item && (item.endsAt || item.ends_at)) || null;
+      if (item && item.kind === 'PDF') {
+        const linkedExam = (getPdfStudentBridgeData().exams || []).find(ex => ex && (ex.id === item.examId || ex.id === item.paperId));
+        if (linkedExam) {
+          if (linkedExam.review_mode) reviewMode = String(linkedExam.review_mode).toLowerCase();
+          if (linkedExam.ends_at) endsAt = linkedExam.ends_at;
+        }
+      } else if (item) {
+        const linkedPaper = (state.data && Array.isArray(state.data.papers))
+          ? state.data.papers.find(p => p && p.id === item.paperId)
+          : null;
+        if (linkedPaper) {
+          if (linkedPaper.reviewMode || linkedPaper.review_mode) reviewMode = String(linkedPaper.reviewMode || linkedPaper.review_mode).toLowerCase();
+          if (linkedPaper.endsAt || linkedPaper.ends_at) endsAt = linkedPaper.endsAt || linkedPaper.ends_at;
+        }
+      }
+      if (reviewMode === 'after_close') {
+        return endsAt
+          ? ('After ' + fmtExamWindowDate(endsAt))
+          : 'After exam closes';
+      }
+      return 'Awaiting release';
+    }
+
+    function openStudentPdfResultReview(attemptId) {
+      const pdfResults = (state && state.data && Array.isArray(state.data.pdfResults)) ? state.data.pdfResults : [];
+      const found = pdfResults.find(r => r && r.id === attemptId);
+      if (window.pdfxStudent && typeof window.pdfxStudent.openResultReview === 'function') {
+        const meta = found ? {
+          exam_title: found.paperTitle || found.examTitle,
+          subject: found.subject,
+          question_count: found.questionCount,
+          marks_per_question: found.marksPerQuestion,
+          total_marks: found.totalMarks,
+          score: found.score,
+          percentage: found.percentage,
+          correct_count: found.correctCount,
+          wrong_count: found.wrongCount,
+          skipped_count: found.skippedCount,
+          time_taken_sec: found.timeTakenSec
+        } : null;
+        window.pdfxStudent.openResultReview(attemptId, meta);
+      } else {
+        showToast('PDF review viewer is still loading. Please try again in a moment.', 'info');
+      }
+    }
+
+    function getUnifiedStudentResults(user) {
+      if (!user || !state.data) return [];
+      const mcqList = (Array.isArray(state.data.results) ? state.data.results : [])
+        .filter(r => r && r.studentId === user.id)
+        .map((r, idx) => Object.assign({}, r, {
+          kind: 'MCQ',
+          _order: idx,
+          submittedMs: Date.parse(r.submittedAtIso || r.submittedAt || '') || 0
+        }));
+      const pdfList = (Array.isArray(state.data.pdfResults) ? state.data.pdfResults : [])
+        .filter(Boolean)
+        .map((r, idx) => Object.assign({}, r, {
+          kind: 'PDF',
+          _order: idx,
+          submittedMs: Date.parse(r.submittedAtIso || r.submittedAt || '') || 0
+        }));
+
+      let needsScoreFetch = false;
+      const merged = mcqList.concat(pdfList).map(item => {
+        const released = isStudentResultReleased(item);
+        const missingReleasedScore = released && (item.score == null || item.percentage == null);
+        if (missingReleasedScore) needsScoreFetch = true;
+        return Object.assign({}, item, {
+          released,
+          missingReleasedScore
+        });
+      });
+
+      merged.sort((a, b) => {
+        if (b.submittedMs !== a.submittedMs) return b.submittedMs - a.submittedMs;
+        return b._order - a._order;
+      });
+
+      if (needsScoreFetch && typeof window.__classproRefreshStudentReleasedData === 'function') {
+        setTimeout(() => window.__classproRefreshStudentReleasedData(), 60);
+      }
+      return merged;
+    }
+
     // 9.1 Student Dashboard (StudentDashboard.tsx equivalent)
     function renderStudentDashboard() {
       const user = state.currentUser;
-      const publishedPapers = getStudentAuthorizedPapers(user);
-      const publishedPdfExams = getStudentAuthorizedPdfExams(user);
-      const totalAvailableCount = publishedPapers.length + publishedPdfExams.length;
-      const myResults = state.data.results.filter(r => r.studentId === user.id);
-      const avgScore = myResults.length
-        ? Math.round(myResults.reduce((s, r) => s + r.percentage, 0) / myResults.length)
-        : 0;
+      const availablePapers = getStudentAvailableMcqPapers(user);
+      const availablePdfExams = getStudentAvailablePdfExams(user);
+      const totalAvailableCount = availablePapers.length + availablePdfExams.length;
+      const myResults = getUnifiedStudentResults(user);
+      const releasedResults = myResults.filter(r => r.released && r.percentage != null);
+      const pendingCount = myResults.filter(r => !r.released).length;
+      const avgScore = releasedResults.length
+        ? Math.round(releasedResults.reduce((s, r) => s + Number(r.percentage || 0), 0) / releasedResults.length)
+        : null;
 
       return `
         <div class="space-y-6">
@@ -6352,7 +6585,7 @@
               </span>
               <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#FBF7EC]">Welcome back, ${escHtml(user.name)}!</h1>
               <p class="text-[#FBF7EC]/85 text-sm mt-1 max-w-xl">
-                You have <strong>${totalAvailableCount} published exam(s)</strong> assigned to your <strong>${escHtml(normalizeBatchCode(user.batch))}</strong> batch. Track your progress and download official report cards anytime.
+                You have <strong>${totalAvailableCount} available exam(s)</strong> assigned to your <strong>${escHtml(normalizeBatchCode(user.batch))}</strong> batch. Track your progress and download official report cards anytime.
               </p>
             </div>
             <button onclick="navigate('available-exams')" class="px-5 py-3 rounded-xl bg-[#FBF7EC] text-[#1F3D2B] hover:bg-[#F1E2BE] font-extrabold text-sm shadow-md shrink-0 inline-flex items-center gap-2 transition self-start sm:self-center">
@@ -6370,12 +6603,16 @@
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
               <div class="text-xs font-bold uppercase text-slate-400">Completed Attempts</div>
               <div class="text-3xl font-extrabold text-slate-900 mt-2">${myResults.length}</div>
-              <div class="text-xs text-emerald-600 font-semibold mt-1">${myResults.filter(r => r.passed).length} passed</div>
+              <div class="text-xs text-slate-500 font-semibold mt-1">
+                ${releasedResults.length} released${pendingCount ? ` • <span class="text-amber-700">${pendingCount} pending</span>` : ''}
+              </div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
               <div class="text-xs font-bold uppercase text-slate-400">My Average Score</div>
-              <div class="text-3xl font-extrabold text-slate-900 mt-2">${avgScore}%</div>
-              <div class="text-xs text-slate-500 mt-1">Cumulative mean</div>
+              <div class="text-3xl font-extrabold ${avgScore !== null ? 'text-slate-900' : 'text-amber-700'} mt-2">
+                ${avgScore !== null ? `${avgScore}%` : (pendingCount ? 'Pending' : '0%')}
+              </div>
+              <div class="text-xs text-slate-500 mt-1">${releasedResults.length ? 'Cumulative mean (released)' : (pendingCount ? 'Results awaiting release' : 'Cumulative mean')}</div>
             </div>
           </div>
 
@@ -6389,23 +6626,43 @@
               <div class="p-8 text-center text-sm text-slate-500">You haven't completed any exams yet. Go to <strong>Available Exams</strong> to begin!</div>
             ` : `
               <div class="divide-y divide-slate-100">
-                ${myResults.slice().reverse().slice(0, 4).map(r => `
+                ${myResults.slice(0, 4).map(r => {
+                  const typeTag = r.kind === 'PDF'
+                    ? `<span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[10px] font-extrabold uppercase tracking-wide shrink-0">PDF</span>`
+                    : `<span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[10px] font-extrabold uppercase tracking-wide shrink-0">MCQ</span>`;
+                  return `
                   <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition">
-                    <div>
-                      <div class="font-bold text-slate-900 text-sm">${escHtml(r.paperTitle)}</div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        ${typeTag}
+                        <span class="font-bold text-slate-900 text-sm">${escHtml(r.paperTitle)}</span>
+                      </div>
                       <div class="text-xs text-slate-400 mt-0.5">${escHtml(r.subject)} • Submitted ${escHtml(r.submittedAt)}</div>
                     </div>
-                    <div class="flex items-center gap-3">
-                      <span class="font-extrabold text-slate-900 text-sm">${r.score}/${r.totalMarks} (${r.percentage}%)</span>
-                      <span class="px-2.5 py-1 rounded-full text-xs font-bold ${r.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
-                        ${r.passed ? 'PASS' : 'FAIL'}
-                      </span>
-                      <button onclick="viewResultDetail('${escHtml(r.id)}')" class="px-3 py-1.5 rounded-xl bg-[#F3EEDC] hover:bg-[#F1E2BE] text-[#2F5A40] text-xs font-bold">
-                        Review
-                      </button>
+                    <div class="flex items-center gap-3 shrink-0">
+                      ${!r.released ? `
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>
+                        <span class="text-xs font-semibold text-slate-400">${escHtml(getStudentPendingLabel(r))}</span>
+                      ` : (r.score == null || r.percentage == null) ? `
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">Released</span>
+                        <span class="text-xs text-slate-400">Loading score…</span>
+                      ` : `
+                        <span class="font-extrabold text-slate-900 text-sm">${r.score}/${r.totalMarks} (${r.percentage}%)</span>
+                        ${r.kind === 'MCQ' ? `
+                          <span class="px-2.5 py-1 rounded-full text-xs font-bold ${r.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+                            ${r.passed ? 'PASS' : 'FAIL'}
+                          </span>
+                        ` : `
+                          <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">Released</span>
+                        `}
+                        <button onclick="${r.kind === 'PDF' ? `openStudentPdfResultReview('${escHtml(r.id)}')` : `viewResultDetail('${escHtml(r.id)}')`}" class="px-3 py-1.5 rounded-xl bg-[#F3EEDC] hover:bg-[#F1E2BE] text-[#2F5A40] text-xs font-bold">
+                          Review
+                        </button>
+                      `}
                     </div>
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
             `}
           </div>
@@ -6430,15 +6687,13 @@
     function renderAvailableExamsPage() {
       const user = state.currentUser;
       const studentBatch = normalizeBatchCode(user.batch);
-      const publishedPapers = getStudentAuthorizedPapers(user);
+      const publishedPapers = getStudentAvailableMcqPapers(user);
       const pdfData = getPdfStudentBridgeData();
       if (!pdfData.loaded && !pdfData.loading && !pdfData.error && window.pdfxStudent && typeof window.pdfxStudent.ensureLoaded === 'function') {
         window.pdfxStudent.ensureLoaded(true);
       }
-      const publishedPdfExams = getStudentAuthorizedPdfExams(user);
-      const myResults = state.data.results.filter(r => r.studentId === user.id);
+      const publishedPdfExams = getStudentAvailablePdfExams(user);
       const nowClockMs = typeof window.__classproServerNow === 'function' ? window.__classproServerNow() : Date.now();
-      const hasServerClock = typeof window.__classproHasServerClock === 'function' ? window.__classproHasServerClock() : false;
 
       const combined = [];
       publishedPapers.forEach((p, idx) => {
@@ -6472,18 +6727,25 @@
       const renderStudentMcqCard = (paper) => {
         const qCount = getPaperQCount(paper);
         const totalMarks = getPaperTotalMarks(paper);
-        const previousAttempt = myResults.find(r => r.paperId === paper.id);
-        const cp = loadMcqCheckpoint(paper.id);
-        const cpStartedMs = (cp && cp.startedAt)
-          ? ((!cp.clockSynced && hasServerClock) ? (cp.startedAt + (nowClockMs - Date.now())) : cp.startedAt)
-          : 0;
-        const hasResume = !!(cp && cpStartedMs && ((nowClockMs - cpStartedMs) < (Number(paper.duration || 60) * 60000) || Object.keys(cp.answers || {}).length > 0));
+        const att = getMcqAttemptInfo(paper, user, nowClockMs);
+        const hasResume = att.hasResume;
+        const cp = att.cp;
         const targetBatches = getPaperTargetBatches(paper);
         const win = getMcqPaperWindowStatus(paper, nowClockMs);
         const disabled = win.upcoming || win.closed;
         const schedParts = [];
         if (paper.startsAt || paper.starts_at) schedParts.push('Opens: ' + escHtml(fmtExamWindowDate(paper.startsAt || paper.starts_at)));
         if (paper.endsAt || paper.ends_at) schedParts.push('Deadline: ' + escHtml(fmtExamWindowDate(paper.endsAt || paper.ends_at)));
+        const attText = att.maxAttempts === null
+          ? (att.used > 0 ? `${att.used} ${att.used === 1 ? 'attempt used' : 'attempts used'} · Unlimited` : 'Unlimited attempts')
+          : `${att.used} of ${att.maxAttempts} ${att.maxAttempts === 1 ? 'attempt used' : 'attempts used'}`;
+        const btnLabel = win.upcoming
+          ? 'Not started'
+          : win.closed
+            ? 'Closed'
+            : hasResume
+              ? 'Resume Examination'
+              : (att.used > 0 ? `Retake Exam (${att.remaining === null ? 'Unlimited' : `${att.remaining} left`})` : t('startExam'));
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
@@ -6499,11 +6761,11 @@
                   <span class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">Closed</span>
                 ` : hasResume ? `
                   <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#E4EBDD] text-[#1F3D2B] text-xs font-bold">
-                    In Progress (${Object.keys(cp.answers || {}).length}/${qCount})
+                    In Progress${cp && cp.answers ? ` (${Object.keys(cp.answers).length}/${qCount})` : ''}
                   </span>
-                ` : previousAttempt ? `
-                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
-                    Attempted (${previousAttempt.percentage}%)
+                ` : att.used > 0 ? `
+                  <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#F1E2BE] text-[#1F3D2B] text-xs font-bold">
+                    ${att.remaining === null ? 'Retake Available' : `${att.remaining} left`}
                   </span>
                 ` : `
                   <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#F1E2BE] text-[#1F3D2B] text-xs font-bold">New</span>
@@ -6518,11 +6780,11 @@
                   ${schedParts.map(p => `<span>${p}</span>`).join('')}
                 </div>
               ` : ''}
-              ${paper.instructions ? `<p class="text-xs text-slate-500 leading-relaxed mb-5">${escHtml(paper.instructions)}</p>` : '<div class="mb-2"></div>'}
+              ${paper.instructions ? `<p class="text-xs text-slate-500 leading-relaxed mb-4">${escHtml(paper.instructions)}</p>` : '<div class="mb-2"></div>'}
             </div>
 
             <div>
-              <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-4">
+              <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-3">
                 <div>
                   <div class="text-xs font-extrabold text-slate-900">${paper.duration} ${t('minutes')}</div>
                   <div class="text-[10px] text-slate-500">${t('duration')}</div>
@@ -6536,9 +6798,13 @@
                   <div class="text-[10px] text-slate-500">Pass: ${paper.passMark}%</div>
                 </div>
               </div>
+              <div class="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 mb-4">
+                <span>Attempts</span>
+                <span class="font-bold text-[#1F3D2B]">${escHtml(attText)}</span>
+              </div>
 
               <button type="button" ${disabled ? 'disabled' : ''} onclick="confirmStartExam('${escHtml(paper.id)}')" class="w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-md shadow-[#1F3D2B]/20'}">
-                <i data-lucide="play" class="w-4 h-4"></i> ${win.upcoming ? 'Not started' : win.closed ? 'Closed' : (hasResume ? 'Resume Examination' : (previousAttempt ? 'Retake Examination' : t('startExam')))}
+                <i data-lucide="play" class="w-4 h-4"></i> ${btnLabel}
               </button>
             </div>
           </div>
@@ -6550,12 +6816,27 @@
         const closed = e.ends_at && nowClockMs > new Date(e.ends_at).getTime();
         const status = upcoming ? 'Not started' : closed ? 'Closed' : 'Available';
         const disabled = upcoming || closed;
+        const attMeta = (window.pdfxStudent && typeof window.pdfxStudent.getAttemptMeta === 'function')
+          ? window.pdfxStudent.getAttemptMeta(e)
+          : (() => {
+              const ma = e.max_attempts === undefined ? 1 : (e.max_attempts === null ? null : Number(e.max_attempts));
+              const used = Number(e.attempts_used || 0);
+              const inProg = !!e.has_in_progress;
+              return { maxAttempts: ma, used, inProgress: inProg, remaining: ma === null ? null : Math.max(0, ma - used) };
+            })();
         const targets = Array.isArray(e.target_batches) && e.target_batches.length ? e.target_batches : [];
         const subGrade = [e.subject, e.grade].filter(Boolean).join(' · ');
         const totalMarks = Math.round(Number(e.question_count || 0) * Number(e.marks_per_question || 1) * 100) / 100;
         const schedParts = [];
         if (e.starts_at) schedParts.push('Opens: ' + escHtml(fmtExamWindowDate(e.starts_at)));
         if (e.ends_at) schedParts.push('Deadline: ' + escHtml(fmtExamWindowDate(e.ends_at)));
+        const attText = attMeta.maxAttempts === null
+          ? (attMeta.used > 0 ? `${attMeta.used} ${attMeta.used === 1 ? 'attempt used' : 'attempts used'} · Unlimited` : 'Unlimited attempts')
+          : `${attMeta.used} of ${attMeta.maxAttempts} ${attMeta.maxAttempts === 1 ? 'attempt used' : 'attempts used'}`;
+        const btnLabel = disabled
+          ? status
+          : (attMeta.inProgress ? 'Continue Exam'
+            : (attMeta.used > 0 ? `Retake Exam (${attMeta.remaining === null ? 'Unlimited' : `${attMeta.remaining} left`})` : 'Start Exam'));
 
         return `
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 flex flex-col justify-between">
@@ -6565,8 +6846,8 @@
                   <span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wide shrink-0">PDF</span>
                   ${subGrade ? `<span class="px-3 py-1 rounded-lg bg-[#F3EEDC] text-[#2F5A40] text-xs font-bold truncate max-w-[180px]">${escHtml(subGrade)}</span>` : ''}
                 </div>
-                <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${upcoming ? 'bg-amber-50 text-amber-700' : closed ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-700'}">
-                  ${status}
+                <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${upcoming ? 'bg-amber-50 text-amber-700' : closed ? 'bg-slate-100 text-slate-600' : (attMeta.inProgress ? 'bg-[#F1E2BE] text-[#1F3D2B]' : 'bg-emerald-50 text-emerald-700')}">
+                  ${attMeta.inProgress && !disabled ? 'In Progress' : status}
                 </span>
               </div>
               <h3 class="text-lg font-extrabold text-slate-900 leading-snug mb-2">${escHtml(e.title)}</h3>
@@ -6588,7 +6869,7 @@
             </div>
 
             <div>
-              <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-4">
+              <div class="grid grid-cols-3 gap-2 py-3 px-4 rounded-xl bg-slate-50 border border-slate-100 text-center mb-3">
                 <div>
                   <div class="text-xs font-extrabold text-slate-900">${e.duration_min} ${t('minutes')}</div>
                   <div class="text-[10px] text-slate-500">${t('duration')}</div>
@@ -6602,9 +6883,13 @@
                   <div class="text-[10px] text-slate-500">Total Marks</div>
                 </div>
               </div>
+              <div class="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 mb-4">
+                <span>Attempts</span>
+                <span class="font-bold text-[#1F3D2B]">${escHtml(attText)}</span>
+              </div>
 
               <button type="button" ${disabled ? 'disabled' : ''} onclick="pdfxStudent.start('${escHtml(e.id)}')" class="w-full py-3 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] shadow-md shadow-[#1F3D2B]/20'}">
-                <i data-lucide="play" class="w-4 h-4"></i> ${disabled ? status : 'Start / Continue Exam'}
+                <i data-lucide="play" class="w-4 h-4"></i> ${btnLabel}
               </button>
             </div>
           </div>
@@ -6616,7 +6901,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 class="text-2xl font-extrabold text-slate-900">${t('availableExams')}</h1>
-              <p class="text-sm text-slate-500 mt-0.5">Showing published MCQ and PDF exams authorized for your Exam Year (<strong>${escHtml(studentBatch)}</strong>).</p>
+              <p class="text-sm text-slate-500 mt-0.5">Showing available MCQ and PDF exams authorized for your Exam Year (<strong>${escHtml(studentBatch)}</strong>).</p>
             </div>
             <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F3EEDC] border border-[#C9953A]/35 text-[#2F5A40] text-xs font-extrabold self-start">
               <i data-lucide="shield-check" class="w-4 h-4"></i> Exam Year: ${escHtml(studentBatch)}
@@ -6643,10 +6928,10 @@
             ` : `
               <div class="bg-white rounded-3xl border border-slate-200/80 p-12 text-center">
                 <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
-                  <i data-lucide="lock" class="w-6 h-6"></i>
+                  <i data-lucide="check-circle-2" class="w-6 h-6"></i>
                 </div>
-                <h3 class="text-base font-extrabold text-slate-900">No Published ${activeType === 'All' ? '' : activeType + ' '}Exams for ${escHtml(studentBatch)}</h3>
-                <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">There are currently no active ${activeType === 'All' ? '' : activeType + ' '}exams published for your assigned batch. Check back later or contact your lecturer.</p>
+                <h3 class="text-base font-extrabold text-slate-900">No Available ${activeType === 'All' ? '' : activeType + ' '}Exams for ${escHtml(studentBatch)}</h3>
+                <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">You have completed all currently available ${activeType === 'All' ? '' : activeType + ' '}exams for your batch, or none are open right now. Check <strong>My Results</strong> for your submitted attempts.</p>
               </div>
             `
           ) : `
@@ -6665,12 +6950,18 @@
         showToast("Access Denied: This exam is not published for your assigned batch.", "error");
         return;
       }
+      const att = getMcqAttemptInfo(paper, state.currentUser);
+      if (att.exhausted) {
+        showToast("You have already used all allowed attempts for this exam.", "error");
+        render();
+        return;
+      }
       const win = getMcqPaperWindowStatus(paper);
       if (win.upcoming) {
         showToast("This exam has not started yet.", "info");
         return;
       }
-      if (win.closed) {
+      if (win.closed && !att.hasRetry) {
         showToast("This exam period has closed.", "error");
         return;
       }
@@ -6734,6 +7025,11 @@
     async function startExamSession(paper) {
       if (!canStudentAccessPaper(state.currentUser, paper)) {
         showToast("Unauthorized access: Batch mismatch.", "error");
+        return;
+      }
+      const att = getMcqAttemptInfo(paper, state.currentUser);
+      if (att.exhausted) {
+        showToast("You have already used all allowed attempts for this exam.", "error");
         return;
       }
       const preWin = getMcqPaperWindowStatus(paper);
@@ -7168,19 +7464,19 @@
       render();
     }
 
-    // 9.4 Student My Results Page (StudentResultsPage.tsx equivalent)
+    // 9.4 Student My Results Page (Unified MCQ & PDF Results with Pending vs Released Status)
     function renderStudentResultsPage() {
       if (state.viewingResultId) {
         return renderResultDetailView(state.viewingResultId);
       }
 
-      const myResults = state.data.results.filter(r => r.studentId === state.currentUser.id);
+      const myResults = getUnifiedStudentResults(state.currentUser);
 
       return `
         <div class="space-y-6">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900">${t('myResults')}</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Review your completed exam scripts, explanations, and print official transcripts.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Review your completed MCQ &amp; PDF exam attempts, pending releases, scores, and answer reviews.</p>
           </div>
 
           ${myResults.length === 0 ? `
@@ -7190,30 +7486,57 @@
             </div>
           ` : `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-              ${myResults.slice().reverse().map(r => `
+              ${myResults.map(r => {
+                const isPdf = r.kind === 'PDF';
+                const typeTag = isPdf
+                  ? `<span class="px-2 py-0.5 rounded-md bg-[#F1E2BE] border border-[#C9953A]/35 text-[#1F3D2B] text-[10px] font-extrabold uppercase tracking-wide shrink-0">PDF</span>`
+                  : `<span class="px-2 py-0.5 rounded-md bg-[#E4EBDD] border border-[#2F5A40]/20 text-[#1F3D2B] text-[10px] font-extrabold uppercase tracking-wide shrink-0">MCQ</span>`;
+                const statusBadge = !r.released
+                  ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>`
+                  : isPdf
+                    ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">Released</span>`
+                    : `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${r.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${r.passed ? t('passed') : t('failed')}</span>`;
+                return `
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between">
                   <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
-                      <span class="text-xs font-bold text-[#2F5A40]">${escHtml(r.subject)}</span>
-                      <span class="px-2.5 py-1 rounded-full text-xs font-bold ${r.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
-                        ${r.passed ? t('passed') : t('failed')}
-                      </span>
+                      <div class="flex items-center gap-2 min-w-0">
+                        ${typeTag}
+                        <span class="text-xs font-bold text-[#2F5A40] truncate">${escHtml(r.subject)}</span>
+                      </div>
+                      ${statusBadge}
                     </div>
                     <h3 class="font-extrabold text-slate-900 text-base mb-1">${escHtml(r.paperTitle)}</h3>
                     <p class="text-xs text-slate-400 mb-4">Submitted on ${escHtml(r.submittedAt)}</p>
                   </div>
 
-                  <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span class="text-2xl font-extrabold text-slate-900">${r.percentage}%</span>
-                      <span class="text-xs text-slate-500 ml-1">(${r.score}/${r.totalMarks} marks)</span>
-                    </div>
-                    <button onclick="viewResultDetail('${escHtml(r.id)}')" class="px-4 py-2 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold inline-flex items-center gap-1.5 transition">
-                      <i data-lucide="file-check" class="w-3.5 h-3.5"></i> Script & PDF
-                    </button>
+                  <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
+                    ${!r.released ? `
+                      <div>
+                        <div class="text-sm font-extrabold text-amber-700">Results Pending</div>
+                        <div class="text-[11px] text-slate-500">${escHtml(getStudentPendingLabel(r))}</div>
+                      </div>
+                      <span class="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold shrink-0">Review Locked</span>
+                    ` : (r.score == null || r.percentage == null) ? `
+                      <div>
+                        <div class="text-sm font-bold text-emerald-700">Results Released</div>
+                        <div class="text-[11px] text-slate-500">Syncing score…</div>
+                      </div>
+                      <button type="button" onclick="window.__classproRefreshStudentReleasedData && window.__classproRefreshStudentReleasedData(true)" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50">Refresh</button>
+                    ` : `
+                      <div>
+                        <span class="text-2xl font-extrabold text-slate-900">${r.percentage}%</span>
+                        <span class="text-xs text-slate-500 ml-1">(${r.score}/${r.totalMarks} marks)</span>
+                        ${isPdf && r.correctCount != null ? `<div class="text-[11px] text-slate-500 mt-0.5">&#10003; ${r.correctCount} &nbsp;&#10007; ${r.wrongCount || 0} &nbsp;&ndash; ${r.skippedCount || 0}</div>` : ''}
+                      </div>
+                      <button onclick="${isPdf ? `openStudentPdfResultReview('${escHtml(r.id)}')` : `viewResultDetail('${escHtml(r.id)}')`}" class="px-4 py-2 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0">
+                        <i data-lucide="file-check" class="w-3.5 h-3.5"></i> Review
+                      </button>
+                    `}
                   </div>
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           `}
         </div>
@@ -7222,51 +7545,70 @@
 
     // 9.5 Student Performance Page (StudentPerformancePage.tsx equivalent)
     function renderStudentPerformancePage() {
-      const myResults = state.data.results.filter(r => r.studentId === state.currentUser.id);
-      const bestScore = myResults.length ? Math.max(...myResults.map(r => r.percentage)) : 0;
-      const avgScore = myResults.length ? Math.round(myResults.reduce((s, r) => s + r.percentage, 0) / myResults.length) : 0;
+      const myResults = getUnifiedStudentResults(state.currentUser);
+      const releasedResults = myResults.filter(r => r.released && r.percentage != null);
+      const releasedMcqResults = releasedResults.filter(r => r.kind === 'MCQ');
+      const bestScore = releasedResults.length ? Math.max(...releasedResults.map(r => Number(r.percentage || 0))) : null;
+      const avgScore = releasedResults.length ? Math.round(releasedResults.reduce((s, r) => s + Number(r.percentage || 0), 0) / releasedResults.length) : null;
+      const passRate = releasedMcqResults.length
+        ? Math.round((releasedMcqResults.filter(r => r.passed).length / releasedMcqResults.length) * 100) + '%'
+        : (releasedResults.length ? `${releasedResults.length} Released` : 'Pending');
+      const chronoResults = myResults.slice().reverse();
 
       return `
         <div class="space-y-6">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900">${t('performance')}</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Visual progression across your completed assessments.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Visual progression across your released assessments.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
               <div class="text-xs font-bold uppercase text-slate-400">Highest Score</div>
-              <div class="text-3xl font-extrabold text-emerald-600 mt-2">${bestScore}%</div>
+              <div class="text-3xl font-extrabold text-emerald-600 mt-2">${bestScore !== null ? `${bestScore}%` : '—'}</div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
               <div class="text-xs font-bold uppercase text-slate-400">Mean Score</div>
-              <div class="text-3xl font-extrabold text-[#2F5A40] mt-2">${avgScore}%</div>
+              <div class="text-3xl font-extrabold text-[#2F5A40] mt-2">${avgScore !== null ? `${avgScore}%` : '—'}</div>
             </div>
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
-              <div class="text-xs font-bold uppercase text-slate-400">Pass Consistency</div>
-              <div class="text-3xl font-extrabold text-slate-900 mt-2">
-                ${myResults.length ? Math.round((myResults.filter(r => r.passed).length / myResults.length) * 100) : 0}%
-              </div>
+              <div class="text-xs font-bold uppercase text-slate-400">${releasedMcqResults.length ? 'Pass Consistency' : 'Released Exams'}</div>
+              <div class="text-3xl font-extrabold text-slate-900 mt-2">${passRate}</div>
             </div>
           </div>
 
           <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
             <h3 class="font-bold text-slate-900 mb-4">Assessment Score History</h3>
-            ${myResults.length === 0 ? `
+            ${chronoResults.length === 0 ? `
               <p class="text-sm text-slate-500">Complete an exam to visualize your performance chart.</p>
             ` : `
               <div class="space-y-4">
-                ${myResults.map(r => `
+                ${chronoResults.map(r => {
+                  const pct = Math.max(0, Math.min(100, Number(r.percentage || 0)));
+                  const barCls = r.kind === 'PDF'
+                    ? 'bg-[#1F3D2B]'
+                    : (r.passed ? 'bg-[#1F3D2B]' : 'bg-rose-500');
+                  return `
                   <div>
-                    <div class="flex justify-between text-xs font-bold mb-1">
-                      <span class="text-slate-800 truncate max-w-md">${escHtml(r.paperTitle)}</span>
-                      <span class="${r.passed ? 'text-emerald-600' : 'text-rose-600'}">${r.percentage}% (${r.score}/${r.totalMarks})</span>
+                    <div class="flex justify-between text-xs font-bold mb-1 gap-2">
+                      <span class="text-slate-800 truncate max-w-md">[${r.kind}] ${escHtml(r.paperTitle)}</span>
+                      ${!r.released ? `
+                        <span class="text-amber-700 shrink-0">Pending Release</span>
+                      ` : (r.score == null || r.percentage == null) ? `
+                        <span class="text-slate-400 shrink-0">Syncing…</span>
+                      ` : `
+                        <span class="${r.kind === 'PDF' ? 'text-[#2F5A40]' : (r.passed ? 'text-emerald-600' : 'text-rose-600')} shrink-0">${pct}% (${r.score}/${r.totalMarks})</span>
+                      `}
                     </div>
                     <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                      <div class="h-full ${r.passed ? 'bg-[#1F3D2B]' : 'bg-rose-500'} rounded-full" style="width: ${r.percentage}%"></div>
+                      ${r.released && r.percentage != null
+                        ? `<div class="h-full ${barCls} rounded-full" style="width: ${pct}%"></div>`
+                        : `<div class="h-full bg-amber-200/70 rounded-full" style="width: 100%"></div>`
+                      }
                     </div>
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
             `}
           </div>
@@ -7521,6 +7863,7 @@
       users: [],
       papers: [],
       results: [],
+      pdfResults: [],
       mcqPublishedHistory: [],
       mcqHistoryMissing: false,
       mcqHistoryError: ''
@@ -7641,6 +7984,7 @@
   function isAdminUser() {
     return !!(state.currentUser && state.currentUser.role === 'admin');
   }
+  window.isAdminUser = isAdminUser;
   // Backwards-compatible alias for older deployed templates that may still
   // reference the truncated helper name.
   window.isAdminUs = isAdminUser;
@@ -7680,11 +8024,61 @@
   function mapResult(r) {
     return {
       id: r.id, studentId: r.student_id, studentName: r.student_name, paperId: r.paper_id,
-      paperTitle: r.paper_title, subject: r.subject, score: r.score, totalMarks: r.total_marks,
-      percentage: r.percentage, passed: r.passed, timeTakenSec: r.time_taken_sec || 0,
-      submittedAt: fmtDate(r.submitted_at),
+      paperTitle: r.paper_title, subject: r.subject,
+      score: r.score == null ? null : r.score,
+      totalMarks: r.total_marks,
+      percentage: r.percentage == null ? null : r.percentage,
+      passed: typeof r.passed === 'boolean' ? r.passed : null,
+      timeTakenSec: r.time_taken_sec || 0,
+      submittedAtIso: r.submitted_at || '',
+      submittedAt: r.submitted_at ? fmtDate(r.submitted_at) : '',
+      reviewMode: r.review_mode || null,
+      answersReleased: typeof r.answers_released === 'boolean' ? r.answers_released : undefined,
+      endsAt: r.ends_at || null,
+      resultsReleased: typeof r.results_released === 'boolean' ? r.results_released : undefined,
+      isPending: typeof r.is_pending === 'boolean' ? r.is_pending : undefined,
       answers: (r.answers && typeof r.answers === 'object') ? r.answers : {},
       _answersLoaded: r.answers !== undefined && r.answers !== null
+    };
+  }
+  function mapPdfResult(r) {
+    if (!r || !r.id) return null;
+    var resultsReleased = typeof r.results_released === 'boolean' ? r.results_released : undefined;
+    var isPending = typeof r.is_pending === 'boolean' ? r.is_pending : (resultsReleased === false ? true : undefined);
+    var rel = typeof resultsReleased === 'boolean' ? resultsReleased : true;
+    var title = r.exam_title || r.paper_title || r.title || 'PDF Examination';
+    var qCount = r.question_count != null ? Number(r.question_count) : null;
+    var mpq = r.marks_per_question != null ? Number(r.marks_per_question) : null;
+    var totalMarks = r.total_marks != null
+      ? Number(r.total_marks)
+      : (qCount != null && mpq != null ? Math.round(qCount * mpq * 100) / 100 : null);
+    return {
+      id: r.id,
+      kind: 'PDF',
+      examId: r.exam_id || r.paper_id || '',
+      paperId: r.exam_id || r.paper_id || '',
+      paperTitle: title,
+      examTitle: title,
+      subject: r.subject || '',
+      grade: r.grade || '',
+      durationMin: r.duration_min != null ? Number(r.duration_min) : null,
+      questionCount: qCount,
+      marksPerQuestion: mpq,
+      totalMarks: totalMarks,
+      score: rel && r.score != null ? Number(r.score) : null,
+      correctCount: rel && r.correct_count != null ? Number(r.correct_count) : null,
+      wrongCount: rel && r.wrong_count != null ? Number(r.wrong_count) : null,
+      skippedCount: rel && r.skipped_count != null ? Number(r.skipped_count) : null,
+      percentage: rel && r.percentage != null ? Number(r.percentage) : null,
+      timeTakenSec: Number(r.time_taken_sec || 0),
+      autoSubmitted: !!r.auto_submitted,
+      submittedAtIso: r.submitted_at || '',
+      submittedAt: r.submitted_at ? fmtDate(r.submitted_at) : '',
+      reviewMode: r.review_mode || null,
+      answersReleased: typeof r.answers_released === 'boolean' ? r.answers_released : undefined,
+      endsAt: r.ends_at || null,
+      resultsReleased: resultsReleased,
+      isPending: isPending
     };
   }
   function mapPapers(papers, questions, answers) {
@@ -7700,7 +8094,9 @@
     return papers.map(function (p) {
       return {
         id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
-        duration: p.duration, passMark: p.pass_mark, status: p.status,
+        duration: p.duration, passMark: p.pass_mark,
+        maxAttempts: p.max_attempts === undefined ? 1 : (p.max_attempts === null ? null : Math.max(1, Number(p.max_attempts))),
+        status: p.status,
         targetBatches: p.target_batches || [],
         startsAt: p.starts_at || null,
         endsAt: p.ends_at || null,
@@ -7712,6 +8108,141 @@
       };
     });
   }
+
+  function isRowReleasedByMeta(reviewMode, answersReleased, endsAt) {
+    if (answersReleased) return true;
+    var rm = String(reviewMode || 'immediately').toLowerCase();
+    if (rm === 'never') return false;
+    if (rm === 'after_close') {
+      if (!endsAt) return false;
+      return getServerNow() >= new Date(endsAt).getTime();
+    }
+    return true;
+  }
+
+  async function fetchStudentPdfResults() {
+    var rpcRes = await resilientCall(function () { return sb.rpc('pdfx_list_student_results'); }, 2);
+    if (rpcRes && !rpcRes.error && Array.isArray(rpcRes.data)) {
+      return rpcRes.data.map(mapPdfResult).filter(Boolean);
+    }
+    var errMsg = String((rpcRes && rpcRes.error && rpcRes.error.message) || '');
+    if (rpcRes && rpcRes.error && !/could not find the function|schema cache|does not exist|\b404\b/i.test(errMsg)) {
+      throw rpcRes.error;
+    }
+    var attRes = await sb
+      .from('pdf_attempts')
+      .select('id,exam_id,score,correct_count,wrong_count,skipped_count,percentage,time_taken_sec,auto_submitted,submitted_at')
+      .not('submitted_at', 'is', null)
+      .order('submitted_at', { ascending: true });
+    if (attRes.error) return [];
+    var rows = attRes.data || [];
+    if (!rows.length) return [];
+
+    var examMap = new Map();
+    var bridgeExams = (window.pdfxStudent && typeof window.pdfxStudent.getData === 'function' && window.pdfxStudent.getData().exams) || [];
+    bridgeExams.forEach(function (ex) { if (ex && ex.id) examMap.set(ex.id, ex); });
+    var missingIds = Array.from(new Set(rows.map(function (r) { return r.exam_id; }).filter(function (id) { return id && !examMap.has(id); })));
+    if (missingIds.length) {
+      var exRes = await sb
+        .from('pdf_exams')
+        .select('id,title,subject,grade,duration_min,question_count,marks_per_question,review_mode,answers_released,ends_at')
+        .in('id', missingIds);
+      if (exRes.error && /review_mode|answers_released|ends_at|column.*does not exist|schema cache/i.test(exRes.error.message || '')) {
+        exRes = await sb
+          .from('pdf_exams')
+          .select('id,title,subject,grade,duration_min,question_count,marks_per_question')
+          .in('id', missingIds);
+      }
+      if (!exRes.error && Array.isArray(exRes.data)) {
+        exRes.data.forEach(function (ex) { if (ex && ex.id) examMap.set(ex.id, ex); });
+      }
+    }
+
+    return rows.map(function (pa) {
+      var ex = examMap.get(pa.exam_id) || {};
+      var rel = isRowReleasedByMeta(ex.review_mode, !!ex.answers_released, ex.ends_at);
+      var qCnt = ex.question_count != null ? Number(ex.question_count) : null;
+      var mpq = ex.marks_per_question != null ? Number(ex.marks_per_question) : null;
+      return mapPdfResult({
+        id: pa.id,
+        exam_id: pa.exam_id,
+        exam_title: ex.title || 'PDF Examination',
+        subject: ex.subject || '',
+        grade: ex.grade || '',
+        duration_min: ex.duration_min,
+        question_count: qCnt,
+        marks_per_question: mpq,
+        total_marks: (qCnt != null && mpq != null) ? Math.round(qCnt * mpq * 100) / 100 : null,
+        score: rel ? pa.score : null,
+        correct_count: rel ? pa.correct_count : null,
+        wrong_count: rel ? pa.wrong_count : null,
+        skipped_count: rel ? pa.skipped_count : null,
+        percentage: rel ? pa.percentage : null,
+        time_taken_sec: pa.time_taken_sec,
+        auto_submitted: pa.auto_submitted,
+        submitted_at: pa.submitted_at,
+        review_mode: ex.review_mode || 'immediately',
+        answers_released: !!ex.answers_released,
+        ends_at: ex.ends_at || null,
+        results_released: rel,
+        is_pending: !rel
+      });
+    }).filter(Boolean);
+  }
+
+  window.__classproUpsertStudentPdfResult = function (raw) {
+    var mapped = mapPdfResult(raw);
+    if (!mapped) return;
+    if (!state.data) state.data = emptyData();
+    if (!Array.isArray(state.data.pdfResults)) state.data.pdfResults = [];
+    var idx = state.data.pdfResults.findIndex(function (x) { return x && x.id === mapped.id; });
+    if (idx >= 0) state.data.pdfResults[idx] = mapped;
+    else state.data.pdfResults.push(mapped);
+  };
+
+  window.__classproRefreshStudentPdfResults = async function (silent) {
+    if (!state.currentUser || state.currentUser.role !== 'student') return [];
+    try {
+      var list = await fetchStudentPdfResults();
+      if (!state.data) state.data = emptyData();
+      state.data.pdfResults = list;
+      if (!silent || state.activeRoute === 'my-results' || state.activeRoute === 'dashboard' || state.activeRoute === 'performance' || state.activeRoute === 'available-exams') {
+        render();
+      }
+      return list;
+    } catch (e) {
+      return (state.data && state.data.pdfResults) || [];
+    }
+  };
+
+  var releaseRefreshInFlight = null;
+  var lastReleaseRefreshMs = 0;
+  window.__classproRefreshStudentReleasedData = function (force) {
+    if (!state.currentUser || state.currentUser.role !== 'student') return Promise.resolve();
+    var nowMs = Date.now();
+    if (!force && (nowMs - lastReleaseRefreshMs) < 8000) return Promise.resolve();
+    if (releaseRefreshInFlight) return releaseRefreshInFlight;
+    lastReleaseRefreshMs = nowMs;
+    releaseRefreshInFlight = (async function () {
+      try {
+        var user = (await sb.auth.getUser()).data.user;
+        var bootRes = await tryStudentBootstrap(user);
+        if (!(bootRes && bootRes.role === 'student')) {
+          await loadStudentData(state.currentUser);
+        }
+        if (window.pdfxStudent && typeof window.pdfxStudent.reload === 'function') {
+          try { await window.pdfxStudent.reload(); } catch (_) {}
+        }
+        if (state.activeRoute === 'my-results' || state.activeRoute === 'dashboard' || state.activeRoute === 'performance' || state.activeRoute === 'available-exams') {
+          render();
+        }
+      } catch (_) {}
+      finally {
+        releaseRefreshInFlight = null;
+      }
+    })();
+    return releaseRefreshInFlight;
+  };
 
   async function loadSettings() {
     var res = await sb.from('settings').select('data').eq('id', 1).maybeSingle();
@@ -7891,7 +8422,7 @@
   async function loadAdminData() {
     var r = await Promise.all([
       fetchAll('students', ['id'], 'id,name,birthday,email,phone,batch,exam_year_id,institute,district,nic,whatsapp,address,status'),
-      fetchAll('papers', ['created_at:desc', 'id'], 'id,title,subject,instructions,duration,pass_mark,status,target_batches,starts_at,ends_at,review_mode,answers_released,created_at'),
+      fetchAll('papers', ['created_at:desc', 'id'], 'id,title,subject,instructions,duration,pass_mark,max_attempts,status,target_batches,starts_at,ends_at,review_mode,answers_released,created_at'),
       fetchAll('questions', ['paper_id', 'position', 'id'], 'id,paper_id,position,text,options,marks'),
       fetchAll('question_answers', ['question_id'], 'question_id,correct_index,explanation'),
       fetchAll('results', ['submitted_at', 'id'], 'id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at'),
@@ -7958,7 +8489,11 @@
     var papers = (Array.isArray(b.papers) ? b.papers : []).map(function (p) {
       return {
         id: p.id, title: p.title, subject: p.subject || '', instructions: p.instructions || '',
-        duration: p.duration, passMark: p.pass_mark, status: p.status,
+        duration: p.duration, passMark: p.pass_mark,
+        maxAttempts: p.max_attempts === undefined ? 1 : (p.max_attempts === null ? null : Math.max(1, Number(p.max_attempts))),
+        attemptsUsed: Number(p.attempts_used || 0),
+        hasInProgress: !!p.has_in_progress,
+        status: p.status,
         targetBatches: p.target_batches || [],
         startsAt: p.starts_at || null,
         endsAt: p.ends_at || null,
@@ -7972,7 +8507,8 @@
       };
     });
     var results = (Array.isArray(b.results) ? b.results : []).map(mapResult);
-    state.data = { settings: settings, users: [me], papers: papers, results: results, examYears: yrs };
+    var pdfResults = (Array.isArray(b.pdf_results) ? b.pdf_results : []).map(mapPdfResult).filter(Boolean);
+    state.data = { settings: settings, users: [me], papers: papers, results: results, pdfResults: pdfResults, examYears: yrs };
     return me;
   }
 
@@ -8002,11 +8538,18 @@
 
   async function loadStudentData(me) {
     // Selective fallback: NEVER eager-fetch all questions upfront
-    var paperCols = 'id,title,subject,instructions,duration,pass_mark,status,target_batches,starts_at,ends_at,review_mode,answers_released,created_at';
+    var paperCols = ['id', 'title', 'subject', 'instructions', 'duration', 'pass_mark', 'max_attempts', 'status', 'target_batches', 'starts_at', 'ends_at', 'review_mode', 'answers_released', 'created_at'];
     var fetchPublishedPapers = async function () {
-      var res = await sb.from('papers').select(paperCols).eq('status', 'Published').order('created_at', { ascending: false }).order('id');
-      if (res.error && /starts_at|ends_at|review_mode|answers_released|column.*does not exist|schema cache/i.test(res.error.message || '')) {
-        res = await sb.from('papers').select('id,title,subject,instructions,duration,pass_mark,status,target_batches,created_at').eq('status', 'Published').order('created_at', { ascending: false }).order('id');
+      var cols = paperCols.slice();
+      var res = await sb.from('papers').select(cols.join(',')).eq('status', 'Published').order('created_at', { ascending: false }).order('id');
+      for (var tries = 0; tries < 5 && res.error && /max_attempts|starts_at|ends_at|review_mode|answers_released|column.*does not exist|schema cache/i.test(res.error.message || ''); tries++) {
+        var emsg = res.error.message || '';
+        ['max_attempts', 'starts_at', 'ends_at', 'review_mode', 'answers_released'].forEach(function (c) {
+          if (new RegExp(c, 'i').test(emsg)) {
+            cols = cols.filter(function (x) { return x !== c; });
+          }
+        });
+        res = await sb.from('papers').select(cols.join(',')).eq('status', 'Published').order('created_at', { ascending: false }).order('id');
       }
       return res;
     };
@@ -8014,13 +8557,37 @@
       fetchPublishedPapers(),
       sb.from('results').select('id,student_id,student_name,paper_id,paper_title,subject,score,total_marks,percentage,passed,time_taken_sec,submitted_at').eq('student_id', me.id).order('submitted_at', { ascending: true }),
       loadSettings(),
-      hasAuthoritativeServerClock ? Promise.resolve(true) : ensureServerClockSynced(false)
+      hasAuthoritativeServerClock ? Promise.resolve(true) : ensureServerClockSynced(false),
+      fetchStudentPdfResults().catch(function () { return []; })
     ]);
     if (r[0].error) throw r[0].error;
     if (r[1].error) throw r[1].error;
     var yrs2 = [];
     try { var yr = await sb.from('exam_years').select('id,year,label,is_active'); if (!yr.error) yrs2 = yr.data || []; } catch (e) { /* ignore */ }
     var mappedPapers = mapPapers(r[0].data || [], [], []);
+    var paperById = new Map(mappedPapers.map(function (p) { return [p.id, p]; }));
+    var rawResults = (r[1].data || []).map(mapResult);
+    var attemptsByPaper = {};
+    rawResults.forEach(function (resRow) {
+      if (resRow.paperId) attemptsByPaper[resRow.paperId] = (attemptsByPaper[resRow.paperId] || 0) + 1;
+      var p = paperById.get(resRow.paperId);
+      if (p) {
+        var rel = isRowReleasedByMeta(p.reviewMode, p.answersReleased, p.endsAt);
+        resRow.reviewMode = p.reviewMode || 'immediately';
+        resRow.answersReleased = !!p.answersReleased;
+        resRow.endsAt = p.endsAt || null;
+        resRow.resultsReleased = rel;
+        resRow.isPending = !rel;
+        if (!rel) {
+          resRow.score = null;
+          resRow.percentage = null;
+          resRow.passed = null;
+        }
+      }
+    });
+    mappedPapers.forEach(function (p) {
+      p.attemptsUsed = attemptsByPaper[p.id] || 0;
+    });
     // Fetch only light question counts (id,paper_id,marks) for published papers
     try {
       var pubIds = mappedPapers.map(function (p) { return p.id; });
@@ -8039,7 +8606,7 @@
         }
       }
     } catch (e) { /* ignore */ }
-    state.data = { settings: r[2], users: [me], papers: mappedPapers, results: (r[1].data || []).map(mapResult), examYears: yrs2 };
+    state.data = { settings: r[2], users: [me], papers: mappedPapers, results: rawResults, pdfResults: r[4] || [], examYears: yrs2 };
   }
 
   window.__classproStartMcqPaper = async function (paper) {
@@ -8048,7 +8615,7 @@
       var t0 = Date.now();
       var res = await resilientCall(function () { t0 = Date.now(); return sb.rpc('mcq_start_exam', { p_paper: paper.id }); }, 2);
       var t1 = Date.now();
-      if (res && res.error && /not started|already closed|not published|access denied|unauthorized/i.test(res.error.message || '')) {
+      if (res && res.error && /not started|already closed|not published|access denied|unauthorized|maximum attempts|attempt limit/i.test(res.error.message || '')) {
         throw res.error;
       }
       if (res && !res.error && res.data && Array.isArray(res.data.questions)) {
@@ -8057,6 +8624,8 @@
         if (res.data.ends_at !== undefined) paper.endsAt = res.data.ends_at;
         if (res.data.review_mode !== undefined) paper.reviewMode = res.data.review_mode;
         if (res.data.answers_released !== undefined) paper.answersReleased = !!res.data.answers_released;
+        if (res.data.max_attempts !== undefined) paper.maxAttempts = res.data.max_attempts === null ? null : Math.max(1, Number(res.data.max_attempts));
+        if (res.data.attempts_used !== undefined) paper.attemptsUsed = Number(res.data.attempts_used || 0);
         paper.questions = res.data.questions.map(function (q) {
           return { id: q.id, text: q.text, options: q.options, marks: q.marks, explanation: '' };
         });
@@ -8064,7 +8633,7 @@
         return res.data;
       }
     } catch (e) {
-      if (e && /not started|already closed|not published|access denied|unauthorized/i.test(e.message || '')) {
+      if (e && /not started|already closed|not published|access denied|unauthorized|maximum attempts|attempt limit/i.test(e.message || '')) {
         throw e;
       }
     }
@@ -8148,7 +8717,7 @@
   }
 
   var ADMIN_ASSET_URLS = [
-    '/portal/pdf-exam-admin.js?v=20261207l',
+    '/portal/pdf-exam-admin.js?v=20261207m',
     '/portal/backup-restore.js?v=20261204b',
     '/portal/pdf-mcq-extractor.js?v=20261207f',
     '/portal/ranking-export.js?v=20261205d',
@@ -8267,6 +8836,8 @@
           var nowClockMs = getServerNow();
           var resumePaper = (state.data.papers || []).find(function (p) {
             if (!canStudentAccessPaper(state.currentUser, p)) return false;
+            var attInfo = getMcqAttemptInfo(p, state.currentUser, nowClockMs);
+            if (attInfo.exhausted) return false;
             var cp = loadMcqCheckpoint(p.id);
             if (!cp || !cp.startedAt) return false;
             var w = getMcqPaperWindowStatus(p, nowClockMs);
@@ -8389,7 +8960,9 @@
   function paperMeta(p) {
     return {
       id: p.id, title: p.title, subject: p.subject || null, instructions: p.instructions || null,
-      duration: p.duration, pass_mark: p.passMark, status: p.status, target_batches: p.targetBatches || [],
+      duration: p.duration, pass_mark: p.passMark,
+      max_attempts: p.maxAttempts === undefined ? 1 : p.maxAttempts,
+      status: p.status, target_batches: p.targetBatches || [],
       starts_at: p.startsAt || null, ends_at: p.endsAt || null,
       review_mode: p.reviewMode || 'immediately', answers_released: !!p.answersReleased
     };
@@ -8463,9 +9036,10 @@
       var pRows = paperUp.map(function (row) { return Object.assign({}, row); });
       var pRes = await sb.from('papers').upsert(pRows);
       var strippedNewCols = false;
-      for (var pTry = 0; pTry < 4 && pRes.error && /starts_at|ends_at|review_mode|answers_released|column.*does not exist|schema cache/i.test(pRes.error.message || ''); pTry++) {
+      for (var pTry = 0; pTry < 5 && pRes.error && /max_attempts|starts_at|ends_at|review_mode|answers_released|column.*does not exist|schema cache/i.test(pRes.error.message || ''); pTry++) {
         var pMsg = pRes.error.message || '';
         pRows.forEach(function (row) {
+          if (/max_attempts/i.test(pMsg)) { delete row.max_attempts; strippedNewCols = true; }
           if (/starts_at/i.test(pMsg)) { delete row.starts_at; strippedNewCols = true; }
           if (/ends_at/i.test(pMsg)) { delete row.ends_at; strippedNewCols = true; }
           if (/review_mode/i.test(pMsg)) { delete row.review_mode; strippedNewCols = true; }
@@ -8475,7 +9049,7 @@
       }
       if (pRes.error) throw pRes.error;
       if (strippedNewCols) {
-        showToast('Saved basic exam info, but run consolidated-portal-fix.sql in Supabase SQL Editor to enable exam deadlines and answer-release controls.', 'warning');
+        showToast('Saved basic exam info, but run consolidated-portal-fix.sql in Supabase SQL Editor to enable attempt limits, deadlines, and answer-release controls.', 'warning');
       }
     }
     if (qUp.length) await must(sb.from('questions').upsert(qUp));
@@ -8947,6 +9521,7 @@
     }
     return true;
   }
+  window.canShowMcqReviewNow = canShowMcqReviewNow;
 
   async function ensureReview(resultId) {
     var r = state.data.results.find(function (x) { return x.id === resultId; });
@@ -9031,6 +9606,14 @@
   var originalViewResult = window.viewResultDetail;
   window.viewResultDetail = async function (resultId) {
     if (!isAdminUser()) {
+      var targetRes = (state.data && Array.isArray(state.data.results)) ? state.data.results.find(function (x) { return x.id === resultId; }) : null;
+      if (targetRes && !isStudentResultReleased(Object.assign({}, targetRes, { kind: 'MCQ' }))) {
+        showToast('Results are pending release for this exam.', 'info');
+        state.activeRoute = 'my-results';
+        state.viewingResultId = null;
+        render();
+        return;
+      }
       try { await ensureReview(resultId); }
       catch (err) { showToast('Could not load the answer review: ' + (err.message || err), 'error'); }
     } else if (state.data && Array.isArray(state.data.results)) {
@@ -9149,13 +9732,37 @@
 
     clearMcqCheckpoint(paper.id);
     var result = mapResult(res.data);
+    if (!result.reviewMode) result.reviewMode = paper.reviewMode || 'immediately';
+    if (result.answersReleased === undefined) result.answersReleased = !!paper.answersReleased;
+    if (!result.endsAt && paper.endsAt) result.endsAt = paper.endsAt;
+    var isReleased = typeof result.resultsReleased === 'boolean' ? result.resultsReleased : canShowMcqReviewNow(paper);
+    if (!isReleased) {
+      result.resultsReleased = false;
+      result.isPending = true;
+      result.score = null;
+      result.percentage = null;
+      result.passed = null;
+    } else {
+      result.resultsReleased = true;
+      result.isPending = false;
+    }
     if (!state.data.results.some(function (x) { return x.id === result.id; })) {
       state.data.results.push(result);
     }
+    var usedForPaper = state.data.results.filter(function (x) {
+      return x && x.paperId === paper.id && (!state.currentUser || x.studentId === state.currentUser.id);
+    }).length;
+    paper.attemptsUsed = Math.max(Number(paper.attemptsUsed || 0) + 1, usedForPaper);
+    paper.hasInProgress = false;
     state.activeExam = null;
     state.activeRoute = 'my-results';
-    state.viewingResultId = result.id;
-    showToast(result.passed ? 'Congratulations! You passed with ' + result.percentage + '%' : 'Exam submitted. Score: ' + result.percentage + '%', result.passed ? 'success' : 'info');
+    if (!isReleased) {
+      state.viewingResultId = null;
+      showToast('Exam submitted! Your results are Pending release.', 'info');
+    } else {
+      state.viewingResultId = result.id;
+      showToast(result.passed ? 'Congratulations! You passed with ' + result.percentage + '%' : 'Exam submitted. Score: ' + result.percentage + '%', result.passed ? 'success' : 'info');
+    }
     try {
       render();
     } catch (renderErr) {
@@ -10700,6 +11307,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-student.js?v=20261207q"></script>
+<script src="/portal/pdf-exam-student.js?v=20261207r"></script>
 </body>
 </html>

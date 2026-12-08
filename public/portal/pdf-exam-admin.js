@@ -20,6 +20,7 @@
     f_dur: ['Duration (minutes)', 'කාලය (මිනිත්තු)'], f_qn: ['Number of questions', 'ප්‍රශ්න ගණන'],
     f_marks: ['Marks per question', 'ප්‍රශ්නයකට ලකුණු'], f_neg: ['Negative marking (marks lost per wrong answer, 0 = off)', 'වැරදි පිළිතුරකට අඩුවන ලකුණු (0 = නැත)'],
     f_opt: ['Options per question', 'ප්‍රශ්නයකට විකල්ප ගණන'], f_year: ['Exam year', 'විභාග වර්ෂය'], f_year_all: ['All students', 'සියලුම සිසුන්'],
+    f_max_att: ['Max attempts per student', 'සිසුවෙකුට උපරිම උත්සාහයන්'], att_unlim: ['Unlimited', 'සීමාවක් නැත'],
     f_targets: ['Target Batches & Institutes (select 1 or more)', 'ඉලක්කගත කණ්ඩායම් සහ ආයතන (1ක් හෝ වැඩි ගණනක් තෝරන්න)'],
     e_targets: ['Please select at least one target Exam Year / Institute (or All).', 'කරුණාකර අවම වශයෙන් එක් විභාග වර්ෂයක් හෝ ආයතනයක් තෝරන්න.'],
     f_pdf: ['Question paper (PDF, max 10 MB)', 'ප්‍රශ්න පත්‍රය (PDF, උපරිම 10 MB)'], f_pdf_keep: ['Leave empty to keep the current PDF.', 'වත්මන් PDF එක තබා ගැනීමට හිස්ව තබන්න.'],
@@ -115,14 +116,15 @@
   var BLUE = 'bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC]', RED = 'border border-rose-200 text-rose-600 hover:bg-rose-50';
 
   async function fetchPdfExams(client) {
-    var cols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'answers_released', 'created_at'];
+    var cols = ['id', 'title', 'subject', 'grade', 'duration_min', 'question_count', 'marks_per_question', 'negative_marks', 'option_count', 'exam_year_id', 'target_batches', 'exam_code', 'pdf_path', 'pdf_size', 'external_pdf_url', 'starts_at', 'ends_at', 'is_published', 'review_mode', 'answers_released', 'max_attempts', 'created_at'];
     var activeCols = cols.slice();
     var r = await client.from('pdf_exams').select(activeCols.join(',')).order('created_at', { ascending: false });
-    for (var retry = 0; retry < 3 && r.error && /target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
+    for (var retry = 0; retry < 4 && r.error && /target_batches|external_pdf_url|answers_released|max_attempts|column.*does not exist|schema cache/i.test(r.error.message || ''); retry++) {
       var msg = r.error.message || '';
       if (/target_batches/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'target_batches'; });
       if (/external_pdf_url/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'external_pdf_url'; });
       if (/answers_released/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'answers_released'; });
+      if (/max_attempts/i.test(msg)) activeCols = activeCols.filter(function (c) { return c !== 'max_attempts'; });
       r = await client.from('pdf_exams').select(activeCols.join(',')).order('created_at', { ascending: false });
     }
     return r;
@@ -313,6 +315,10 @@
         '<div class="flex flex-wrap gap-1.5 mt-3 text-xs font-semibold">' +
           chip('A\u2013' + LET[e.option_count - 1]) +
           (+e.negative_marks > 0 ? chip('\u2212' + +e.negative_marks + ' ' + L('neg')) : '') +
+          (function () {
+            var ma = e.max_attempts === undefined ? 1 : (e.max_attempts === null ? null : Number(e.max_attempts));
+            return chip(ma === null ? 'Attempts: Unlimited' : ('Max ' + ma + (ma === 1 ? ' attempt' : ' attempts')));
+          })() +
           chip(L('code') + ': <span class="font-mono">' + esc(e.exam_code) + '</span>') +
           (e.external_pdf_url ? '<span class="px-2.5 py-1 rounded-lg bg-[#E4EBDD] text-[#1F3D2B]">CDN PDF</span>' : '') +
           '<span class="px-2.5 py-1 rounded-lg ' + (ok ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700') + '">' + L('keyp') + ' ' + o.keys_set + '/' + e.question_count + '</span>' +
@@ -503,6 +509,20 @@
     }
 
     var oopts = [4, 5, 6].map(function (n) { return '<option value="' + n + '"' + ((e ? e.option_count : 4) === n ? ' selected' : '') + '>' + n + ' (A\u2013' + LET[n - 1] + ')</option>'; }).join('');
+    var curMaxAtt = !e || e.max_attempts === undefined ? '1' : (e.max_attempts === null ? '' : String(e.max_attempts));
+    var maxAttChoices = [
+      { v: '1', label: '1 Attempt (Single try)' },
+      { v: '2', label: '2 Attempts' },
+      { v: '3', label: '3 Attempts' },
+      { v: '5', label: '5 Attempts' },
+      { v: '', label: L('att_unlim') }
+    ];
+    if (curMaxAtt && ['1', '2', '3', '5'].indexOf(curMaxAtt) < 0) {
+      maxAttChoices.unshift({ v: curMaxAtt, label: curMaxAtt + ' Attempts' });
+    }
+    var maxAttOpts = maxAttChoices.map(function (c) {
+      return '<option value="' + esc(c.v) + '"' + (curMaxAtt === c.v ? ' selected' : '') + '>' + esc(c.label) + '</option>';
+    }).join('');
     var f = function (lab, inner) { return '<div><label class="' + LAB + '">' + lab + '</label>' + inner + '</div>'; };
     var num = function (k, id2, d, extra) { return '<input id="px-' + id2 + '" type="number" inputmode="decimal" ' + extra + ' value="' + v(k, d) + '" class="' + INP + '"' + (id2 === 'dur' ? '' : dis) + ' />'; };
     openCustomModal('<div class="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl">' +
@@ -515,7 +535,10 @@
       f(L('f_qn'), num('question_count', 'qn', '40', 'min="1" max="200" step="1" required')) + '</div>' +
       '<div class="grid grid-cols-2 gap-3">' + f(L('f_marks'), num('marks_per_question', 'marks', '1', 'min="0.25" step="0.25" required')) +
       f(L('f_opt'), '<select id="px-opt" class="' + INP + '"' + dis + '>' + oopts + '</select>') + '</div>' +
-      f(L('f_neg'), num('negative_marks', 'neg', '0', 'min="0" step="0.25"')) +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+        f(L('f_neg'), num('negative_marks', 'neg', '0', 'min="0" step="0.25"')) +
+        f(L('f_max_att'), '<select id="px-max-att" class="' + INP + '">' + maxAttOpts + '</select>') +
+      '</div>' +
       '<div>' + targetPickerHtml + '</div>' +
       renderScheduleAndReleaseSection(e && e.starts_at, e && e.ends_at, e && e.review_mode, e && e.answers_released) +
       f(L('f_pdf'), '<input id="px-file" type="file" accept="application/pdf,.pdf" ' + dis + ' class="' + INP + '" />' + (e ? '<p class="text-[11px] text-slate-500 mt-1">' + L('f_pdf_keep') + '</p>' : '')) +
@@ -653,6 +676,8 @@
     if (['immediately', 'after_close', 'never'].indexOf(reviewMode) < 0) reviewMode = 'immediately';
     var relEl = $('px-rel');
     var answersReleased = reviewMode === 'immediately' ? false : !!(relEl && relEl.checked);
+    var rawMaxAtt = g('max-att');
+    var maxAttempts = rawMaxAtt === '' ? null : Number(rawMaxAtt);
 
     var row = {
       title: g('title'),
@@ -663,7 +688,8 @@
       starts_at: st ? new Date(st).toISOString() : null,
       ends_at: en ? new Date(en).toISOString() : null,
       review_mode: reviewMode,
-      answers_released: answersReleased
+      answers_released: answersReleased,
+      max_attempts: maxAttempts
     };
     if (window.__classproExamTargets && document.querySelector('input[name="px-targets"]')) {
       var chosenTargets = window.__classproExamTargets.collectValues('px-targets');
@@ -682,7 +708,8 @@
     if (cdnUrl && !isValidHttpsUrl(cdnUrl)) { setModalError(L('e_cdn')); showToast(L('e_cdn'), 'error'); return; }
     row.external_pdf_url = cdnUrl || null;
 
-    var bad = !row.title || !(Number.isInteger(row.duration_min) && row.duration_min >= 1 && row.duration_min <= 600);
+    var bad = !row.title || !(Number.isInteger(row.duration_min) && row.duration_min >= 1 && row.duration_min <= 600) ||
+      !(maxAttempts === null || (Number.isInteger(maxAttempts) && maxAttempts >= 1 && maxAttempts <= 100));
     if (!lk) {
       row.question_count = +g('qn'); row.marks_per_question = +g('marks'); row.negative_marks = +(g('neg') || 0); row.option_count = +g('opt');
       bad = bad || !(Number.isInteger(row.question_count) && row.question_count >= 1 && row.question_count <= 200) ||
@@ -698,6 +725,7 @@
     var r2PublicUrl = null;
     var warnedTargetColMissing = false;
     var warnedReleaseColMissing = false;
+    var warnedMaxAttColMissing = false;
     try {
       if (file) {
         var r2Res = await uploadPdfToR2(file);
@@ -719,13 +747,13 @@
 
       async function writeExamRow(payloadObj, existingId) {
         var p = Object.assign({}, payloadObj);
-        for (var attempt = 0; attempt < 4; attempt++) {
+        for (var attempt = 0; attempt < 5; attempt++) {
           var qRes = existingId
             ? await sb().from('pdf_exams').update(p).eq('id', existingId).select('id').single()
             : await sb().from('pdf_exams').insert(p).select('id').single();
           if (!qRes.error) return qRes;
           var emsg = qRes.error.message || '';
-          if (/target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(emsg)) {
+          if (/target_batches|external_pdf_url|answers_released|max_attempts|column.*does not exist|schema cache/i.test(emsg)) {
             if (/target_batches/i.test(emsg) && Object.prototype.hasOwnProperty.call(p, 'target_batches')) {
               delete p.target_batches;
               warnedTargetColMissing = true;
@@ -736,6 +764,10 @@
             if (/answers_released/i.test(emsg) && Object.prototype.hasOwnProperty.call(p, 'answers_released')) {
               if (p.answers_released) warnedReleaseColMissing = true;
               delete p.answers_released;
+            }
+            if (/max_attempts/i.test(emsg) && Object.prototype.hasOwnProperty.call(p, 'max_attempts')) {
+              if (p.max_attempts !== 1) warnedMaxAttColMissing = true;
+              delete p.max_attempts;
             }
             continue;
           }
@@ -770,8 +802,8 @@
         }
       }
       closeCustomModal();
-      if (warnedTargetColMissing || warnedReleaseColMissing) {
-        showToast('Saved! Run consolidated-portal-fix.sql in Supabase to enable full targeting & manual answer-release support.', 'warning');
+      if (warnedTargetColMissing || warnedReleaseColMissing || warnedMaxAttColMissing) {
+        showToast('Saved! Run consolidated-portal-fix.sql in Supabase to enable full targeting, max attempts & manual answer-release support.', 'warning');
       } else {
         showToast(L('ok_saved'));
       }
@@ -812,6 +844,7 @@
         external_pdf_url: orig.external_pdf_url || null,
         review_mode: orig.review_mode || 'immediately',
         answers_released: false,
+        max_attempts: orig.max_attempts === undefined ? 1 : orig.max_attempts,
         is_published: false
       };
 
@@ -820,11 +853,12 @@
         row.exam_code = genCode();
         var payload = Object.assign({}, row);
         insRes = await sb().from('pdf_exams').insert(payload).select('id').single();
-        for (var cRetry = 0; cRetry < 3 && insRes.error && /target_batches|external_pdf_url|answers_released|column.*does not exist|schema cache/i.test(insRes.error.message || ''); cRetry++) {
+        for (var cRetry = 0; cRetry < 4 && insRes.error && /target_batches|external_pdf_url|answers_released|max_attempts|column.*does not exist|schema cache/i.test(insRes.error.message || ''); cRetry++) {
           var cMsg = insRes.error.message || '';
           if (/target_batches/i.test(cMsg)) delete payload.target_batches;
           if (/external_pdf_url/i.test(cMsg)) delete payload.external_pdf_url;
           if (/answers_released/i.test(cMsg)) delete payload.answers_released;
+          if (/max_attempts/i.test(cMsg)) delete payload.max_attempts;
           insRes = await sb().from('pdf_exams').insert(payload).select('id').single();
         }
         if (!insRes.error || insRes.error.code !== '23505') break;

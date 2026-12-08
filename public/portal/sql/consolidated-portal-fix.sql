@@ -5,13 +5,13 @@
 --
 -- Fixes & installs everything required by the current codebase:
 --   1. public.students extra columns (institute, district, nic, whatsapp, address, exam_year_id) + indexes
---   2. public.pdf_exams extra columns (target_batches, external_pdf_url, answers_released) + updated guard trigger
---   2b. public.papers extra columns (starts_at, ends_at, review_mode, answers_released)
---   3. public.mcq_attempts table & public.results.idempotency_key + indexes + RLS
+--   2. public.pdf_exams extra columns (target_batches, external_pdf_url, answers_released, max_attempts) + updated guard trigger
+--   2b. public.papers extra columns (starts_at, ends_at, review_mode, answers_released, max_attempts)
+--   3. public.mcq_attempts & public.pdf_attempts multi-attempt indexes & public.results.idempotency_key + RLS
 --   4. Multi-batch & Institute targeting + updated RLS on papers, questions & pdf_exams
 --   5. Latest RPCs: get_student_bootstrap, mcq_start_exam, mcq_save_answers, mcq_submit_exam_safe,
---      submit_exam, result_review, pdfx_start_exam, pdfx_list_student_exams,
---      pdfx_save_answers_batch, pdfx_submit_exam_safe, pdfx_get_review
+--      submit_exam, result_review, pdfx_start_exam, pdfx_list_student_exams, pdfx_list_student_results,
+--      pdfx_save_answers_batch, pdfx_submit_exam, pdfx_submit_exam_safe, pdfx_get_review
 --   6. public.ranking_groups + public.ranking_group_exams (with all columns + FK) + RLS + RPCs
 --   7. Ends with ANALYZE; and NOTIFY pgrst, 'reload schema';
 --
@@ -187,13 +187,15 @@ END $$;
 ALTER TABLE IF EXISTS public.pdf_exams
   ADD COLUMN IF NOT EXISTS target_batches text[],
   ADD COLUMN IF NOT EXISTS external_pdf_url text,
-  ADD COLUMN IF NOT EXISTS answers_released boolean NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS answers_released boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS max_attempts integer DEFAULT 1;
 
 ALTER TABLE IF EXISTS public.papers
   ADD COLUMN IF NOT EXISTS starts_at timestamptz,
   ADD COLUMN IF NOT EXISTS ends_at timestamptz,
   ADD COLUMN IF NOT EXISTS review_mode text NOT NULL DEFAULT 'immediately',
-  ADD COLUMN IF NOT EXISTS answers_released boolean NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS answers_released boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS max_attempts integer DEFAULT 1;
 
 DO $$
 BEGIN
@@ -205,6 +207,24 @@ BEGIN
     ALTER TABLE public.papers
       ADD CONSTRAINT papers_review_mode_check
       CHECK (review_mode IN ('immediately', 'after_close', 'never'));
+  END IF;
+  IF to_regclass('public.papers') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.papers'::regclass
+      AND conname = 'papers_max_attempts_check'
+  ) THEN
+    ALTER TABLE public.papers
+      ADD CONSTRAINT papers_max_attempts_check
+      CHECK (max_attempts IS NULL OR max_attempts >= 1);
+  END IF;
+  IF to_regclass('public.pdf_exams') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.pdf_exams'::regclass
+      AND conname = 'pdf_exams_max_attempts_check'
+  ) THEN
+    ALTER TABLE public.pdf_exams
+      ADD CONSTRAINT pdf_exams_max_attempts_check
+      CHECK (max_attempts IS NULL OR max_attempts >= 1);
   END IF;
 EXCEPTION WHEN OTHERS THEN NULL;
 END $$;
@@ -314,12 +334,48 @@ CREATE INDEX IF NOT EXISTS idx_mcq_attempts_student_paper ON public.mcq_attempts
 CREATE UNIQUE INDEX IF NOT EXISTS idx_mcq_attempts_nonce ON public.mcq_attempts (submission_nonce) WHERE submission_nonce IS NOT NULL;
 
 DO $$
+DECLARE
+  v_rec record;
 BEGIN
   IF to_regclass('public.pdf_exam_keys') IS NOT NULL THEN
     EXECUTE 'CREATE INDEX IF NOT EXISTS idx_pdf_exam_keys_exam_q ON public.pdf_exam_keys (exam_id, q_no)';
   END IF;
   IF to_regclass('public.pdf_attempts') IS NOT NULL THEN
+    -- Drop any legacy full-table UNIQUE constraint/index on (exam_id, student_id) so multi-attempt PDF exams work
+    FOR v_rec IN
+      SELECT c.conname, true AS is_con
+      FROM pg_constraint c
+      WHERE c.conrelid = 'public.pdf_attempts'::regclass
+        AND c.contype = 'u'
+        AND (
+          SELECT array_agg(a.attname::text ORDER BY a.attname::text)
+          FROM unnest(c.conkey) AS k(attnum)
+          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum
+        ) = ARRAY['exam_id', 'student_id']
+      UNION ALL
+      SELECT ic.relname AS conname, false AS is_con
+      FROM pg_index ix
+      JOIN pg_class ic ON ic.oid = ix.indexrelid
+      WHERE ix.indrelid = 'public.pdf_attempts'::regclass
+        AND ix.indisunique = true
+        AND ix.indisprimary = false
+        AND ix.indpred IS NULL
+        AND NOT EXISTS (SELECT 1 FROM pg_constraint c2 WHERE c2.conindid = ix.indexrelid)
+        AND (
+          SELECT array_agg(a.attname::text ORDER BY a.attname::text)
+          FROM unnest(ix.indkey) AS k(attnum)
+          JOIN pg_attribute a ON a.attrelid = ix.indrelid AND a.attnum = k.attnum
+        ) = ARRAY['exam_id', 'student_id']
+    LOOP
+      IF v_rec.is_con THEN
+        EXECUTE format('ALTER TABLE public.pdf_attempts DROP CONSTRAINT IF EXISTS %I', v_rec.conname);
+      ELSE
+        EXECUTE format('DROP INDEX IF EXISTS public.%I', v_rec.conname);
+      END IF;
+    END LOOP;
+
     EXECUTE 'CREATE INDEX IF NOT EXISTS idx_pdf_attempts_exam_student ON public.pdf_attempts (exam_id, student_id)';
+    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS idx_pdf_attempts_active_per_student ON public.pdf_attempts (exam_id, student_id) WHERE submitted_at IS NULL';
     EXECUTE 'CREATE INDEX IF NOT EXISTS idx_pdf_attempts_exam_submitted ON public.pdf_attempts (exam_id, submitted_at DESC)';
   END IF;
 END $$;
@@ -500,8 +556,31 @@ CREATE POLICY pdfx_exams_student_read
   );
 
 -- ----------------------------------------------------------------------------
--- 4. BOOTSTRAP, MCQ & PDF EXAM RPCs (TARGETING-AWARE + FREE PLAN OPTIMIZED)
+-- 4. BOOTSTRAP, MCQ & PDF EXAM RPCs (TARGETING-AWARE + ATTEMPT LIMITS + RELEASE MASKING)
 -- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.classpro_results_released(
+  p_review_mode text,
+  p_answers_released boolean,
+  p_ends_at timestamptz
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT
+    COALESCE(p_answers_released, false)
+    OR COALESCE(NULLIF(lower(trim(p_review_mode)), ''), 'immediately') = 'immediately'
+    OR (
+      lower(trim(COALESCE(p_review_mode, ''))) = 'after_close'
+      AND p_ends_at IS NOT NULL
+      AND now() >= p_ends_at
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.classpro_results_released(text, boolean, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.classpro_results_released(text, boolean, timestamptz) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.get_student_bootstrap()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -516,6 +595,7 @@ DECLARE
   v_exam_years jsonb := '[]'::jsonb;
   v_papers jsonb := '[]'::jsonb;
   v_results jsonb := '[]'::jsonb;
+  v_pdf_results jsonb := '[]'::jsonb;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Authentication required';
@@ -554,6 +634,9 @@ BEGIN
         'ends_at', p.ends_at,
         'review_mode', COALESCE(p.review_mode, 'immediately'),
         'answers_released', COALESCE(p.answers_released, false),
+        'max_attempts', p.max_attempts,
+        'attempts_used', COALESCE((SELECT count(*)::integer FROM public.results r WHERE r.paper_id = p.id AND r.student_id = v_student.id), 0),
+        'has_in_progress', EXISTS (SELECT 1 FROM public.mcq_attempts ma WHERE ma.paper_id = p.id AND ma.student_id = v_student.id AND ma.status = 'in_progress'),
         'created_at', p.created_at,
         'question_count', COALESCE((SELECT count(*) FROM public.questions q WHERE q.paper_id = p.id), 0),
         'total_marks', COALESCE((SELECT sum(q.marks) FROM public.questions q WHERE q.paper_id = p.id), 0)
@@ -568,10 +651,76 @@ BEGIN
       )
   ) sub;
 
-  SELECT COALESCE(jsonb_agg((to_jsonb(r) - 'answers') ORDER BY r.submitted_at ASC, r.id ASC), '[]'::jsonb)
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id', r.id,
+      'student_id', r.student_id,
+      'student_name', r.student_name,
+      'paper_id', r.paper_id,
+      'paper_title', r.paper_title,
+      'subject', r.subject,
+      'score', CASE WHEN rel THEN r.score ELSE NULL END,
+      'total_marks', r.total_marks,
+      'percentage', CASE WHEN rel THEN r.percentage ELSE NULL END,
+      'passed', CASE WHEN rel THEN r.passed ELSE NULL END,
+      'time_taken_sec', r.time_taken_sec,
+      'submitted_at', r.submitted_at,
+      'review_mode', COALESCE(p.review_mode, 'immediately'),
+      'answers_released', COALESCE(p.answers_released, false),
+      'ends_at', p.ends_at,
+      'results_released', rel,
+      'is_pending', NOT rel
+    )
+    ORDER BY r.submitted_at ASC, r.id ASC
+  ), '[]'::jsonb)
   INTO v_results
   FROM public.results r
+  LEFT JOIN public.papers p ON p.id = r.paper_id
+  CROSS JOIN LATERAL (
+    SELECT CASE
+      WHEN p.id IS NULL THEN true
+      ELSE public.classpro_results_released(p.review_mode, p.answers_released, p.ends_at)
+    END AS rel
+  ) rel_calc
   WHERE r.student_id = v_student.id;
+
+  IF to_regclass('public.pdf_attempts') IS NOT NULL AND to_regclass('public.pdf_exams') IS NOT NULL THEN
+    SELECT COALESCE(jsonb_agg(
+      jsonb_build_object(
+        'id', pa.id,
+        'exam_id', pa.exam_id,
+        'exam_title', pe.title,
+        'subject', pe.subject,
+        'grade', pe.grade,
+        'duration_min', pe.duration_min,
+        'question_count', pe.question_count,
+        'marks_per_question', pe.marks_per_question,
+        'total_marks', round((COALESCE(pe.question_count, 0) * COALESCE(pe.marks_per_question, 1))::numeric, 2),
+        'score', CASE WHEN rel THEN pa.score ELSE NULL END,
+        'correct_count', CASE WHEN rel THEN pa.correct_count ELSE NULL END,
+        'wrong_count', CASE WHEN rel THEN pa.wrong_count ELSE NULL END,
+        'skipped_count', CASE WHEN rel THEN pa.skipped_count ELSE NULL END,
+        'percentage', CASE WHEN rel THEN pa.percentage ELSE NULL END,
+        'time_taken_sec', pa.time_taken_sec,
+        'auto_submitted', pa.auto_submitted,
+        'submitted_at', pa.submitted_at,
+        'review_mode', COALESCE(pe.review_mode, 'immediately'),
+        'answers_released', COALESCE(pe.answers_released, false),
+        'ends_at', pe.ends_at,
+        'results_released', rel,
+        'is_pending', NOT rel
+      )
+      ORDER BY pa.submitted_at ASC, pa.id ASC
+    ), '[]'::jsonb)
+    INTO v_pdf_results
+    FROM public.pdf_attempts pa
+    JOIN public.pdf_exams pe ON pe.id = pa.exam_id
+    CROSS JOIN LATERAL (
+      SELECT public.classpro_results_released(pe.review_mode, pe.answers_released, pe.ends_at) AS rel
+    ) rel_calc
+    WHERE pa.student_id = v_uid
+      AND pa.submitted_at IS NOT NULL;
+  END IF;
 
   RETURN jsonb_build_object(
     'student', to_jsonb(v_student),
@@ -579,6 +728,7 @@ BEGIN
     'exam_years', v_exam_years,
     'papers', v_papers,
     'results', v_results,
+    'pdf_results', v_pdf_results,
     'server_now', now()
   );
 END;
@@ -599,6 +749,7 @@ DECLARE
   v_paper record;
   v_year_label text := '';
   v_attempt record;
+  v_submitted_count integer := 0;
   v_questions jsonb := '[]'::jsonb;
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
@@ -627,11 +778,19 @@ BEGIN
     RAISE EXCEPTION 'This exam has already closed.';
   END IF;
 
+  SELECT count(*)::integer INTO v_submitted_count
+  FROM public.results
+  WHERE paper_id = p_paper AND student_id = v_student.id;
+
   SELECT * INTO v_attempt FROM public.mcq_attempts
   WHERE paper_id = p_paper AND student_id = v_student.id AND status = 'in_progress'
   LIMIT 1;
 
   IF NOT FOUND THEN
+    IF v_paper.max_attempts IS NOT NULL AND v_submitted_count >= v_paper.max_attempts THEN
+      RAISE EXCEPTION 'You have already used all % allowed attempt(s) for this exam.', v_paper.max_attempts;
+    END IF;
+
     INSERT INTO public.mcq_attempts (paper_id, student_id)
     VALUES (p_paper, v_student.id)
     ON CONFLICT (paper_id, student_id) WHERE status = 'in_progress'
@@ -657,6 +816,8 @@ BEGIN
     'ends_at', v_paper.ends_at,
     'review_mode', COALESCE(v_paper.review_mode, 'immediately'),
     'answers_released', COALESCE(v_paper.answers_released, false),
+    'max_attempts', v_paper.max_attempts,
+    'attempts_used', v_submitted_count,
     'answers', COALESCE(v_attempt.answers, '{}'::jsonb),
     'flagged', COALESCE(v_attempt.flagged, '{}'::jsonb),
     'questions', v_questions
@@ -728,15 +889,30 @@ DECLARE
   v_elapsed integer := 1;
   v_res_id text;
   v_out public.results;
+  v_submitted_count integer := 0;
+  v_released boolean := true;
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
 
   SELECT * INTO v_student FROM public.students WHERE auth_id = v_uid LIMIT 1;
   IF NOT FOUND OR v_student.status = 'Inactive' THEN RAISE EXCEPTION 'Unauthorized student account'; END IF;
 
+  SELECT * INTO v_paper FROM public.papers WHERE id = p_paper LIMIT 1;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Exam paper not found'; END IF;
+
+  v_released := public.classpro_results_released(v_paper.review_mode, v_paper.answers_released, v_paper.ends_at);
+
   IF COALESCE(p_nonce, '') <> '' THEN
     SELECT * INTO v_existing FROM public.results WHERE idempotency_key = p_nonce AND student_id = v_student.id LIMIT 1;
-    IF FOUND THEN RETURN v_existing; END IF;
+    IF FOUND THEN
+      IF NOT v_released THEN
+        v_existing.score := NULL;
+        v_existing.percentage := NULL;
+        v_existing.passed := NULL;
+        v_existing.answers := NULL;
+      END IF;
+      RETURN v_existing;
+    END IF;
   END IF;
 
   IF p_attempt IS NOT NULL THEN
@@ -746,14 +922,29 @@ BEGIN
       v_started_at := v_attempt.started_at;
       IF v_attempt.status = 'submitted' AND v_attempt.result_id IS NOT NULL THEN
         SELECT * INTO v_existing FROM public.results WHERE id = v_attempt.result_id LIMIT 1;
-        IF FOUND THEN RETURN v_existing; END IF;
+        IF FOUND THEN
+          IF NOT v_released THEN
+            v_existing.score := NULL;
+            v_existing.percentage := NULL;
+            v_existing.passed := NULL;
+            v_existing.answers := NULL;
+          END IF;
+          RETURN v_existing;
+        END IF;
       END IF;
       v_final_answers := COALESCE(v_attempt.answers, '{}'::jsonb) || COALESCE(p_answers, '{}'::jsonb);
     END IF;
   END IF;
 
-  SELECT * INTO v_paper FROM public.papers WHERE id = p_paper LIMIT 1;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Exam paper not found'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('mcq_sub:' || v_student.id || ':' || p_paper));
+
+  SELECT count(*)::integer INTO v_submitted_count
+  FROM public.results
+  WHERE paper_id = p_paper AND student_id = v_student.id;
+
+  IF v_paper.max_attempts IS NOT NULL AND v_submitted_count >= v_paper.max_attempts THEN
+    RAISE EXCEPTION 'Maximum attempts (%) reached for this exam.', v_paper.max_attempts;
+  END IF;
 
   SELECT
     COALESCE(sum(q.marks), 0),
@@ -797,6 +988,13 @@ BEGIN
     WHERE id = v_attempt_id;
   END IF;
 
+  IF NOT v_released THEN
+    v_out.score := NULL;
+    v_out.percentage := NULL;
+    v_out.passed := NULL;
+    v_out.answers := NULL;
+  END IF;
+
   RETURN v_out;
 END;
 $$;
@@ -817,6 +1015,8 @@ DECLARE
   v_total int;
   v_got int;
   v_pct int;
+  v_submitted_count integer := 0;
+  v_released boolean := true;
   r public.results;
 BEGIN
   SELECT * INTO st FROM public.students WHERE auth_id = auth.uid() AND status = 'Active';
@@ -836,6 +1036,16 @@ BEGIN
     );
   IF NOT FOUND THEN RAISE EXCEPTION 'This exam is not available for your Exam Year / Institute'; END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtext('mcq_sub:' || st.id || ':' || p_paper));
+
+  SELECT count(*)::integer INTO v_submitted_count
+  FROM public.results
+  WHERE paper_id = p_paper AND student_id = st.id;
+
+  IF pp.max_attempts IS NOT NULL AND v_submitted_count >= pp.max_attempts THEN
+    RAISE EXCEPTION 'Maximum attempts (%) reached for this exam.', pp.max_attempts;
+  END IF;
+
   SELECT coalesce(sum(q.marks), 0)::int,
          coalesce(sum(CASE WHEN (p_answers ->> q.id) ~ '^[0-9]+$'
                            THEN (CASE WHEN (p_answers ->> q.id)::int = a.correct_index THEN q.marks ELSE 0 END)
@@ -853,6 +1063,15 @@ BEGIN
           st.id, st.name, pp.id, pp.title, pp.subject,
           v_got, v_total, v_pct, v_pct >= pp.pass_mark, p_time_taken, p_answers)
   RETURNING * INTO r;
+
+  v_released := public.classpro_results_released(pp.review_mode, pp.answers_released, pp.ends_at);
+  IF NOT v_released THEN
+    r.score := NULL;
+    r.percentage := NULL;
+    r.passed := NULL;
+    r.answers := NULL;
+  END IF;
+
   RETURN r;
 END;
 $$;
@@ -896,14 +1115,11 @@ BEGIN
 
   SELECT * INTO v_paper FROM public.papers WHERE id = v_result.paper_id LIMIT 1;
   IF NOT v_is_admin AND FOUND THEN
-    IF NOT COALESCE(v_paper.answers_released, false) THEN
+    IF NOT public.classpro_results_released(v_paper.review_mode, v_paper.answers_released, v_paper.ends_at) THEN
       IF COALESCE(v_paper.review_mode, 'immediately') = 'never' THEN
         RAISE EXCEPTION 'Answer review is not released yet for this exam.';
       END IF;
-      IF COALESCE(v_paper.review_mode, 'immediately') = 'after_close'
-         AND (v_paper.ends_at IS NULL OR now() < v_paper.ends_at) THEN
-        RAISE EXCEPTION 'Answer review will be available after the exam closes.';
-      END IF;
+      RAISE EXCEPTION 'Answer review will be available after the exam closes.';
     END IF;
   END IF;
 
@@ -930,6 +1146,8 @@ DECLARE
   v_exam public.pdf_exams%rowtype;
   v_attempt public.pdf_attempts%rowtype;
   v_year_label text := '';
+  v_submitted_count integer := 0;
+  v_released boolean := true;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Please sign in.'; END IF;
 
@@ -953,10 +1171,28 @@ BEGIN
   IF v_exam.starts_at IS NOT NULL AND now() < v_exam.starts_at THEN RAISE EXCEPTION 'This exam has not started yet.'; END IF;
   IF v_exam.ends_at IS NOT NULL AND now() > v_exam.ends_at THEN RAISE EXCEPTION 'This exam has already closed.'; END IF;
 
-  SELECT * INTO v_attempt FROM public.pdf_attempts WHERE exam_id = p_exam AND student_id = auth.uid() LIMIT 1;
+  PERFORM pg_advisory_xact_lock(hashtext('pdfx_start:' || p_exam::text || ':' || auth.uid()::text));
+
+  SELECT count(*)::integer INTO v_submitted_count
+  FROM public.pdf_attempts
+  WHERE exam_id = p_exam AND student_id = auth.uid() AND submitted_at IS NOT NULL;
+
+  SELECT * INTO v_attempt
+  FROM public.pdf_attempts
+  WHERE exam_id = p_exam AND student_id = auth.uid() AND submitted_at IS NULL
+  ORDER BY started_at DESC
+  LIMIT 1;
+
   IF NOT FOUND THEN
-    INSERT INTO public.pdf_attempts (exam_id, student_id) VALUES (p_exam, auth.uid()) RETURNING * INTO v_attempt;
+    IF v_exam.max_attempts IS NOT NULL AND v_submitted_count >= v_exam.max_attempts THEN
+      RAISE EXCEPTION 'You have already used all % allowed attempt(s) for this exam.', v_exam.max_attempts;
+    END IF;
+    INSERT INTO public.pdf_attempts (exam_id, student_id)
+    VALUES (p_exam, auth.uid())
+    RETURNING * INTO v_attempt;
   END IF;
+
+  v_released := public.classpro_results_released(v_exam.review_mode, v_exam.answers_released, v_exam.ends_at);
 
   RETURN jsonb_build_object(
     'attempt_id', v_attempt.id,
@@ -966,12 +1202,16 @@ BEGIN
     'answers', v_attempt.answers,
     'flagged', v_attempt.flagged,
     'tab_switches', v_attempt.tab_switches,
-    'score', v_attempt.score,
-    'correct_count', v_attempt.correct_count,
-    'wrong_count', v_attempt.wrong_count,
-    'skipped_count', v_attempt.skipped_count,
-    'percentage', v_attempt.percentage,
+    'results_released', v_released,
+    'is_pending', NOT v_released,
+    'score', CASE WHEN v_attempt.submitted_at IS NULL OR v_released THEN v_attempt.score ELSE NULL END,
+    'correct_count', CASE WHEN v_attempt.submitted_at IS NULL OR v_released THEN v_attempt.correct_count ELSE NULL END,
+    'wrong_count', CASE WHEN v_attempt.submitted_at IS NULL OR v_released THEN v_attempt.wrong_count ELSE NULL END,
+    'skipped_count', CASE WHEN v_attempt.submitted_at IS NULL OR v_released THEN v_attempt.skipped_count ELSE NULL END,
+    'percentage', CASE WHEN v_attempt.submitted_at IS NULL OR v_released THEN v_attempt.percentage ELSE NULL END,
     'auto_submitted', v_attempt.auto_submitted,
+    'max_attempts', v_exam.max_attempts,
+    'attempts_used', v_submitted_count,
     'exam', jsonb_build_object(
       'id', v_exam.id,
       'title', v_exam.title,
@@ -988,7 +1228,8 @@ BEGIN
       'starts_at', v_exam.starts_at,
       'ends_at', v_exam.ends_at,
       'review_mode', v_exam.review_mode,
-      'answers_released', COALESCE(v_exam.answers_released, false)
+      'answers_released', COALESCE(v_exam.answers_released, false),
+      'max_attempts', v_exam.max_attempts
     )
   );
 END;
@@ -1054,11 +1295,21 @@ BEGIN
       'ends_at', pe.ends_at,
       'is_published', pe.is_published,
       'review_mode', pe.review_mode,
-      'answers_released', COALESCE(pe.answers_released, false)
+      'answers_released', COALESCE(pe.answers_released, false),
+      'max_attempts', pe.max_attempts,
+      'attempts_used', COALESCE(att.submitted_count, 0),
+      'has_in_progress', COALESCE(att.has_in_progress, false)
     ) ORDER BY pe.created_at DESC
   ), '[]'::jsonb)
   INTO v_rows
   FROM public.pdf_exams pe
+  LEFT JOIN LATERAL (
+    SELECT
+      count(*) FILTER (WHERE pa.submitted_at IS NOT NULL)::integer AS submitted_count,
+      bool_or(pa.submitted_at IS NULL) AS has_in_progress
+    FROM public.pdf_attempts pa
+    WHERE pa.exam_id = pe.id AND pa.student_id = v_uid
+  ) att ON true
   WHERE pe.is_published = true
     AND (
       v_student.exam_year_id IS NULL
@@ -1075,6 +1326,68 @@ $$;
 
 REVOKE ALL ON FUNCTION public.pdfx_list_student_exams() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.pdfx_list_student_exams() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.pdfx_list_student_results()
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_rows jsonb := '[]'::jsonb;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  IF NOT public.pdfx_is_student() THEN
+    RETURN '[]'::jsonb;
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object(
+      'id', pa.id,
+      'exam_id', pa.exam_id,
+      'exam_title', pe.title,
+      'subject', pe.subject,
+      'grade', pe.grade,
+      'duration_min', pe.duration_min,
+      'question_count', pe.question_count,
+      'marks_per_question', pe.marks_per_question,
+      'total_marks', round((COALESCE(pe.question_count, 0) * COALESCE(pe.marks_per_question, 1))::numeric, 2),
+      'score', CASE WHEN rel THEN pa.score ELSE NULL END,
+      'correct_count', CASE WHEN rel THEN pa.correct_count ELSE NULL END,
+      'wrong_count', CASE WHEN rel THEN pa.wrong_count ELSE NULL END,
+      'skipped_count', CASE WHEN rel THEN pa.skipped_count ELSE NULL END,
+      'percentage', CASE WHEN rel THEN pa.percentage ELSE NULL END,
+      'time_taken_sec', pa.time_taken_sec,
+      'auto_submitted', pa.auto_submitted,
+      'submitted_at', pa.submitted_at,
+      'review_mode', COALESCE(pe.review_mode, 'immediately'),
+      'answers_released', COALESCE(pe.answers_released, false),
+      'ends_at', pe.ends_at,
+      'results_released', rel,
+      'is_pending', NOT rel
+    )
+    ORDER BY pa.submitted_at ASC, pa.id ASC
+  ), '[]'::jsonb)
+  INTO v_rows
+  FROM public.pdf_attempts pa
+  JOIN public.pdf_exams pe ON pe.id = pa.exam_id
+  CROSS JOIN LATERAL (
+    SELECT public.classpro_results_released(pe.review_mode, pe.answers_released, pe.ends_at) AS rel
+  ) rel_calc
+  WHERE pa.student_id = v_uid
+    AND pa.submitted_at IS NOT NULL;
+
+  RETURN v_rows;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.pdfx_list_student_results() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.pdfx_list_student_results() TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.pdfx_save_answers_batch(
   p_attempt uuid,
@@ -1178,6 +1491,8 @@ DECLARE
   v_auto boolean;
   v_pct numeric(5,2);
   v_submitted_at timestamptz := now();
+  v_submitted_count integer := 0;
+  v_released boolean := true;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required.';
@@ -1191,21 +1506,40 @@ BEGIN
     RAISE EXCEPTION 'Attempt not found.';
   END IF;
 
+  SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
+  v_released := public.classpro_results_released(v_exam.review_mode, v_exam.answers_released, v_exam.ends_at);
+
   IF v_attempt.submitted_at IS NOT NULL THEN
     RETURN jsonb_build_object(
       'already_submitted', true,
-      'score', v_attempt.score,
-      'correct_count', v_attempt.correct_count,
-      'wrong_count', v_attempt.wrong_count,
-      'skipped_count', v_attempt.skipped_count,
-      'percentage', v_attempt.percentage,
+      'attempt_id', v_attempt.id,
+      'exam_id', v_attempt.exam_id,
+      'results_released', v_released,
+      'is_pending', NOT v_released,
+      'review_mode', COALESCE(v_exam.review_mode, 'immediately'),
+      'answers_released', COALESCE(v_exam.answers_released, false),
+      'ends_at', v_exam.ends_at,
+      'score', CASE WHEN v_released THEN v_attempt.score ELSE NULL END,
+      'correct_count', CASE WHEN v_released THEN v_attempt.correct_count ELSE NULL END,
+      'wrong_count', CASE WHEN v_released THEN v_attempt.wrong_count ELSE NULL END,
+      'skipped_count', CASE WHEN v_released THEN v_attempt.skipped_count ELSE NULL END,
+      'percentage', CASE WHEN v_released THEN v_attempt.percentage ELSE NULL END,
       'time_taken_sec', v_attempt.time_taken_sec,
       'auto_submitted', v_attempt.auto_submitted,
       'submitted_at', v_attempt.submitted_at
     );
   END IF;
 
-  SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
+  PERFORM pg_advisory_xact_lock(hashtext('pdfx_sub:' || v_attempt.exam_id::text || ':' || auth.uid()::text));
+
+  SELECT count(*)::integer INTO v_submitted_count
+  FROM public.pdf_attempts
+  WHERE exam_id = v_attempt.exam_id AND student_id = auth.uid() AND submitted_at IS NOT NULL;
+
+  IF v_exam.max_attempts IS NOT NULL AND v_submitted_count >= v_exam.max_attempts THEN
+    RAISE EXCEPTION 'Maximum attempts (%) reached for this exam.', v_exam.max_attempts;
+  END IF;
+
   v_elapsed := GREATEST(0, floor(extract(epoch FROM (v_submitted_at - v_attempt.started_at)))::integer);
   v_auto := v_submitted_at >= v_attempt.started_at + make_interval(mins => v_exam.duration_min);
 
@@ -1259,11 +1593,18 @@ BEGIN
 
   RETURN jsonb_build_object(
     'already_submitted', false,
-    'score', v_score,
-    'correct_count', v_correct,
-    'wrong_count', v_wrong,
-    'skipped_count', v_skipped,
-    'percentage', v_pct,
+    'attempt_id', v_attempt.id,
+    'exam_id', v_attempt.exam_id,
+    'results_released', v_released,
+    'is_pending', NOT v_released,
+    'review_mode', COALESCE(v_exam.review_mode, 'immediately'),
+    'answers_released', COALESCE(v_exam.answers_released, false),
+    'ends_at', v_exam.ends_at,
+    'score', CASE WHEN v_released THEN v_score ELSE NULL END,
+    'correct_count', CASE WHEN v_released THEN v_correct ELSE NULL END,
+    'wrong_count', CASE WHEN v_released THEN v_wrong ELSE NULL END,
+    'skipped_count', CASE WHEN v_released THEN v_skipped ELSE NULL END,
+    'percentage', CASE WHEN v_released THEN v_pct ELSE NULL END,
     'time_taken_sec', least(v_elapsed, v_exam.duration_min * 60),
     'auto_submitted', v_auto,
     'submitted_at', v_submitted_at
@@ -1301,6 +1642,8 @@ DECLARE
   v_auto boolean;
   v_pct numeric(5,2);
   v_submitted_at timestamptz := now();
+  v_submitted_count integer := 0;
+  v_released boolean := true;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required.'; END IF;
   PERFORM pg_advisory_xact_lock(hashtext(p_attempt::text));
@@ -1308,14 +1651,24 @@ BEGIN
   SELECT * INTO v_attempt FROM public.pdf_attempts WHERE id = p_attempt AND student_id = auth.uid() FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Attempt not found.'; END IF;
 
+  SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
+  v_released := public.classpro_results_released(v_exam.review_mode, v_exam.answers_released, v_exam.ends_at);
+
   IF v_attempt.submitted_at IS NOT NULL THEN
     RETURN jsonb_build_object(
       'already_submitted', true,
-      'score', v_attempt.score,
-      'correct_count', v_attempt.correct_count,
-      'wrong_count', v_attempt.wrong_count,
-      'skipped_count', v_attempt.skipped_count,
-      'percentage', v_attempt.percentage,
+      'attempt_id', v_attempt.id,
+      'exam_id', v_attempt.exam_id,
+      'results_released', v_released,
+      'is_pending', NOT v_released,
+      'review_mode', COALESCE(v_exam.review_mode, 'immediately'),
+      'answers_released', COALESCE(v_exam.answers_released, false),
+      'ends_at', v_exam.ends_at,
+      'score', CASE WHEN v_released THEN v_attempt.score ELSE NULL END,
+      'correct_count', CASE WHEN v_released THEN v_attempt.correct_count ELSE NULL END,
+      'wrong_count', CASE WHEN v_released THEN v_attempt.wrong_count ELSE NULL END,
+      'skipped_count', CASE WHEN v_released THEN v_attempt.skipped_count ELSE NULL END,
+      'percentage', CASE WHEN v_released THEN v_attempt.percentage ELSE NULL END,
       'time_taken_sec', v_attempt.time_taken_sec,
       'auto_submitted', v_attempt.auto_submitted,
       'submitted_at', v_attempt.submitted_at,
@@ -1323,7 +1676,15 @@ BEGIN
     );
   END IF;
 
-  SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
+  PERFORM pg_advisory_xact_lock(hashtext('pdfx_sub:' || v_attempt.exam_id::text || ':' || auth.uid()::text));
+
+  SELECT count(*)::integer INTO v_submitted_count
+  FROM public.pdf_attempts
+  WHERE exam_id = v_attempt.exam_id AND student_id = auth.uid() AND submitted_at IS NOT NULL;
+
+  IF v_exam.max_attempts IS NOT NULL AND v_submitted_count >= v_exam.max_attempts THEN
+    RAISE EXCEPTION 'Maximum attempts (%) reached for this exam.', v_exam.max_attempts;
+  END IF;
 
   v_answers := COALESCE(v_attempt.answers, '{}'::jsonb);
   v_flagged := COALESCE(v_attempt.flagged, '{}'::jsonb);
@@ -1419,11 +1780,18 @@ BEGIN
 
   RETURN jsonb_build_object(
     'already_submitted', false,
-    'score', v_score,
-    'correct_count', v_correct,
-    'wrong_count', v_wrong,
-    'skipped_count', v_skipped,
-    'percentage', v_pct,
+    'attempt_id', v_attempt.id,
+    'exam_id', v_attempt.exam_id,
+    'results_released', v_released,
+    'is_pending', NOT v_released,
+    'review_mode', COALESCE(v_exam.review_mode, 'immediately'),
+    'answers_released', COALESCE(v_exam.answers_released, false),
+    'ends_at', v_exam.ends_at,
+    'score', CASE WHEN v_released THEN v_score ELSE NULL END,
+    'correct_count', CASE WHEN v_released THEN v_correct ELSE NULL END,
+    'wrong_count', CASE WHEN v_released THEN v_wrong ELSE NULL END,
+    'skipped_count', CASE WHEN v_released THEN v_skipped ELSE NULL END,
+    'percentage', CASE WHEN v_released THEN v_pct ELSE NULL END,
     'time_taken_sec', least(v_elapsed, v_exam.duration_min * 60),
     'auto_submitted', v_auto,
     'submitted_at', v_submitted_at
@@ -1459,14 +1827,11 @@ BEGIN
 
   SELECT * INTO v_exam FROM public.pdf_exams WHERE id = v_attempt.exam_id;
 
-  IF NOT COALESCE(v_exam.answers_released, false) THEN
+  IF NOT public.classpro_results_released(v_exam.review_mode, v_exam.answers_released, v_exam.ends_at) THEN
     IF v_exam.review_mode = 'never' THEN
       RAISE EXCEPTION 'Answer review is not released yet for this exam.';
     END IF;
-    IF v_exam.review_mode = 'after_close'
-       AND (v_exam.ends_at IS NULL OR now() < v_exam.ends_at) THEN
-      RAISE EXCEPTION 'Answer review will be available after the exam closes.';
-    END IF;
+    RAISE EXCEPTION 'Answer review will be available after the exam closes.';
   END IF;
 
   SELECT coalesce(jsonb_object_agg(q_no::text, correct), '{}'::jsonb)
@@ -1474,7 +1839,22 @@ BEGIN
   FROM public.pdf_exam_keys
   WHERE exam_id = v_exam.id;
 
-  RETURN jsonb_build_object('answers', v_attempt.answers, 'correct_answers', v_key);
+  RETURN jsonb_build_object(
+    'answers', v_attempt.answers,
+    'correct_answers', v_key,
+    'score', v_attempt.score,
+    'correct_count', v_attempt.correct_count,
+    'wrong_count', v_attempt.wrong_count,
+    'skipped_count', v_attempt.skipped_count,
+    'percentage', v_attempt.percentage,
+    'time_taken_sec', v_attempt.time_taken_sec,
+    'auto_submitted', v_attempt.auto_submitted,
+    'submitted_at', v_attempt.submitted_at,
+    'question_count', v_exam.question_count,
+    'marks_per_question', v_exam.marks_per_question,
+    'exam_title', v_exam.title,
+    'subject', v_exam.subject
+  );
 END;
 $$;
 
