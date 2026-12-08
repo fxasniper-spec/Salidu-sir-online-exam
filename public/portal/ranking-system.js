@@ -9,7 +9,7 @@
    6. Filters: Institute, Batch, District, Date Range, All Students, Search
    7. Admin controls: Open/Closed publish toggle, Top N, Hide/Show Marks & Institute
    8. Student view: Published rankings + "Your rank: X / Y" highlight + own row
-   9. Export to Hero-styled PDF & PNG via window.rankingExport
+   9. Clean A4 Print / Save-PDF Sheet + PNG & CSV export
    ===================================================================== */
 (function () {
   'use strict';
@@ -1272,6 +1272,10 @@
   }
 
   function exportCurrent(kind) {
+    if (kind === 'pdf') {
+      printSheet();
+      return;
+    }
     if (!window.rankingExport) {
       toast('Export module is still loading. Try again in a moment.', 'error');
       return;
@@ -1296,8 +1300,7 @@
       showInstitute: showInstitute,
       rows: rows
     };
-    if (kind === 'pdf') window.rankingExport.exportPdf(payload);
-    else if (kind === 'csv' && typeof window.rankingExport.exportCsv === 'function') window.rankingExport.exportCsv(payload);
+    if (kind === 'csv' && typeof window.rankingExport.exportCsv === 'function') window.rankingExport.exportCsv(payload);
     else window.rankingExport.exportPng(payload);
   }
 
@@ -1917,7 +1920,13 @@
 
   function printSheet() {
     if (!isAdmin()) return;
-    syncCurrentPrintSheet();
+    var snap = getActiveBoardSnapshot();
+    var visibleRows = applySearchFilter(snap.rows);
+    if (!visibleRows.length) {
+      toast('No ranking rows to print or save as PDF with the current filters.', 'error');
+      return;
+    }
+    syncPrintSheet(snap, visibleRows);
     document.body.classList.add('rk-print-active');
     setTimeout(function () {
       try {
@@ -1970,7 +1979,7 @@
       '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
         '<div>' +
           '<h1 class="text-2xl font-extrabold text-slate-900">' + (isSi() ? 'විභාග ශ්‍රේණිගත කිරීම් (Rankings)' : 'Exam Rankings & Leaderboards') + '</h1>' +
-          '<p class="text-sm text-slate-500 mt-0.5">Combine multiple MCQ & PDF sittings, filter across multiple institutes/batches, and export PDF, PNG, or CSV.</p>' +
+          '<p class="text-sm text-slate-500 mt-0.5">Combine multiple MCQ & PDF sittings, filter across multiple institutes/batches, and print/save PDF, PNG, or CSV.</p>' +
         '</div>' +
         '<div class="flex flex-wrap items-center gap-2 no-print">' +
           '<button type="button" onclick="rankingPortal.refreshBoard()" title="Refresh latest results" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
@@ -1979,7 +1988,7 @@
           '<button type="button" onclick="rankingPortal.printSheet()" title="Print clean A4 ranking sheet" class="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">' +
             '<i data-lucide="printer" class="w-4 h-4"></i> Print' +
           '</button>' +
-          '<button type="button" onclick="rankingPortal.exportPdf()" class="px-4 py-2.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
+          '<button type="button" onclick="rankingPortal.printSheet()" title="Open Print / Save as PDF A4 layout" class="px-4 py-2.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
             '<i data-lucide="file-down" class="w-4 h-4"></i> PDF' +
           '</button>' +
           '<button type="button" onclick="rankingPortal.exportPng()" class="px-4 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-2">' +
@@ -2172,7 +2181,7 @@
       body =
         '<div class="space-y-4">' +
           '<div class="rounded-2xl bg-[#FBF7EC] border border-[#E4EBDD] p-4 flex flex-wrap items-center justify-between gap-3 no-print">' +
-            '<div class="text-xs sm:text-sm font-semibold text-[#1F3D2B]"><strong>Sample Sandbox (30 Students · 3 Institutes):</strong> Test Sinhala/English rendering, tie handling (#2 = #2 -> #4), multi-filters, and Hero-styled A4 PDF / PNG / CSV export.</div>' +
+            '<div class="text-xs sm:text-sm font-semibold text-[#1F3D2B]"><strong>Sample Sandbox (30 Students · 3 Institutes):</strong> Test Sinhala/English rendering, tie handling (#2 = #2 -> #4), multi-filters, and A4 Print / Save PDF, PNG, or CSV output.</div>' +
             '<span class="px-3 py-1 rounded-full bg-white text-xs font-extrabold text-[#2F5A40]">' + snap.totalParticipants + ' Participants</span>' +
           '</div>' +
           filtersBarHtml(snap.filters, visibleRows.length) +
@@ -2448,7 +2457,7 @@
       renderSearchResultsOnly();
     },
     printSheet: printSheet,
-    exportPdf: function () { if (isAdmin()) exportCurrent('pdf'); },
+    exportPdf: function () { if (isAdmin()) printSheet(); },
     exportPng: function () { if (isAdmin()) exportCurrent('png'); },
     exportCsv: function () { if (isAdmin()) exportCurrent('csv'); }
   };

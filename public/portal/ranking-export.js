@@ -1,11 +1,9 @@
 /* =====================================================================
-   SALIDU MADUKRISHAN — RANKING PDF & PNG EXPORTER
-   - Hero-matched A4 Portrait PDF + Single Long 1080px WhatsApp PNG
-   - Optional transparent cutout teacher portrait standing over
-     configurable monogram watermark
+   SALIDU MADUKRISHAN — RANKING PNG & CSV EXPORTER
+   - Single Long 1080px WhatsApp PNG + Excel-safe UTF-8 CSV
    - Stepped 3-column podium with tie-safe badges, avatars, crown/medals
-   - Balanced multi-page pagination, pastel institute chips + legend,
-     institute rank column, progress bars, and last-page QR code
+   - Pastel institute chips + legend, institute rank column, progress bars,
+     and QR code footer (PDF action routes directly to the Print layout)
    ===================================================================== */
 (function () {
   'use strict';
@@ -284,9 +282,6 @@
     }
     if (!window.html2canvas) {
       await loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
-    }
-    if (!window.jspdf || !window.jspdf.jsPDF) {
-      await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
     }
     if (!window.qrcode) {
       try {
@@ -699,25 +694,6 @@
     );
   }
 
-  function buildContinuationHeaderHtml(meta, cfg) {
-    var c = cfg.colors;
-    return (
-      '<div style="position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:9px;margin-bottom:10px;border-bottom:2px solid ' + c.yellow + ';flex-shrink:0;">' +
-        '<div style="min-width:0;">' +
-          '<div style="font-family:' + FONT_SI + ';font-weight:800;font-size:16px;line-height:1.25;color:' + c.green + ';">' +
-            esc(cfg.subjectHeading) + ' <span style="color:' + c.navy + ';">· ' + esc(cfg.teacherName) + '</span>' +
-          '</div>' +
-          '<div style="font-family:' + FONT_SI + ';font-weight:700;font-size:11.2px;line-height:1.3;color:' + c.navy + ';margin-top:2px;">' +
-            esc(meta.title) + (meta.filterLabel ? ' — ' + esc(meta.filterLabel) : '') +
-          '</div>' +
-        '</div>' +
-        '<span style="background:' + c.navy + ';color:#FBF7EC;padding:4px 12px;border-radius:999px;font-family:' + FONT_UI + ';font-weight:800;font-size:10.5px;white-space:nowrap;flex-shrink:0;">' +
-          esc(meta.totalStudents) + ' Students' +
-        '</span>' +
-      '</div>'
-    );
-  }
-
   function buildFooterHtml(pageIdx, totalPages, meta, cfg, isLast, isPng) {
     var c = cfg.colors;
     var qrSvg = isLast && cfg.showQrCode !== false ? buildQrSvgHtml(meta.qrUrl || cfg.resultsUrl, isPng ? 64 : 50, c.navy) : '';
@@ -759,7 +735,6 @@
     return '<div style="margin-top:auto;padding-top:10px;position:relative;z-index:2;flex-shrink:0;">' + congratsBlock + bar + '</div>';
   }
 
-  /* ---------- Fallback Count-Based Auto-Pagination (also exposed as _paginateRows) ---------- */
   function splitPodiumAndRest(rows, cfg) {
     var list = Array.isArray(rows) ? rows : [];
     var podium = cfg.showPodium === false
@@ -768,211 +743,6 @@
     var podiumIds = new Set(podium.map(function (r) { return r.student_id || (r.rank + ':' + r.student_name); }));
     var rest = list.filter(function (r) { return !podiumIds.has(r.student_id || (r.rank + ':' + r.student_name)); });
     return { podium: podium, rest: rest };
-  }
-
-  function paginateRows(rows, cfg) {
-    var parts = splitPodiumAndRest(rows, cfg);
-    var podium = parts.podium;
-    var rest = parts.rest;
-
-    var maxFirst = podium.length > 0 ? (cfg.rowsFirstPageWithPodium || 14) : (cfg.rowsPerPage || 19);
-    var maxLater = cfg.rowsPerPage || 19;
-
-    if (rest.length <= maxFirst) {
-      return [{ podium: podium, tableRows: rest }];
-    }
-
-    var extraPages = Math.ceil((rest.length - maxFirst) / maxLater);
-    var pages = [];
-
-    if (extraPages === 1) {
-      var totalStudents = podium.length + rest.length;
-      var targetFirstTotal = Math.ceil(totalStudents / 2);
-      var firstTableCount = Math.max(1, Math.min(maxFirst, targetFirstTotal - podium.length));
-      if (rest.length - firstTableCount > maxLater) {
-        firstTableCount = rest.length - maxLater;
-      }
-      pages.push({ podium: podium, tableRows: rest.slice(0, firstTableCount) });
-      pages.push({ podium: [], tableRows: rest.slice(firstTableCount) });
-      return pages;
-    }
-
-    var firstCount = Math.min(maxFirst, rest.length);
-    pages.push({ podium: podium, tableRows: rest.slice(0, firstCount) });
-    var remaining = rest.length - firstCount;
-    var perExtra = Math.ceil(remaining / extraPages);
-    var offset = firstCount;
-    for (var p = 0; p < extraPages; p++) {
-      var chunk = rest.slice(offset, offset + perExtra);
-      if (chunk.length) pages.push({ podium: [], tableRows: chunk });
-      offset += perExtra;
-    }
-    return pages;
-  }
-
-  /* ---------- Exact DOM-Measured A4 Pagination (Zero Clipping / Zero Footer Overlap) ---------- */
-  async function paginateRowsMeasured(host, rows, meta, teacherImgUrl, instMeta, cfg) {
-    var parts = splitPodiumAndRest(rows, cfg);
-    var podium = parts.podium;
-    var rest = parts.rest;
-    if (!rest.length) {
-      return [{ podium: podium, tableRows: [] }];
-    }
-
-    var PAGE_H = 1123;
-    var PAD_TOP = 22;
-    var PAD_BOT = 16;
-    var SAFE_GAP = 14;
-    var TABLE_CHROME_H = 4; // 1.5px top + 1.5px bottom border + rounding margin
-
-    var probe = document.createElement('div');
-    probe.style.cssText =
-      'width:794px;box-sizing:border-box;padding:' + PAD_TOP + 'px 32px ' + PAD_BOT + 'px 32px;' +
-      'font-family:' + FONT_SI + ';visibility:hidden;position:relative;';
-    probe.innerHTML =
-      '<div id="rk-m-h1">' + buildHeroHeaderHtml(meta, teacherImgUrl, cfg, false) + '</div>' +
-      '<div id="rk-m-h2">' + buildContinuationHeaderHtml(meta, cfg) + '</div>' +
-      '<div id="rk-m-pod">' + buildPodiumCardsHtml(podium, meta, cfg, false) + '</div>' +
-      '<div id="rk-m-leg">' + buildLegendHtml(instMeta, meta, cfg) + '</div>' +
-      '<div id="rk-m-tbl">' + buildTableHtml(rest, meta, cfg, instMeta, false) + '</div>' +
-      '<div id="rk-m-fn">' + buildFooterHtml(0, 2, meta, cfg, false, false) + '</div>' +
-      '<div id="rk-m-fl">' + buildFooterHtml(1, 2, meta, cfg, true, false) + '</div>';
-
-    host.appendChild(probe);
-    await waitImages(probe);
-
-    var hHero = probe.querySelector('#rk-m-h1').getBoundingClientRect().height;
-    var hCont = probe.querySelector('#rk-m-h2').getBoundingClientRect().height;
-    var hPod = probe.querySelector('#rk-m-pod').getBoundingClientRect().height;
-    var hLeg = probe.querySelector('#rk-m-leg').getBoundingClientRect().height;
-    var hFootNorm = probe.querySelector('#rk-m-fn').getBoundingClientRect().height;
-    var hFootLast = probe.querySelector('#rk-m-fl').getBoundingClientRect().height;
-    var theadEl = probe.querySelector('#rk-m-tbl thead');
-    var hThead = theadEl ? theadEl.getBoundingClientRect().height : 32;
-    var rowEls = probe.querySelectorAll('#rk-m-tbl tbody tr');
-    var rowHeights = Array.prototype.map.call(rowEls, function (tr) {
-      return Math.ceil(tr.getBoundingClientRect().height);
-    });
-
-    host.removeChild(probe);
-
-    var innerBudget = PAGE_H - PAD_TOP - PAD_BOT - SAFE_GAP;
-    var firstFixedNorm = hHero + hPod + hLeg + hFootNorm + TABLE_CHROME_H + hThead;
-    var laterFixedNorm = hCont + hFootNorm + TABLE_CHROME_H + hThead;
-    var extraLastFoot = Math.max(0, Math.ceil(hFootLast - hFootNorm));
-
-    var availFirst = Math.max(120, Math.floor(innerBudget - firstFixedNorm));
-    var availLater = Math.max(180, Math.floor(innerBudget - laterFixedNorm));
-
-    // Check if everything fits cleanly onto a single page (including last-page QR footer)
-    var totalRestH = rowHeights.reduce(function (a, b) { return a + b; }, 0);
-    if (totalRestH <= (availFirst - extraLastFoot)) {
-      return [{ podium: podium, tableRows: rest }];
-    }
-
-    // Greedily pack rows by exact measured pixel heights
-    var pageRanges = [];
-    var idx = 0;
-    while (idx < rest.length) {
-      var isFirst = pageRanges.length === 0;
-      var cap = isFirst ? availFirst : availLater;
-      var used = 0;
-      var start = idx;
-      while (idx < rest.length) {
-        var rh = rowHeights[idx] || 36;
-        if (idx > start && (used + rh) > cap) break;
-        used += rh;
-        idx++;
-      }
-      pageRanges.push({ start: start, end: idx, used: used, cap: cap });
-    }
-
-    // Ensure the last page also leaves room for the taller QR + Congrats footer
-    var last = pageRanges[pageRanges.length - 1];
-    var lastMaxWithQr = last.cap - extraLastFoot;
-    if (last.used > lastMaxWithQr && (last.end - last.start) > 1) {
-      var overflowRows = [];
-      var curEnd = last.end;
-      var curUsed = last.used;
-      while (curEnd - last.start > 1 && curUsed > lastMaxWithQr) {
-        curEnd--;
-        curUsed -= (rowHeights[curEnd] || 36);
-        overflowRows.unshift(curEnd);
-      }
-      last.end = curEnd;
-      last.used = curUsed;
-      if (overflowRows.length) {
-        pageRanges.push({
-          start: overflowRows[0],
-          end: overflowRows[overflowRows.length - 1] + 1,
-          used: overflowRows.reduce(function (s, rIdx) { return s + (rowHeights[rIdx] || 36); }, 0),
-          cap: availLater
-        });
-      }
-    }
-
-    // Gentle 2-page visual balance only when both pages stay strictly inside measured pixel budgets
-    if (pageRanges.length === 2) {
-      var p1 = pageRanges[0];
-      var p2 = pageRanges[1];
-      var p2Budget = p2.cap - extraLastFoot;
-      while ((p1.end - p1.start) - (p2.end - p2.start) >= 3) {
-        var moveIdx = p1.end - 1;
-        var moveH = rowHeights[moveIdx] || 36;
-        if (p2.used + moveH > p2Budget) break;
-        p1.end--;
-        p1.used -= moveH;
-        p2.start--;
-        p2.used += moveH;
-      }
-    }
-
-    return pageRanges.map(function (rg, pIdx) {
-      return {
-        podium: pIdx === 0 ? podium : [],
-        tableRows: rest.slice(rg.start, rg.end)
-      };
-    });
-  }
-
-  /* ---------- Build A4 Page Node ---------- */
-  function buildA4PageNode(pageData, pageIdx, totalPages, meta, teacherImgUrl, instMeta, cfg) {
-    var c = cfg.colors;
-    var isFirst = pageIdx === 0;
-    var isLast = pageIdx === totalPages - 1;
-    var pageEl = document.createElement('div');
-
-    pageEl.style.cssText =
-      'width:794px;height:1123px;box-sizing:border-box;position:relative;overflow:hidden;' +
-      'background-color:' + c.creamBg + ';background-image:' + diamondPatternDataUri() + ';' +
-      'font-family:' + FONT_SI + ';color:' + c.navy + ';' +
-      'padding:22px 32px 16px 32px;display:flex;flex-direction:column;';
-
-    var bgWatermark = !isFirst
-      ? '<div style="position:absolute;right:24px;bottom:56px;pointer-events:none;user-select:none;z-index:0;line-height:0.85;opacity:0.10;">' +
-          '<span style="font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:250px;color:' + c.yellow + ';">' + esc(cfg.monogramLeft || 'ස') + '</span>' +
-          (cfg.monogramRight
-            ? '<span style="font-family:\'Noto Serif Sinhala\',\'Noto Sans Sinhala\',sans-serif;font-weight:800;font-size:240px;color:' + c.green + ';margin-left:-14px;">' + esc(cfg.monogramRight) + '</span>'
-            : '') +
-        '</div>'
-      : '';
-
-    var headerHtml = isFirst
-      ? buildHeroHeaderHtml(meta, teacherImgUrl, cfg, false)
-      : buildContinuationHeaderHtml(meta, cfg);
-
-    var podiumHtml = isFirst ? buildPodiumCardsHtml(pageData.podium, meta, cfg, false) : '';
-    var tableHtml = buildTableHtml(pageData.tableRows, meta, cfg, instMeta, false);
-    var legendHtml = isFirst ? buildLegendHtml(instMeta, meta, cfg) : '';
-    var footerHtml = buildFooterHtml(pageIdx, totalPages, meta, cfg, isLast, false);
-
-    pageEl.innerHTML =
-      bgWatermark +
-      headerHtml +
-      podiumHtml +
-      '<div style="flex:1 1 auto;min-height:0;position:relative;z-index:2;">' + tableHtml + legendHtml + '</div>' +
-      footerHtml;
-    return pageEl;
   }
 
   /* ---------- Build Single Long 1080px PNG Node ---------- */
@@ -1021,71 +791,11 @@
     }));
   }
 
-  async function renderA4Canvases(payload) {
-    var cfg = window.RANKING_TEMPLATE_CONFIG;
-    await ensureLibsLoaded();
-    if (document.fonts && document.fonts.ready) {
-      try { await document.fonts.ready; } catch (_) {}
-    }
-
-    var teacherImgUrl = await resolveTeacherImage(cfg);
-    var meta = prepareMeta(payload, cfg);
-    var rows = Array.isArray(payload.rows) ? payload.rows : [];
-    var instMeta = buildInstituteMeta(rows, cfg);
-
-    var host = document.createElement('div');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;z-index:-1;pointer-events:none;margin:0;padding:0;';
-    document.body.appendChild(host);
-
-    var canvases = [];
-    try {
-      var pages = await paginateRowsMeasured(host, rows, meta, teacherImgUrl, instMeta, cfg);
-      for (var i = 0; i < pages.length; i++) {
-        var node = buildA4PageNode(pages[i], i, pages.length, meta, teacherImgUrl, instMeta, cfg);
-        host.appendChild(node);
-        await waitImages(node);
-        var canvas = await window.html2canvas(node, {
-          scale: 2.2,
-          width: 794,
-          height: 1123,
-          windowWidth: 794,
-          windowHeight: 1123,
-          x: 0,
-          y: 0,
-          scrollX: 0,
-          scrollY: 0,
-          useCORS: true,
-          backgroundColor: cfg.colors.creamBg,
-          logging: false
-        });
-        canvases.push(canvas);
-        host.removeChild(node);
-      }
-    } finally {
-      if (host.parentNode) host.parentNode.removeChild(host);
-    }
-    return canvases;
-  }
-
-  async function exportRankingPdf(payload) {
-    var toast = typeof window.showToast === 'function' ? window.showToast : function () {};
-    toast('Generating high-resolution A4 Ranking PDF…', 'info');
-    try {
-      var canvases = await renderA4Canvases(payload);
-      var jsPDF = window.jspdf && window.jspdf.jsPDF;
-      if (!jsPDF) throw new Error('jsPDF library failed to load.');
-
-      var pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-      canvases.forEach(function (canvas, idx) {
-        if (idx > 0) pdf.addPage('a4', 'portrait');
-        var imgData = canvas.toDataURL('image/jpeg', 0.96);
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
-      });
-      pdf.save(safeSlug(payload.title || 'ranking') + '-ranking.pdf');
-      toast('Ranking PDF downloaded (' + canvases.length + ' page' + (canvases.length > 1 ? 's' : '') + ').', 'success');
-    } catch (err) {
-      console.error('Ranking PDF error:', err);
-      toast('Could not generate PDF: ' + ((err && err.message) || err), 'error');
+  function exportRankingPdf() {
+    if (window.rankingPortal && typeof window.rankingPortal.printSheet === 'function') {
+      window.rankingPortal.printSheet();
+    } else {
+      window.print();
     }
   }
 
@@ -1248,7 +958,6 @@
     buildInstituteMeta: buildInstituteMeta,
     cleanText: cleanText,
     fmtNum: fmtNum,
-    fmtPct: fmtPct,
-    _paginateRows: paginateRows
+    fmtPct: fmtPct
   };
 })();
