@@ -1482,20 +1482,20 @@
     return (
       '<div class="bg-white rounded-2xl border border-[#D8E2D0] shadow-sm overflow-hidden">' +
         '<div class="overflow-x-auto">' +
-          '<table class="w-full text-left border-collapse min-w-[680px]">' +
+          '<table class="w-full text-left border-collapse min-w-[600px] sm:min-w-[680px]">' +
             '<thead>' +
               '<tr class="bg-[#1F3D2B] text-[11px] font-extrabold uppercase tracking-wider text-[#FBF7EC] border-b-2 border-[#C9953A]">' +
-                '<th class="py-3 px-4 w-16 text-center">Rank</th>' +
-                '<th class="py-3 px-4 min-w-[210px]">Student Name</th>' +
-                (showInstitute ? '<th class="py-3 px-4 min-w-[145px]">Institute</th>' : '') +
-                (showInstitute ? '<th class="py-3 px-3 w-24 text-center">Inst. Rank</th>' : '') +
-                (showMarks ? '<th class="py-3 px-4 w-28 text-right">Marks</th>' : '') +
-                (showMarks ? '<th class="py-3 px-4 w-20 text-right">%</th>' : '') +
-                '<th class="py-3 px-4 w-24 text-right hidden sm:table-cell">Time</th>' +
-                (showWhatsAppCol ? '<th class="py-3 px-4 w-20 text-right no-print">Share</th>' : '') +
+                '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 w-14 sm:w-16 text-center">Rank</th>' +
+                '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 min-w-[175px] sm:min-w-[210px]">Student Name</th>' +
+                (showInstitute ? '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 min-w-[130px] sm:min-w-[145px]">Institute</th>' : '') +
+                (showInstitute ? '<th class="py-2.5 px-2 sm:py-3 sm:px-3 w-20 sm:w-24 text-center">Inst. Rank</th>' : '') +
+                (showMarks ? '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 w-24 sm:w-28 text-right">Marks</th>' : '') +
+                (showMarks ? '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 w-16 sm:w-20 text-right">%</th>' : '') +
+                '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 w-24 text-right hidden sm:table-cell">Time</th>' +
+                (showWhatsAppCol ? '<th class="py-2.5 px-2.5 sm:py-3 sm:px-4 w-20 text-right no-print">Share</th>' : '') +
               '</tr>' +
             '</thead>' +
-            '<tbody class="divide-y divide-[#E4EBDD] text-sm">' +
+            '<tbody class="divide-y divide-[#E4EBDD] text-xs sm:text-sm">' +
             slice.map(function (r, idx) {
               var rk = Number(r.rank);
               var isTop3 = rk > 0 && rk <= 3;
@@ -1519,34 +1519,34 @@
                 : '—';
               return (
                 '<tr class="' + rowBg + ' transition">' +
-                  '<td class="py-3 px-4 text-center align-middle">' +
-                    '<span class="inline-flex items-center justify-center w-8 h-8 rounded-full font-extrabold text-xs ' + badge + '">' + rk + '</span>' +
+                  '<td class="py-2.5 px-2.5 sm:py-3 sm:px-4 text-center align-middle">' +
+                    '<span class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-full font-extrabold text-[11px] sm:text-xs ' + badge + '">' + rk + '</span>' +
                   '</td>' +
-                  '<td class="py-3 px-4 align-middle">' +
-                    '<div class="font-bold text-[#1F3D2B] flex items-center gap-2 leading-relaxed">' +
+                  '<td class="py-2.5 px-2.5 sm:py-3 sm:px-4 align-middle">' +
+                    '<div class="font-bold text-[#1F3D2B] flex items-center gap-1.5 sm:gap-2 leading-relaxed">' +
                       '<span class="break-words">' + esc(r.student_name) + '</span>' +
                       (r.is_me ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#2F5A40] text-white shrink-0">YOU</span>' : '') +
                     '</div>' +
-                    '<div class="text-[11px] text-slate-500 font-mono mt-0.5">' +
+                    '<div class="text-[10.5px] sm:text-[11px] text-slate-500 font-mono mt-0.5">' +
                       esc(r.student_id || '') + (r.batch ? ' · ' + esc(r.batch) : '') + (r.district ? ' · ' + esc(r.district) : '') +
                     '</div>' +
                   '</td>' +
                   (showInstitute
-                    ? '<td class="py-3 px-4 align-middle">' +
-                        '<span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold leading-snug" style="background:' + chipSt.bg + ';color:' + chipSt.text + ';border:1px solid ' + chipSt.border + ';">' +
+                    ? '<td class="py-2.5 px-2.5 sm:py-3 sm:px-4 align-middle">' +
+                        '<span class="inline-block max-w-[180px] sm:max-w-none break-words px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold leading-snug" style="background:' + chipSt.bg + ';color:' + chipSt.text + ';border:1px solid ' + chipSt.border + ';">' +
                           esc(instName) +
                         '</span>' +
                       '</td>'
                     : '') +
                   (showInstitute
-                    ? '<td class="py-3 px-3 text-center align-middle">' +
+                    ? '<td class="py-2.5 px-2 sm:py-3 sm:px-3 text-center align-middle">' +
                         (instRk
                           ? '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FBF7EC] text-[#1F3D2B] border border-[#DFC58A]">#' + instRk + '</span>'
                           : '<span class="text-xs text-slate-400">—</span>') +
                       '</td>'
                     : '') +
-                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#2F5A40] tabular-nums align-middle whitespace-nowrap">' + esc(scoreStr) + '</td>' : '') +
-                  (showMarks ? '<td class="py-3 px-4 text-right font-extrabold text-[#1F3D2B] tabular-nums align-middle whitespace-nowrap">' + esc(fmtPct(r.percentage)) + '</td>' : '') +
+                  (showMarks ? '<td class="py-2.5 px-2.5 sm:py-3 sm:px-4 text-right font-extrabold text-[#2F5A40] tabular-nums align-middle whitespace-nowrap">' + esc(scoreStr) + '</td>' : '') +
+                  (showMarks ? '<td class="py-2.5 px-2.5 sm:py-3 sm:px-4 text-right font-extrabold text-[#1F3D2B] tabular-nums align-middle whitespace-nowrap">' + esc(fmtPct(r.percentage)) + '</td>' : '') +
                   '<td class="py-3 px-4 text-right text-xs font-medium text-slate-500 hidden sm:table-cell tabular-nums align-middle whitespace-nowrap">' + fmtTime(r.time_taken_sec) + '</td>' +
                   (showWhatsAppCol
                     ? '<td class="py-3 px-4 text-right align-middle no-print">' +
@@ -1647,6 +1647,35 @@
      DEDICATED PRINT SHEET (FULL LIST, CLEAN A4 MARGINS, ZERO URL CHROME)
      ------------------------------------------------------------------- */
   var printListenersBound = false;
+  var savedPrintDocTitle = null;
+
+  function buildSafePrintTitle(examTitle) {
+    var raw = cleanText(examTitle || '').trim();
+    var safe = raw
+      .replace(/[\\/:*?"<>|]/g, ' ')
+      .replace(/[\x00-\x1F\x7F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!safe) return 'Exam Ranking';
+    if (/ranking/i.test(safe)) return safe.slice(0, 120);
+    return (safe + ' - Ranking').slice(0, 120);
+  }
+
+  function applyPrintDocTitle(snap) {
+    if (savedPrintDocTitle === null) {
+      savedPrintDocTitle = document.title;
+    }
+    var titleText = snap && snap.title ? snap.title : '';
+    document.title = buildSafePrintTitle(titleText);
+  }
+
+  function restorePrintState() {
+    if (document.body) document.body.classList.remove('rk-print-active');
+    if (savedPrintDocTitle !== null) {
+      document.title = savedPrintDocTitle;
+      savedPrintDocTitle = null;
+    }
+  }
 
   function ensurePrintSheetInfra() {
     if (!document.head || !document.body) return null;
@@ -1676,17 +1705,23 @@
         '  #rk-print-sheet .rk-print-podium-table,\n' +
         '  #rk-print-sheet .rk-print-podium-table tr,\n' +
         '  #rk-print-sheet .rk-print-header,\n' +
-        '  #rk-print-sheet .rk-print-legend {\n' +
+        '  #rk-print-sheet .rk-print-legend,\n' +
+        '  #rk-print-sheet .rk-print-footer {\n' +
         '    break-inside: avoid !important;\n' +
         '    page-break-inside: avoid !important;\n' +
         '  }\n' +
         '  #rk-print-sheet .rk-print-footer {\n' +
-        '    position: fixed;\n' +
-        '    left: 10mm;\n' +
-        '    right: 10mm;\n' +
-        '    bottom: 5mm;\n' +
-        '    z-index: 20;\n' +
+        '    position: static !important;\n' +
+        '    margin-top: 10px;\n' +
         '  }\n' +
+        '}\n' +
+        '@media print and (max-width: 560px) {\n' +
+        '  #rk-print-sheet .rk-print-frame-cell { padding: 0 4mm 4mm 4mm !important; }\n' +
+        '  #rk-print-sheet .rk-print-header { padding: 8px 10px !important; }\n' +
+        '  #rk-print-sheet .rk-print-podium-table td { padding: 6px 5px !important; }\n' +
+        '  #rk-print-sheet .rk-print-table th,\n' +
+        '  #rk-print-sheet .rk-print-table td { padding: 5px 4px !important; font-size: 9px !important; }\n' +
+        '  #rk-print-sheet .rk-print-footer { padding: 6px 8px !important; font-size: 8.5px !important; }\n' +
         '}';
       document.head.appendChild(style);
     }
@@ -1703,19 +1738,22 @@
       window.addEventListener('beforeprint', function () {
         var st = getState();
         if (st && st.currentUser && isAdmin() && st.activeRoute === 'rankings') {
-          syncCurrentPrintSheet();
+          var snap = getActiveBoardSnapshot();
+          var visibleRows = applySearchFilter(snap.rows);
+          syncPrintSheet(snap, visibleRows);
           document.body.classList.add('rk-print-active');
+          applyPrintDocTitle(snap);
         }
       });
       window.addEventListener('afterprint', function () {
-        document.body.classList.remove('rk-print-active');
+        restorePrintState();
       });
     }
     return sheet;
   }
 
   function clearPrintSheet() {
-    if (document.body) document.body.classList.remove('rk-print-active');
+    restorePrintState();
     var style = document.getElementById('rk-print-style');
     if (style && style.parentNode) style.parentNode.removeChild(style);
     var sheet = document.getElementById('rk-print-sheet');
@@ -1747,16 +1785,16 @@
             '<div style="font-family:' + fontSi + ';font-size:10.5px;font-weight:800;color:#2F5A40;letter-spacing:0.02em;line-height:1.3;">' +
               esc(subject) + ' · <span style="color:#1F3D2B;">' + esc(teacher) + '</span>' +
             '</div>' +
-            '<div style="font-family:' + fontSi + ';font-size:16px;font-weight:800;color:#1F3D2B;line-height:1.32;margin-top:2px;word-break:normal;overflow-wrap:break-word;">' +
+            '<div style="font-family:' + fontSi + ';font-size:15.5px;font-weight:800;color:#1F3D2B;line-height:1.34;margin-top:2px;word-break:normal;overflow-wrap:break-word;">' +
               esc(snap.title) +
             '</div>' +
             (filterLabel
-              ? '<div style="font-family:' + fontSi + ';font-size:10.5px;font-weight:700;color:#2F5A40;line-height:1.35;margin-top:3px;">' + esc(filterLabel) + '</div>'
+              ? '<div style="font-family:' + fontSi + ';font-size:10.5px;font-weight:700;color:#2F5A40;line-height:1.35;margin-top:3px;word-break:normal;overflow-wrap:break-word;">' + esc(filterLabel) + '</div>'
               : '') +
           '</td>' +
-          '<td style="width:175px;vertical-align:middle;text-align:right;">' +
-            '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#FFFFFF;border:1px solid #D8E2D0;font-family:' + fontUi + ';font-size:10px;font-weight:700;color:#1F3D2B;margin-bottom:4px;">Date: ' + esc(todayLabel) + '</span><br/>' +
-            '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#1F3D2B;font-family:' + fontUi + ';font-size:10px;font-weight:800;color:#FBF7EC;">' + esc(rows.length) + ' Students</span>' +
+          '<td style="width:136px;vertical-align:middle;text-align:right;white-space:nowrap;">' +
+            '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#FFFFFF;border:1px solid #D8E2D0;font-family:' + fontUi + ';font-size:9.8px;font-weight:700;color:#1F3D2B;margin-bottom:4px;">Date: ' + esc(todayLabel) + '</span><br/>' +
+            '<span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#1F3D2B;font-family:' + fontUi + ';font-size:9.8px;font-weight:800;color:#FBF7EC;">' + esc(rows.length) + ' Students</span>' +
           '</td>' +
         '</tr></table>' +
       '</div>';
@@ -1766,7 +1804,7 @@
     if (top3.length) {
       var ordered = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3;
       podiumBlock =
-        '<table class="rk-print-podium-table" style="width:100%;border-collapse:separate;border-spacing:8px 0;table-layout:fixed;margin:0 -8px 10px -8px;">' +
+        '<table class="rk-print-podium-table" style="width:100%;border-collapse:separate;border-spacing:6px 0;table-layout:fixed;margin:0 0 10px 0;">' +
           '<tr>' +
           ordered.map(function (row) {
             var rk = Number(row.rank);
@@ -1779,16 +1817,16 @@
               ? fmtNum(row.score) + (row.total_marks ? ' / ' + fmtNum(row.total_marks) : '')
               : '—';
             return (
-              '<td style="vertical-align:stretch;background:' + bg + ';border:1.5px solid ' + borderCol + ';border-radius:12px;padding:9px 8px;text-align:center;">' +
-                '<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:' + pillBg + ';color:' + pillTxt + ';font-family:' + fontUi + ';font-size:9.5px;font-weight:800;">#' + rk + ' · ' + label + '</span>' +
-                '<div style="margin-top:5px;font-family:' + fontSi + ';font-size:11.5px;font-weight:800;color:#1F3D2B;line-height:1.38;word-break:normal;overflow-wrap:break-word;">' + esc(row.student_name || 'Student') + '</div>' +
+              '<td style="vertical-align:stretch;background:' + bg + ';border:1.5px solid ' + borderCol + ';border-radius:12px;padding:8px 7px;text-align:center;">' +
+                '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:' + pillBg + ';color:' + pillTxt + ';font-family:' + fontUi + ';font-size:9.2px;font-weight:800;">#' + rk + ' · ' + label + '</span>' +
+                '<div style="margin-top:5px;font-family:' + fontSi + ';font-size:11.2px;font-weight:800;color:#1F3D2B;line-height:1.4;word-break:normal;overflow-wrap:anywhere;">' + esc(row.student_name || 'Student') + '</div>' +
                 (showInstitute
-                  ? '<div style="margin-top:2px;font-family:' + fontSi + ';font-size:9.5px;font-weight:600;color:#6B7568;line-height:1.3;word-break:normal;overflow-wrap:break-word;">' + esc(row.institute || 'Unassigned') + '</div>'
+                  ? '<div style="margin-top:2px;font-family:' + fontSi + ';font-size:9.2px;font-weight:600;color:#6B7568;line-height:1.32;word-break:normal;overflow-wrap:anywhere;">' + esc(row.institute || 'Unassigned') + '</div>'
                   : '') +
                 (showMarks
-                  ? '<div style="margin-top:5px;display:inline-block;padding:2px 8px;border-radius:8px;background:#E4EBDD;border:1px solid #C7D6BC;font-family:' + fontUi + ';font-size:11px;font-weight:800;color:#1F3D2B;">' +
+                  ? '<div style="margin-top:5px;display:inline-block;padding:2px 7px;border-radius:8px;background:#E4EBDD;border:1px solid #C7D6BC;font-family:' + fontUi + ';font-size:10.5px;font-weight:800;color:#1F3D2B;">' +
                       '<span style="color:#2F5A40;">' + esc(fmtPct(row.percentage)) + '</span> ' +
-                      '<span style="font-size:9.5px;color:#475569;font-weight:700;">(' + esc(scoreTxt) + ')</span>' +
+                      '<span style="font-size:9.2px;color:#475569;font-weight:700;">(' + esc(scoreTxt) + ')</span>' +
                     '</div>'
                   : '') +
               '</td>'
@@ -1798,15 +1836,22 @@
         '</table>';
     }
 
-    var thCss = 'padding:7px 8px;font-family:' + fontUi + ';font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#FBF7EC;background:#1F3D2B;border-bottom:2px solid #C9953A;vertical-align:middle;box-sizing:border-box;';
+    var thCss = 'padding:7px 7px;font-family:' + fontUi + ';font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:#FBF7EC;background:#1F3D2B;border-bottom:2px solid #C9953A;vertical-align:middle;box-sizing:border-box;';
+    var wRank = showInstitute && showMarks ? '8%' : (showInstitute || showMarks ? '10%' : '14%');
+    var wName = showInstitute && showMarks ? '35%' : (showInstitute ? '46%' : (showMarks ? '58%' : '86%'));
+    var wInst = showMarks ? '24%' : '30%';
+    var wInstRk = showMarks ? '10%' : '14%';
+    var wMarks = showInstitute ? '14%' : '20%';
+    var wPct = showInstitute ? '9%' : '12%';
+
     var colgroup =
       '<colgroup>' +
-        '<col style="width:48px;" />' +
-        '<col />' +
-        (showInstitute ? '<col style="width:172px;" />' : '') +
-        (showInstitute ? '<col style="width:64px;" />' : '') +
-        (showMarks ? '<col style="width:96px;" />' : '') +
-        (showMarks ? '<col style="width:54px;" />' : '') +
+        '<col style="width:' + wRank + ';" />' +
+        '<col style="width:' + wName + ';" />' +
+        (showInstitute ? '<col style="width:' + wInst + ';" />' : '') +
+        (showInstitute ? '<col style="width:' + wInstRk + ';" />' : '') +
+        (showMarks ? '<col style="width:' + wMarks + ';" />' : '') +
+        (showMarks ? '<col style="width:' + wPct + ';" />' : '') +
       '</colgroup>';
 
     var rowsHtml = rows.map(function (r, idx) {
@@ -1815,7 +1860,7 @@
       var isTop10 = rk > 0 && rk <= 10;
       var bg = isTop3 ? '#FBF5E4' : (idx % 2 === 1 ? '#FFFDF7' : '#FFFFFF');
       var borderBot = idx === rows.length - 1 ? 'border-bottom:1.5px solid #D8E2D0;' : 'border-bottom:1px solid #E4EBDD;';
-      var tdCss = 'padding:6.5px 8px;vertical-align:middle;box-sizing:border-box;background:' + bg + ';' + borderBot;
+      var tdCss = 'padding:6.5px 7px;vertical-align:middle;box-sizing:border-box;background:' + bg + ';' + borderBot;
       var circleBg = isTop10 ? '#1F3D2B' : '#F3EEDC';
       var circleTxt = isTop10 ? '#FBF7EC' : '#1F3D2B';
       var circleBorder = isTop10 ? '2px solid #C9953A' : '1px solid #DFC58A';
@@ -1831,29 +1876,29 @@
       return (
         '<tr class="rk-print-tr">' +
           '<td style="' + tdCss + 'border-left:1.5px solid #D8E2D0;text-align:center;">' +
-            '<span style="display:inline-block;width:24px;height:24px;line-height:20px;text-align:center;border-radius:999px;background:' + circleBg + ';color:' + circleTxt + ';border:' + circleBorder + ';font-family:' + fontUi + ';font-size:10px;font-weight:800;box-sizing:border-box;">' + rk + '</span>' +
+            '<span style="display:inline-block;width:23px;height:23px;line-height:19px;text-align:center;border-radius:999px;background:' + circleBg + ';color:' + circleTxt + ';border:' + circleBorder + ';font-family:' + fontUi + ';font-size:9.8px;font-weight:800;box-sizing:border-box;">' + rk + '</span>' +
           '</td>' +
           '<td style="' + tdCss + 'text-align:left;">' +
-            '<div style="font-family:' + fontSi + ';font-size:11.2px;font-weight:700;color:#1F3D2B;line-height:1.44;word-break:normal;overflow-wrap:break-word;">' + esc(r.student_name || 'Student') + '</div>' +
-            (subMeta ? '<div style="font-family:' + fontMono + ';font-size:9px;font-weight:600;color:#64748B;line-height:1.3;margin-top:1.5px;word-break:normal;overflow-wrap:break-word;">' + esc(subMeta) + '</div>' : '') +
+            '<div style="font-family:' + fontSi + ';font-size:11px;font-weight:700;color:#1F3D2B;line-height:1.46;word-break:normal;overflow-wrap:anywhere;">' + esc(r.student_name || 'Student') + '</div>' +
+            (subMeta ? '<div style="font-family:' + fontMono + ';font-size:8.8px;font-weight:600;color:#64748B;line-height:1.32;margin-top:1.5px;word-break:normal;overflow-wrap:anywhere;">' + esc(subMeta) + '</div>' : '') +
           '</td>' +
           (showInstitute
             ? '<td style="' + tdCss + 'text-align:left;">' +
-                '<span style="display:inline-block;max-width:100%;box-sizing:border-box;padding:2.5px 7px;border-radius:7px;background:' + chipSt.bg + ';color:' + chipSt.text + ';border:1px solid ' + chipSt.border + ';font-family:' + fontSi + ';font-size:9.6px;font-weight:700;line-height:1.34;word-break:normal;overflow-wrap:break-word;">' + esc(instName) + '</span>' +
+                '<span style="display:inline-block;max-width:100%;box-sizing:border-box;padding:2.5px 6px;border-radius:7px;background:' + chipSt.bg + ';color:' + chipSt.text + ';border:1px solid ' + chipSt.border + ';font-family:' + fontSi + ';font-size:9.4px;font-weight:700;line-height:1.35;word-break:normal;overflow-wrap:anywhere;">' + esc(instName) + '</span>' +
               '</td>'
             : '') +
           (showInstitute
             ? '<td style="' + tdCss + 'text-align:center;">' +
                 (instRk
-                  ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#FBF7EC;border:1px solid #DFC58A;font-family:' + fontUi + ';font-size:9.8px;font-weight:800;color:#1F3D2B;">#' + instRk + '</span>'
+                  ? '<span style="display:inline-block;padding:2px 6px;border-radius:999px;background:#FBF7EC;border:1px solid #DFC58A;font-family:' + fontUi + ';font-size:9.6px;font-weight:800;color:#1F3D2B;white-space:nowrap;">#' + instRk + '</span>'
                   : '<span style="color:#94A3B8;font-size:10px;">—</span>') +
               '</td>'
             : '') +
           (showMarks
-            ? '<td style="' + tdCss + 'text-align:right;font-family:' + fontUi + ';font-size:11px;font-weight:800;color:#2F5A40;white-space:nowrap;">' + esc(scoreStr) + '</td>'
+            ? '<td style="' + tdCss + 'text-align:right;font-family:' + fontUi + ';font-size:10.6px;font-weight:800;color:#2F5A40;white-space:nowrap;">' + esc(scoreStr) + '</td>'
             : '') +
           (showMarks
-            ? '<td style="' + tdCss + 'border-right:1.5px solid #D8E2D0;text-align:right;font-family:' + fontUi + ';font-size:11px;font-weight:800;color:#1F3D2B;white-space:nowrap;">' + esc(fmtPct(r.percentage)) + '</td>'
+            ? '<td style="' + tdCss + 'border-right:1.5px solid #D8E2D0;text-align:right;font-family:' + fontUi + ';font-size:10.6px;font-weight:800;color:#1F3D2B;white-space:nowrap;">' + esc(fmtPct(r.percentage)) + '</td>'
             : '') +
         '</tr>'
       );
@@ -1870,8 +1915,8 @@
         '</div>'
       : '';
 
-    var fixedFooterHtml =
-      '<div class="rk-print-footer" style="background:#FBF7EC;border:1px solid #D8E2D0;border-top:1.5px solid #C9953A;border-radius:10px;padding:5px 12px;font-family:' + fontUi + ';font-size:9.5px;font-weight:700;color:#1F3D2B;">' +
+    var sheetFooterHtml =
+      '<div class="rk-print-footer" style="margin-top:10px;background:#FBF7EC;border:1px solid #D8E2D0;border-top:1.5px solid #C9953A;border-radius:10px;padding:6px 12px;font-family:' + fontUi + ';font-size:9.5px;font-weight:700;color:#1F3D2B;">' +
         '<table style="width:100%;border-collapse:collapse;"><tr>' +
           '<td style="text-align:left;"><span style="color:#2F5A40;font-weight:800;">WhatsApp:</span> ' + esc(phone) + '</td>' +
           '<td style="text-align:right;color:#6B7568;">Generated on ' + esc(todayLabel) + ' &nbsp;·&nbsp; <span style="color:#1F3D2B;font-weight:800;">Total: ' + esc(rows.length) + ' Students</span></td>' +
@@ -1880,9 +1925,9 @@
 
     return (
       '<table class="rk-print-frame">' +
-        '<thead><tr><td style="height:9mm;padding:0;border:none;"></td></tr></thead>' +
-        '<tfoot><tr><td style="height:15mm;padding:0;border:none;"></td></tr></tfoot>' +
-        '<tbody><tr><td style="padding:0 10mm 2mm 10mm;border:none;vertical-align:top;">' +
+        '<thead><tr><td style="height:8mm;padding:0;border:none;"></td></tr></thead>' +
+        '<tfoot><tr><td style="height:8mm;padding:0;border:none;"></td></tr></tfoot>' +
+        '<tbody><tr><td class="rk-print-frame-cell" style="padding:0 9mm 2mm 9mm;border:none;vertical-align:top;">' +
           headerHtml +
           podiumBlock +
           '<table class="rk-print-table">' +
@@ -1898,9 +1943,9 @@
             '<tbody>' + rowsHtml + '</tbody>' +
           '</table>' +
           legendHtml +
+          sheetFooterHtml +
         '</td></tr></tbody>' +
-      '</table>' +
-      fixedFooterHtml
+      '</table>'
     );
   }
 
@@ -1928,13 +1973,14 @@
     }
     syncPrintSheet(snap, visibleRows);
     document.body.classList.add('rk-print-active');
+    applyPrintDocTitle(snap);
     setTimeout(function () {
       try {
         window.print();
       } finally {
         setTimeout(function () {
-          document.body.classList.remove('rk-print-active');
-        }, 400);
+          restorePrintState();
+        }, 1200);
       }
     }, 30);
   }
