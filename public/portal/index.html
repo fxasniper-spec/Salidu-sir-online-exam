@@ -3140,12 +3140,19 @@
         ? window.__classproScopedUsers()
         : (state.data && state.data.users ? state.data.users : []);
       const { filteredStudents } = getStudentFilterStats(scopeUsers);
+      const sortedStudents = (filteredStudents || []).slice().sort(function (a, b) {
+        const nameA = String((a && a.name) || '').trim();
+        const nameB = String((b && b.name) || '').trim();
+        const cmp = nameA.localeCompare(nameB, undefined, { sensitivity: 'base', numeric: true });
+        if (cmp !== 0) return cmp;
+        return String((a && a.id) || '').localeCompare(String((b && b.id) || ''), undefined, { sensitivity: 'base', numeric: true });
+      });
       const scopeLabel = getStudentScopeLabel();
       const extraFilters = [];
       if (state.studentFilter && state.studentFilter !== 'All') extraFilters.push(state.studentFilter + ' Only');
       if ((state.studentSearch || '').trim()) extraFilters.push('Search: "' + state.studentSearch.trim() + '"');
       return {
-        students: filteredStudents,
+        students: sortedStudents,
         scopeLabel: scopeLabel,
         extraLabel: extraFilters.join(' · ')
       };
@@ -3161,46 +3168,6 @@
       const base = clean || 'Class';
       return (base + ' - Student IDs').slice(0, 120);
     }
-
-    async function copyClassStudentIdsList() {
-      const ctx = getActiveFilteredStudentsExportContext();
-      if (!ctx.students.length) {
-        showToast('No students match the current filter to copy.', 'error');
-        return;
-      }
-      const siteCfg = window.SITE_CONFIG || {};
-      const portalBrand = (state.data && state.data.settings && state.data.settings.instituteName) || siteCfg.brandShort || 'සලිදු මදුක්‍රිශාන්';
-      const header = '*' + portalBrand + ' — ' + ctx.scopeLabel + '*\nTotal Students: ' + ctx.students.length + (ctx.extraLabel ? ' (' + ctx.extraLabel + ')' : '');
-      const lines = ctx.students.map(function (s, idx) {
-        return (idx + 1) + '. ' + String(s.name || 'Student').trim() + ' — ' + String(s.id || '').trim();
-      });
-      const text = header + '\n\n' + lines.join('\n');
-      let copied = false;
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
-        } catch (_) {}
-      }
-      if (!copied) {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.setAttribute('readonly', '');
-          ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
-          document.body.appendChild(ta);
-          ta.select();
-          copied = document.execCommand('copy');
-          document.body.removeChild(ta);
-        } catch (_) {}
-      }
-      if (copied) {
-        showToast('Copied ' + ctx.students.length + ' student name & ID' + (ctx.students.length === 1 ? '' : 's') + ' to clipboard.', 'success');
-      } else {
-        showToast('Could not copy automatically. Please use Export Class IDs (PDF) instead.', 'error');
-      }
-    }
-    window.copyClassStudentIdsList = copyClassStudentIdsList;
 
     function exportClassStudentIdsPdf() {
       const ctx = getActiveFilteredStudentsExportContext();
@@ -3414,9 +3381,6 @@
               ${renderStudentCountBadgeHtml()}
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="copyClassStudentIdsList()" title="Copy filtered student names & IDs for WhatsApp" class="px-3 py-1.5 rounded-xl bg-white hover:bg-[#F3EEDC] text-[#1F3D2B] border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition">
-                <i data-lucide="copy" class="w-3.5 h-3.5 text-[#2F5A40]"></i> Copy List
-              </button>
               <button type="button" onclick="exportClassStudentIdsPdf()" title="Print or Save filtered Class Student IDs as PDF" class="px-3.5 py-1.5 rounded-xl bg-[#2F5A40] hover:bg-[#1F3D2B] text-[#FBF7EC] text-xs font-bold shadow-xs inline-flex items-center gap-1.5 transition">
                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Export Class IDs (PDF)
               </button>
