@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>සලිදු මදුක්‍රිශාන් | මාර්ගගත විභාග ද්වාරය (Online Exam Portal)</title>
   <meta name="description" content="උසස් පෙළ සිංහල — සලිදු මදුක්‍රිශාන් | Online MCQ &amp; PDF Examination Portal for G.C.E. A/L Sinhala Students" />
   <meta property="og:title" content="සලිදු මදුක්‍රිශාන් | මාර්ගගත විභාග ද්වාරය" />
@@ -130,8 +130,8 @@
     .tabular-nums { font-variant-numeric: tabular-nums; }
 
     /* App canvas and shared content rhythm */
-    #app { min-height: 100vh; }
-    #app .min-h-screen { min-height: 100vh; }
+    #app { min-height: 100vh; min-height: 100dvh; }
+    #app .min-h-screen, #app .min-h-dvh { min-height: 100vh; min-height: 100dvh; }
     #app .bg-slate-50, #app .bg-slate-100 { background-color: #FBF7EC !important; }
     #app .text-slate-900 { color: #1F2A24 !important; }
     #app .text-slate-500, #app .text-slate-400 { color: #6B7568 !important; }
@@ -195,6 +195,28 @@
       background: #1F3D2B !important;
       border-right: 1px solid rgba(251, 247, 236, .10);
       box-shadow: 8px 0 28px rgba(30, 60, 40, .14);
+      height: 100vh;
+      height: 100dvh;
+    }
+    #app aside nav {
+      -webkit-overflow-scrolling: touch;
+    }
+    #app aside .portal-sidebar-footer {
+      padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    }
+    @media (max-height: 460px) {
+      #app aside {
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      #app aside > div {
+        height: auto;
+        min-height: 100%;
+      }
+      #app aside nav {
+        overflow-y: visible;
+        flex: 1 0 auto;
+      }
     }
     #app aside nav::-webkit-scrollbar { width: 5px; }
     #app aside nav::-webkit-scrollbar-track { background: transparent; }
@@ -297,7 +319,7 @@
 <body class="antialiased selection:bg-[#F1E2BE] selection:text-[#1F3D2B]">
 
   <!-- Root Container -->
-  <div id="app" class="min-h-screen flex flex-col"></div>
+  <div id="app" class="min-h-dvh flex flex-col"></div>
 
   <!-- Custom Modal / Confirm Dialog Container -->
   <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1F3D2B]/55 backdrop-blur-sm p-4"></div>
@@ -1751,7 +1773,7 @@
       ].filter(Boolean);
 
       return `
-        <div class="min-h-screen flex flex-col bg-white text-[#1F2A24]">
+        <div class="min-h-dvh flex flex-col bg-white text-[#1F2A24]">
           <!-- TOP STICKY NAVIGATION BAR -->
           <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#1F3D2B]/12">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -2362,7 +2384,7 @@
       const authPhone = (typeof getLandingConfig === 'function' && getLandingConfig().teacherPhone) || '';
       const authTelHref = authPhone ? ('tel:' + String(authPhone).replace(/[^+\d]/g, '')) : '';
       return `
-        <div class="min-h-screen grid lg:grid-cols-12 bg-[#FBF7EC]">
+        <div class="min-h-dvh grid lg:grid-cols-12 bg-[#FBF7EC]">
           <!-- Left Academic Brand Panel (Deep Forest Green #1F3D2B) -->
           <div class="hidden lg:flex lg:col-span-6 bg-[#1F3D2B] text-[#FBF7EC] p-12 flex-col justify-between relative overflow-hidden">
             <div class="relative z-10 flex items-center justify-between gap-3.5">
@@ -2646,14 +2668,14 @@
       const isAdmin = user.role === 'admin';
 
       return `
-        <div class="min-h-screen lg:h-screen lg:overflow-hidden flex bg-slate-50">
+        <div class="min-h-dvh lg:h-dvh lg:overflow-hidden flex bg-slate-50">
           <!-- Mobile Sidebar Backdrop -->
           ${state.mobileSidebarOpen ? `
             <div onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-30 lg:hidden"></div>
           ` : ''}
 
           <!-- Fixed Desktop Sidebar / Mobile Drawer -->
-          <aside class="fixed inset-y-0 left-0 z-40 h-screen h-[100dvh] w-64 bg-slate-900 text-slate-200 transition-transform duration-300 ${state.mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} shrink-0 no-print">
+          <aside class="fixed inset-y-0 left-0 z-40 h-dvh w-64 bg-slate-900 text-slate-200 transition-transform duration-300 ${state.mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} shrink-0 overflow-hidden no-print">
             <div class="flex flex-col h-full min-h-0">
               <!-- Brand Header (fixed) -->
               <div class="shrink-0 p-5 flex items-center justify-between gap-2 border-b border-slate-800">
@@ -2685,7 +2707,7 @@
               </nav>
 
               <!-- User Profile & Sign Out Footer (pinned bottom) -->
-              <div class="shrink-0 p-4 border-t border-slate-800 bg-slate-950/40">
+              <div class="shrink-0 p-4 border-t border-slate-800 bg-slate-950/40 portal-sidebar-footer">
                 <div class="flex items-center gap-3 mb-3">
                   <div class="w-10 h-10 rounded-xl ${isAdmin ? 'bg-[#F1E2BE] text-[#1F3D2B]' : 'bg-[#2F5A40] text-[#FBF7EC]'} font-bold flex items-center justify-center text-sm shrink-0">
                     ${user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
@@ -2703,7 +2725,7 @@
           </aside>
 
           <!-- Main Content Area (independent scroll on desktop) -->
-          <div class="flex-1 flex flex-col min-w-0 lg:pl-64 lg:h-screen lg:overflow-hidden">
+          <div class="flex-1 flex flex-col min-w-0 lg:pl-64 lg:h-dvh lg:overflow-hidden">
             <!-- Top Header Bar -->
             <header class="sticky lg:static top-0 z-20 shrink-0 bg-white/95 backdrop-blur-md border-b border-[#1F3D2B]/12 px-4 sm:px-8 h-16 flex items-center justify-between no-print">
               <div class="flex items-center gap-3 min-w-0">
@@ -7398,7 +7420,7 @@
       const answeredCount = Object.keys(exam.answers).length;
 
       return `
-        <div class="min-h-screen bg-slate-100 flex flex-col">
+        <div class="min-h-dvh bg-slate-100 flex flex-col">
           <!-- Focus Mode Top Header -->
           <header class="bg-slate-900 text-white px-4 sm:px-8 py-4 flex items-center justify-between shadow-md sticky top-0 z-30">
             <div class="flex items-center gap-3 min-w-0">

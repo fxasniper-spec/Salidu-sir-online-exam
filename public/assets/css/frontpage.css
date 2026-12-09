@@ -162,7 +162,9 @@
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-top: 1px solid var(--border-subtle);
-  padding: 14px 20px 20px;
+  padding: 14px 20px calc(20px + env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 68px);
+  overflow-y: auto;
   box-shadow: 0 14px 30px var(--shadow);
 }
 

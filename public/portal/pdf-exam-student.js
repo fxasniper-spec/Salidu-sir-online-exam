@@ -1756,7 +1756,7 @@
   function examPage() {
     var answered = Object.keys(S.answers).length, total = Number(S.exam.question_count);
     var loadCopy = getPdfLoadingCopy();
-    return '<div id="pdfx-exam-shell" data-attempt-id="' + esc(S.attempt && S.attempt.id ? S.attempt.id : '') + '" class="h-screen flex flex-col bg-slate-100 overflow-hidden">' +
+    return '<div id="pdfx-exam-shell" data-attempt-id="' + esc(S.attempt && S.attempt.id ? S.attempt.id : '') + '" class="h-dvh flex flex-col bg-slate-100 overflow-hidden">' +
       /* Persistent offline / retry submission banner */
       '<div id="pdfx-offline-banner" class="' + (S.submitFailed ? '' : 'hidden ') + 'shrink-0 bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs font-bold text-amber-900 flex items-center justify-between gap-2 z-30">' +
         '<span>Network issue detected — all marked answers are safely stored locally.</span>' +
