@@ -283,9 +283,19 @@
     /* Responsive behavior */
     @media (max-width: 1023px) {
       #app aside { z-index: 45; }
-      #portal-main-scroll {
+      #portal-main-scroll,
+      #mcq-exam-body-lock {
         padding-bottom: calc(24px + env(safe-area-inset-bottom));
       }
+      #modal-root {
+        padding-bottom: calc(16px + env(safe-area-inset-bottom));
+      }
+    }
+    @media (max-width: 1023px), (hover: none) and (pointer: coarse) {
+      #app button, #app a { touch-action: manipulation; }
+      #app input:not([type="checkbox"]):not([type="radio"]),
+      #app select,
+      #app textarea { font-size: 16px; }
     }
     @media (max-width: 767px) {
       #app .max-w-7xl { max-width: 100%; }
@@ -294,11 +304,18 @@
       #app .grid { min-width: 0; }
       #app table { min-width: 640px; }
       #app .overflow-x-auto { -webkit-overflow-scrolling: touch; }
-      #app button, #app a { touch-action: manipulation; }
       #app .px-8 { padding-left: 1rem; padding-right: 1rem; }
-      #app input:not([type="checkbox"]):not([type="radio"]),
-      #app select,
-      #app textarea { font-size: 16px; }
+    }
+    @media (max-height: 500px) and (max-width: 1023px) {
+      #mcq-exam-header { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+      #pdfx-exam-shell header { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+      #pdfx-subtoolbar { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+      #pdfx-answerbar {
+        padding-top: 0.375rem;
+        padding-bottom: calc(6px + env(safe-area-inset-bottom));
+      }
+      #pdfx-answerbar .pdfx-bar-meta { margin-bottom: 0.375rem; }
+      #pdfx-answerbar .pdfx-bar-opt { height: 2.25rem; }
     }
     #pdfx-pdf-scroll { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     @media (prefers-reduced-motion: reduce) {
@@ -329,7 +346,7 @@
   <div id="app" class="min-h-dvh flex flex-col"></div>
 
   <!-- Custom Modal / Confirm Dialog Container -->
-  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1F3D2B]/55 backdrop-blur-sm p-4"></div>
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1F3D2B]/55 backdrop-blur-sm p-3 sm:p-4"></div>
 
   <!-- Toast Notification Container -->
   <div id="toast-root" class="fixed bottom-[calc(16px+env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 flex flex-col items-stretch sm:items-end gap-2 max-w-full sm:max-w-sm pointer-events-none"></div>
@@ -1123,17 +1140,17 @@
     function showConfirmDialog({ title, message, confirmText = 'Confirm', danger = false, onConfirm }) {
       pendingConfirmCallback = onConfirm;
       openCustomModal(`
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
-          <div class="flex items-start gap-3.5">
+        <div class="bg-white rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-100">
+          <div class="flex items-start gap-3.5 min-w-0">
             <div class="w-10 h-10 rounded-xl ${danger ? 'bg-rose-50 text-rose-600' : 'bg-[#F3EEDC] text-[#2F5A40]'} flex items-center justify-center shrink-0">
               <i data-lucide="${danger ? 'alert-triangle' : 'help-circle'}" class="w-5 h-5"></i>
             </div>
-            <div>
-              <h3 class="text-base font-extrabold text-slate-900">${escHtml(title)}</h3>
-              <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">${escHtml(message)}</p>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-base font-extrabold text-slate-900 break-words">${escHtml(title)}</h3>
+              <p class="text-xs text-slate-500 mt-1.5 leading-relaxed break-words">${escHtml(message)}</p>
             </div>
           </div>
-          <div class="mt-6 pt-4 border-t border-[#1F3D2B]/12 flex justify-end gap-2.5">
+          <div class="mt-6 pt-4 border-t border-[#1F3D2B]/12 flex flex-wrap justify-end gap-2.5">
             <button type="button" onclick="closeCustomModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white text-[#1F2A24] border border-[#1F3D2B]/12 hover:bg-[#FBF7EC] transition">
               Cancel
             </button>
@@ -7362,48 +7379,48 @@
       const totalQ = paper.questions.length;
       const isFlagged = !!exam.flagged[q.id];
       return `
-        <div>
-          <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
             <span class="px-3 py-1 rounded-xl bg-[#F3EEDC] text-[#2F5A40] text-xs font-extrabold">
               Question ${exam.currentIndex + 1} of ${totalQ} (${q.marks} Marks)
             </span>
 
-            <button id="mcq-flag-btn" onclick="toggleFlagQuestion('${escHtml(q.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${isFlagged ? 'bg-amber-100 text-[#1F3D2B] border border-amber-300' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            <button id="mcq-flag-btn" onclick="toggleFlagQuestion('${escHtml(q.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition shrink-0 ${isFlagged ? 'bg-amber-100 text-[#1F3D2B] border border-amber-300' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
               <i data-lucide="flag" class="w-3.5 h-3.5"></i> <span>${isFlagged ? 'Flagged' : t('flagQuestion')}</span>
             </button>
           </div>
 
-          <h2 class="text-lg sm:text-xl font-normal text-slate-900 mt-6 leading-relaxed">
+          <h2 class="text-base sm:text-xl font-normal text-slate-900 mt-5 sm:mt-6 leading-relaxed break-words">
             ${formatRichQuestionText(q.text)}
           </h2>
 
-          <div id="mcq-options-list" class="space-y-3 mt-6">
+          <div id="mcq-options-list" class="space-y-2.5 sm:space-y-3 mt-5 sm:mt-6">
             ${q.options.map((opt, idx) => {
               const selected = exam.answers[q.id] === idx;
               const letter = String.fromCharCode(65 + idx);
               return `
-                <button type="button" data-opt-idx="${idx}" onclick="selectExamOption('${escHtml(q.id)}', ${idx})" class="w-full text-left p-4 rounded-2xl border-2 transition flex items-center gap-3.5 ${selected ? 'border-[#C9953A] bg-[#F3EEDC] text-[#1F3D2B] shadow-sm' : 'border-slate-200 hover:border-[#C9953A] hover:bg-slate-50 text-slate-800'}">
+                <button type="button" data-opt-idx="${idx}" onclick="selectExamOption('${escHtml(q.id)}', ${idx})" class="w-full min-w-0 text-left p-3.5 sm:p-4 rounded-2xl border-2 transition flex items-start sm:items-center gap-3 sm:gap-3.5 min-h-[48px] ${selected ? 'border-[#C9953A] bg-[#F3EEDC] text-[#1F3D2B] shadow-sm' : 'border-slate-200 hover:border-[#C9953A] hover:bg-slate-50 text-slate-800'}">
                   <span class="w-8 h-8 rounded-xl font-extrabold text-sm flex items-center justify-center shrink-0 ${selected ? 'bg-[#1F3D2B] text-[#FBF7EC]' : 'bg-slate-100 text-slate-600'}">
                     ${letter}
                   </span>
-                  <span class="font-normal text-sm sm:text-base">${formatRichQuestionText(opt)}</span>
+                  <span class="font-normal text-sm sm:text-base min-w-0 flex-1 break-words leading-snug">${formatRichQuestionText(opt)}</span>
                 </button>
               `;
             }).join('')}
           </div>
         </div>
 
-        <div class="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between">
-          <button onclick="moveExamQuestion(-1)" ${exam.currentIndex === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5">
+        <div class="mt-6 sm:mt-8 pt-4 sm:pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <button onclick="moveExamQuestion(-1)" ${exam.currentIndex === 0 ? 'disabled' : ''} class="px-3.5 sm:px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5">
             <i data-lucide="chevron-left" class="w-4 h-4"></i> ${t('previous')}
           </button>
 
           ${exam.currentIndex === totalQ - 1 ? `
-            <button onclick="promptSubmitExam()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-1.5 shadow-sm">
+            <button onclick="promptSubmitExam()" class="px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm ml-auto">
               ${t('submitExam')} <i data-lucide="check-circle" class="w-4 h-4"></i>
             </button>
           ` : `
-            <button onclick="moveExamQuestion(1)" class="px-5 py-2.5 rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-sm font-bold flex items-center gap-1.5 shadow-sm">
+            <button onclick="moveExamQuestion(1)" class="px-4 sm:px-5 py-2.5 min-h-[44px] rounded-xl bg-[#1F3D2B] hover:bg-[#2F5A40] text-[#FBF7EC] text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm ml-auto">
               ${t('next')} <i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
           `}
@@ -7429,29 +7446,29 @@
       const answeredCount = Object.keys(exam.answers).length;
 
       return `
-        <div class="min-h-dvh bg-slate-100 flex flex-col">
+        <div class="min-h-dvh bg-slate-100 flex flex-col max-w-full overflow-x-clip">
           <!-- Focus Mode Top Header -->
-          <header class="bg-slate-900 text-white px-4 sm:px-8 py-4 flex items-center justify-between shadow-md sticky top-0 z-30">
-            <div class="flex items-center gap-3 min-w-0">
+          <header id="mcq-exam-header" class="bg-slate-900 text-white px-3 sm:px-8 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 sm:py-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 shadow-md sticky top-0 z-30">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-[160px] flex-1">
               ${getBrandEmblem(34)}
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <h1 class="text-sm sm:text-base font-extrabold truncate">${escHtml(paper.title)}</h1>
-                <p class="text-[11px] text-slate-400">Candidate: ${escHtml(state.currentUser.name)} (${escHtml(state.currentUser.id)})</p>
+                <p class="text-[11px] text-slate-400 truncate">Candidate: ${escHtml(state.currentUser.name)} (${escHtml(state.currentUser.id)})</p>
               </div>
             </div>
 
-            <div class="flex items-center gap-2.5 sm:gap-4 shrink-0">
-              <div class="bg-slate-800 border border-slate-700 px-3 sm:px-4 py-2 rounded-xl flex items-center gap-2">
-                <i data-lucide="clock" class="w-4 h-4 text-[#C9953A]"></i>
+            <div class="flex items-center gap-2 sm:gap-4 shrink-0 ml-auto">
+              <div class="bg-slate-800 border border-slate-700 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl flex items-center gap-1.5 sm:gap-2">
+                <i data-lucide="clock" class="w-4 h-4 text-[#C9953A] shrink-0"></i>
                 <div>
-                  <div class="text-[10px] uppercase text-slate-400 font-bold leading-none">${t('timeRemaining')}</div>
-                  <div id="exam-timer-display" class="text-base font-mono font-extrabold text-white leading-tight">
+                  <div class="text-[9px] sm:text-[10px] uppercase text-slate-400 font-bold leading-none">${t('timeRemaining')}</div>
+                  <div id="exam-timer-display" class="text-sm sm:text-base font-mono font-extrabold text-white leading-tight tabular-nums">
                     ${formatSeconds(exam.timeLeftSec)}
                   </div>
                 </div>
               </div>
 
-              <button id="mcq-submit-top-btn" ${exam._submitting ? 'disabled' : ''} onclick="promptSubmitExam()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed">
+              <button id="mcq-submit-top-btn" ${exam._submitting ? 'disabled' : ''} onclick="promptSubmitExam()" class="px-3 sm:px-4 py-2 sm:py-2.5 min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed">
                 ${exam._submitting ? 'Submitting…' : t('submitExam')}
               </button>
             </div>
@@ -7470,17 +7487,17 @@
           </div>
 
           <!-- Main Exam Body -->
-          <div id="mcq-exam-body-lock" class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6${exam._submitting ? ' pointer-events-none opacity-60 select-none' : ''}">
-            <div id="exam-question-host" class="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col justify-between">
+          <div id="mcq-exam-body-lock" class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 min-w-0${exam._submitting ? ' pointer-events-none opacity-60 select-none' : ''}">
+            <div id="exam-question-host" class="lg:col-span-8 min-w-0 bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-8 flex flex-col justify-between">
               ${renderExamQuestionHtml(exam, paper)}
             </div>
 
-            <div class="lg:col-span-4 space-y-4">
-              <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
+            <div class="lg:col-span-4 min-w-0 space-y-4">
+              <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6">
                 <h3 class="font-bold text-slate-900 text-sm mb-1">${t('questionPalette')}</h3>
                 <p id="mcq-ans-count" class="text-xs text-slate-500 mb-4">${answeredCount} of ${totalQ} answered</p>
 
-                <div id="exam-palette-grid" class="grid grid-cols-5 gap-2">
+                <div id="exam-palette-grid" class="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-2">
                   ${paper.questions.map((item, idx) => `
                     <button id="mcq-pal-${idx}" onclick="jumpExamQuestion(${idx})" class="${paletteBtnClass(exam, item, idx)}">
                       ${idx + 1}
@@ -7490,13 +7507,13 @@
 
                 <div class="mt-6 pt-4 border-t border-slate-100 space-y-2 text-xs text-slate-600">
                   <div class="flex items-center gap-2">
-                    <span class="w-3.5 h-3.5 rounded bg-emerald-600 inline-block"></span> Answered
+                    <span class="w-3.5 h-3.5 rounded bg-emerald-600 inline-block shrink-0"></span> Answered
                   </div>
                   <div class="flex items-center gap-2">
-                    <span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block"></span> Flagged for Review
+                    <span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shrink-0"></span> Flagged for Review
                   </div>
                   <div class="flex items-center gap-2">
-                    <span class="w-3.5 h-3.5 rounded bg-slate-100 border border-slate-300 inline-block"></span> Unanswered
+                    <span class="w-3.5 h-3.5 rounded bg-slate-100 border border-slate-300 inline-block shrink-0"></span> Unanswered
                   </div>
                 </div>
               </div>
@@ -7521,7 +7538,7 @@
         btns.forEach(btn => {
           const i = Number(btn.getAttribute('data-opt-idx'));
           const sel = i === optIdx;
-          btn.className = 'w-full text-left p-4 rounded-2xl border-2 transition flex items-center gap-3.5 ' +
+          btn.className = 'w-full min-w-0 text-left p-3.5 sm:p-4 rounded-2xl border-2 transition flex items-start sm:items-center gap-3 sm:gap-3.5 min-h-[48px] ' +
             (sel ? 'border-[#C9953A] bg-[#F3EEDC] text-[#1F3D2B] shadow-sm' : 'border-slate-200 hover:border-[#C9953A] hover:bg-slate-50 text-slate-800');
           const badge = btn.firstElementChild;
           if (badge) {
@@ -11528,6 +11545,6 @@
   };
 })();
 </script>
-<script src="/portal/pdf-exam-student.js?v=20261207s"></script>
+<script src="/portal/pdf-exam-student.js?v=20261209a"></script>
 </body>
 </html>
